@@ -6,7 +6,7 @@ Thank you for contributing to Croptimum. This guide describes the expected workf
 
 1. Read the root `README.md` and `AGENTS.md`.
 2. Read the relevant package-level `README.md` and design notes.
-3. Check `docs/architecture/` for the current architecture baseline.
+3. Use [the repository map](REPO_STRUCTURE.md) to find the package or app that owns the change.
 4. Search `docs/decisions/` for existing decisions related to your change.
 5. For cross-package work, identify the contract owner before editing implementations.
 
@@ -30,43 +30,29 @@ Do not add FastAPI servers, Python/LangGraph cloud orchestration, cloud agents o
 
 ## 3. Development setup
 
-The repository scaffold may initially be documentation-only. Initialize Flutter and Dart packages as implementation begins.
-
-Recommended setup checks (adjust to the versions pinned by the repository):
-- Flutter SDK installed and on the expected stable channel.
-- Dart SDK version compatible with the Flutter SDK.
-- Git configured.
-- Android Studio/Xcode or other platform tooling required for the target device.
-- Optional workspace tooling such as Melos, if adopted by the project.
-
-After package manifests are created:
+Use Flutter with Dart 3.13.5 or newer. The starter was generated with Flutter 3.47.6. Configure the Android SDK and an Android device or emulator. From the repository root, resolve the shared workspace and analyze the Dart code.
 
 ```bash
 flutter doctor
 flutter pub get
-flutter analyze
-flutter test
+dart analyze
 ```
 
-For the Flutter application:
+Run the Flutter app and its smoke test from the app directory.
 
 ```bash
 cd apps/mobile
-flutter pub get
-flutter analyze
 flutter test
+flutter run
 ```
 
-For a package:
+Run package tests from the package directory as its logic and test suite are added.
 
 ```bash
 cd packages/<package_name>
-dart pub get
 dart analyze
 dart test
 ```
-
-Use the repository's pinned SDK and workspace commands where they differ from these examples. Do not introduce a workspace tool solely for convenience without documenting the choice.
 
 ## 4. Branch and commit workflow
 

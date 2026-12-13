@@ -1,0 +1,30 @@
+# Workspace and generated build output
+.dart_tool/
+.flutter-plugins-dependencies
+.pub/
+**/build/
+coverage/
+.idea/
+*.iml
+.DS_Store
+
+# Developer settings and local data
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+
+# Large model artifacts
+*.gguf
+*.tflite
+*.onnx
+*.safetensors

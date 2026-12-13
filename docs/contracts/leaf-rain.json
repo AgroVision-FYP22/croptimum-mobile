@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "action": "dispatch",
+  "tasks": [
+    {
+      "id": "t1",
+      "op": "disease.identify",
+      "inputs": {
+        "photo": "ctx.photo",
+        "crop": "ctx.crop"
+      },
+      "optional": false,
+      "when": "always"
+    },
+    {
+      "id": "t2",
+      "op": "weather.forecast",
+      "inputs": {
+        "point": "ctx.point",
+        "date": "ctx.date"
+      },
+      "optional": false,
+      "when": "always"
+    }
+  ]
+}

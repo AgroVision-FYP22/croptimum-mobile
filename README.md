@@ -1,5 +1,10 @@
 # Croptimum - Mobile System Architecture
 
+Start with the [repository map](REPO_STRUCTURE.md) for the Flutter app,
+runtime packages and component design guides. See [development setup](CONTRIBUTING.md#3-development-setup)
+to run the starter app and tests. The detailed [design notes](docs/README.md)
+include earlier proposals for discussion.
+
 **Architecture specification**\
 **Status:** Consolidated design baseline\
 **Scope:** Flutter mobile application, on-device execution, cloud
@@ -68,22 +73,25 @@ ownership of the overall turn.
 flowchart TB
     U[User] <--> APP[Flutter Mobile Application]
 
-    APP --> MODE[Execution Mode Resolver]
-    MODE --> ORCH[Mobile Orchestrator]
+    APP -->|Resolve before planning| MODE[Execution Mode Resolver]
+    MODE -->|Selected mode| APP
+    APP -->|Mobile or Hybrid turn| ORCH[Mobile Orchestrator]
+    APP -->|Cloud turn| GW[Cloud Gateway]
 
     ORCH <--> BB[Blackboard / Workflow State]
     ORCH <--> REG[Agent Registry]
     ORCH <--> RM[Resource Monitor]
     ORCH --> LOCAL[Local Agent Workers and Runtime]
-    ORCH --> GW[Cloud Gateway]
+    ORCH -->|Authorized Hybrid delegation| GW
 
     LOCAL --> KNOW[Local Knowledge and Evidence Store]
     LOCAL --> TOOLS[Local Tool Host]
     LOCAL --> SLM[Local SLM Host]
     LOCAL --> VISION[Local Vision Runtime]
 
-    GW <--> CORCH[Cloud Orchestrator]
-    CORCH <--> CAG[Cloud Specialist Agents]
+    GW <-->|Whole Cloud turns| CORCH[Cloud Orchestrator]
+    GW <-->|Delegated tasks via planned API| CAG[Cloud Specialist Agents]
+    CORCH <--> CAG
     CAG <--> CKNOW[Cloud Knowledge and Evidence Services]
 
     ORCH <--> SYNC[Synchronization Manager]
@@ -147,8 +155,8 @@ responsible for the lifecycle of a particular user request.
 
 ### 3.2 Execution Mode Resolver
 
-The Execution Mode Resolver selects the initial execution mode before a
-workflow begins. It considers:
+The Execution Mode Resolver selects the initial mode before planning.
+It uses a lightweight request profile and current observations. It considers:
 
 -   User execution preference.
 -   Network availability and quality.
@@ -164,8 +172,8 @@ user's fallback preference. Where automatic fallback has not been
 enabled, the application should ask the user before changing to a
 materially different execution mode.
 
-The resolver makes the initial mode decision. It does not schedule
-individual tasks.
+The selected mode fixes turn ownership. See [execution mode and placement](packages/croptimum_orchestration/lib/src/placement/README.md)
+for the feasibility and fallback rules.
 
 ### 3.3 Turn ownership
 
@@ -189,12 +197,15 @@ flowchart TD
     A[New user request] --> B[Execution Mode Resolver]
     B --> C{Selected mode}
     C -->|Mobile| D[Mobile Orchestrator owns turn]
-    C -->|Hybrid| D
-    C -->|Cloud| E[Cloud Orchestrator owns turn]
+    C -->|Hybrid| M[Mobile Orchestrator owns turn]
+    C -->|Cloud| GW[Cloud Gateway]
+    GW --> E[Cloud Orchestrator owns turn]
 
-    D --> F{Task placement}
+    D --> L[Local-only task placement]
+    L --> G[Local worker]
+    M --> F{Hybrid task placement}
     F -->|Local| G[Local worker]
-    F -->|Cloud delegated| H[Cloud worker]
+    F -->|Authorized delegation| H[Cloud worker via Cloud Gateway]
     G --> I[Return result to mobile workflow]
     H --> I
     I --> J[Mobile Orchestrator continues workflow]
@@ -253,28 +264,27 @@ processes or services.
 The Planner converts the user's request into a structured execution
 plan.
 
-**Planning is the intentional SLM-assisted stage.** For complex or
-open-ended requests, the SLM interprets the request and proposes:
+**Planning is the intentional SLM-assisted stage.** For a free-text
+request in a phone-owned Mobile or Hybrid turn, use one local SLM call
+to propose:
 
--   The tasks required to answer the request.
--   The specialist agent and operation for each task.
+-   The specialist operations required to answer the request.
 -   Required inputs or references.
--   Dependencies between tasks.
--   Whether a synthesis or validation task is required.
+-   Dependencies expressed as references between task inputs and outputs.
 
-The preferred approach is one planning inference that returns the
-complete structured task graph, rather than separate inference calls for
-agent selection, task generation, and dependency generation.
+Use a compact structured response for the specialist graph. The runtime
+adds synthesis and judging when appropriate. The final notation depends
+on plan coverage, token count and latency on the target device. See the
+[Planner design guide](packages/croptimum_orchestration/lib/src/planner/README.md).
 
 The Planner does not execute agents, call tools, choose physical
 execution locations, or manage retries. It proposes *what work should be
 performed*. The deterministic workflow runtime decides *how that work is
 executed*.
 
-A simple request may be handled by a lightweight deterministic fast path
-if that is appropriate, but the architecture does not require every
-request to use a fixed template. The SLM is available for flexible task
-decomposition.
+For a structured app action with a known operation, construct the plan
+directly with zero planning SLM calls. A free-text request with a missing
+input can yield a clarification in its planning response.
 
 **Plan validation is mandatory.** The generated plan is untrusted input
 until checked for:
@@ -287,9 +297,9 @@ until checked for:
 -   Unsupported or disallowed operations.
 -   Valid task graph structure and resource constraints.
 
-Invalid plans must not be dispatched. The system may reject the plan or
-request a bounded correction. It must not allow an SLM-generated plan to
-bypass execution policy or capability checks.
+Reject invalid plans before dispatch. A known operation with a missing
+user input can prompt for clarification. The initial [validation guide](packages/croptimum_orchestration/lib/src/plan_validation/README.md)
+uses no automatic SLM retry.
 
 The exact Planner output schema will be defined separately.
 
@@ -300,7 +310,8 @@ The Workflow Executor runs the validated plan. It is responsible for:
 -   Creating and tracking task execution records.
 -   Coordinating the task lifecycle.
 -   Asking the Dependency Engine which tasks are ready.
--   Applying placement decisions.
+-   Asking the Placement Policy for feasible implementations and applying
+    its decisions to ready tasks.
 -   Dispatching tasks to resolved workers.
 -   Managing concurrency and execution limits.
 -   Handling timeouts, cancellation, retries, and failures.
@@ -326,9 +337,10 @@ It is responsible for:
     result changes.
 -   Identifying the tasks that need to be rerun after invalidation.
 
-For example, weather, soil, and disease assessments may execute
-concurrently. A synthesis task becomes ready only after all required
-assessments have completed successfully.
+Each accepted result can release consumers whose inputs are now ready.
+When a required result cannot be obtained, keep its consumers blocked.
+Synthesis can report available findings and explicit gaps for the Judge
+when the relevant branches have settled.
 
 ``` mermaid
 flowchart TD
@@ -344,32 +356,24 @@ flowchart TD
 
 ### 5.4 Placement Policy
 
-The Placement Policy is an internal decision function used by the
-Workflow Executor. It selects a feasible execution location for each
-task:
+The Placement Policy is a deterministic decision function inside the
+Workflow Executor. It chooses among registered implementations under
+the turn's fixed mode. Mobile permits local implementations. Hybrid
+also permits authorized cloud delegation. Cloud-owned turns use the
+cloud coordinator's scheduling.
 
--   Mobile/local.
--   Cloud.
--   A permitted hybrid arrangement.
-
-It considers task requirements, worker capabilities, resource
-availability, network conditions, deadlines, privacy constraints, and
-user execution preferences.
-
-The Planner does not decide physical placement. It describes the work;
-the Placement Policy chooses where that work can be executed.
-
-The Placement Policy is not a separate service in the initial
-architecture.
+The proposed method evaluates the remaining task graph against resource,
+connectivity, latency, evidence, quality and privacy limits. It returns
+recommendations for ready tasks and tentative choices for work that
+depends on future results. The Executor applies the ready choices and
+requests a new decision when relevant conditions change. See the
+[placement guide](packages/croptimum_orchestration/lib/src/placement/README.md).
 
 ### 5.5 Deterministic task dispatcher
 
-The dispatcher resolves each planned task to a compatible implementation
-using the Agent Registry.
-
-The SLM may specify an intended agent and operation in its plan. The
-dispatcher and registry then verify that the requested combination is
-supported and resolve it to a concrete worker.
+The Agent Registry supplies compatible implementations for the planned
+operation. The dispatcher invokes the implementation selected through
+placement after the Executor claims the task.
 
 The dispatcher does not use an SLM for routine agent lookup, tool
 selection, or method invocation.
@@ -592,10 +596,10 @@ The SLM should not be used for routine agent routing, dependency checks,
 tool selection, task scheduling, result-schema validation, or ordinary
 state transitions.
 
-The design objective is to minimize the number of mobile SLM calls.
-Where planning is needed, prefer one structured planning inference that
-produces the complete task graph. Avoid separate SLM calls for each
-planning subtask.
+For each free-text Mobile or Hybrid query, use one local planning SLM
+call to propose the specialist tasks and their input references. A
+structured app action with a known operation uses zero planning SLM
+calls.
 
 ### 8.2 Local Vision Runtime
 
@@ -936,6 +940,7 @@ sequenceDiagram
     participant Dep as Dependency Engine
     participant BB as Blackboard
     participant Reg as Agent Registry
+    participant Place as Placement Policy
     participant Local as Local Workers
     participant Cloud as Cloud Gateway / Workers
     participant Synth as Synthesizer / Judge
@@ -950,18 +955,21 @@ sequenceDiagram
     Orch->>BB: Store turn and task definitions
     Orch->>Dep: Evaluate task readiness
     Dep-->>Orch: Return ready tasks
+    Orch->>Reg: Request compatible implementations
+    Reg-->>Orch: Local and cloud candidates
+    Orch->>Place: Evaluate remaining graph and current conditions
+    Place-->>Orch: Ready task decisions and tentative placements
 
     par Local task
-        Orch->>Reg: Resolve compatible local worker
-        Reg-->>Orch: Worker implementation
         Orch->>Local: Execute task
-        Local->>BB: Result committed through orchestrator
+        Local-->>Orch: Structured task result
+        Orch->>BB: Commit result
+        Orch->>Dep: Re-evaluate local result consumers
     and Delegated cloud task
-        Orch->>Reg: Resolve compatible cloud worker
-        Reg-->>Orch: Cloud implementation
         Orch->>Cloud: Delegate typed task request
         Cloud-->>Orch: Structured task result
         Orch->>BB: Commit result
+        Orch->>Dep: Re-evaluate cloud result consumers
     end
 
     Orch->>Dep: Re-evaluate dependencies
@@ -985,6 +993,7 @@ should not require an SLM for:
 -   Tool selection for predefined operations.
 -   Dependency checks.
 -   Ready-task selection.
+-   Placement.
 -   Parallel dispatch.
 -   Task-state transitions.
 -   Retry and timeout handling.
@@ -1008,8 +1017,7 @@ policies:
 -   **Missing dependency:** keep the downstream task blocked.
 -   **Upstream result changed:** invalidate affected downstream results
     and recompute them.
--   **SLM returns an invalid plan:** reject it or request a bounded
-    correction; never dispatch an unvalidated plan.
+-   **SLM returns an invalid plan:** reject it before dispatch.
 -   **Judge requests revision:** rerun only the affected work where
     dependency information allows.
 -   **Revision budget exhausted:** abstain or return a qualified result.
@@ -1124,10 +1132,10 @@ The following decisions form the current baseline:
     Orchestrator; cloud tasks are delegated work.
 4.  Mid-turn ownership transfer is excluded from the initial
     implementation.
-5.  The SLM may perform flexible task decomposition and produce a
-    structured task graph.
-6.  Prefer one planning inference for the complete graph rather than
-    multiple calls for individual planning subtasks.
+5.  Use one local planning SLM call for each free-text query in a
+    phone-owned Mobile or Hybrid turn.
+6.  Construct the plan directly for a structured app action with a
+    known operation, using zero planning SLM calls.
 7.  The generated plan must be validated deterministically before
     execution.
 8.  Agent lookup, capability checks, tool invocation for predefined
@@ -1182,8 +1190,8 @@ document:
 8.  **Correction and retry lifecycle:** bounded plan correction, task
     retries, Judge-driven revision, idempotency, and termination
     conditions.
-9.  **Placement algorithm:** feasibility checks, scoring, constraints,
-    fallback behaviour, and policy configuration.
+9.  **Placement policy:** refine the contracts and calibrate the
+    [proposed lookahead method](packages/croptimum_orchestration/lib/src/placement/README.md).
 10. **Resource-monitoring policy:** signals, sampling, thresholds, and
     event handling.
 11. **KV-cache strategy:** runtime support, compatibility, cache keys,

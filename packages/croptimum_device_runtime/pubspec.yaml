@@ -1,0 +1,9 @@
+name: croptimum_device_runtime
+description: Device and network observations.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+resolution: workspace

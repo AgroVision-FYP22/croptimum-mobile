@@ -1,0 +1,9 @@
+name: croptimum_local_ai
+description: On-device language and vision inference and KV cache lifecycle.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+resolution: workspace

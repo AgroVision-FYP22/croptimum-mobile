@@ -1,0 +1,9 @@
+name: croptimum_cloud_bridge
+description: Mobile client for cloud execution and synchronization.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+resolution: workspace

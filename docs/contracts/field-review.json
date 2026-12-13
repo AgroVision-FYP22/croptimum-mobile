@@ -1,0 +1,37 @@
+{
+  "v": 1,
+  "action": "dispatch",
+  "tasks": [
+    {
+      "id": "t1",
+      "op": "weather.forecast",
+      "inputs": {
+        "point": "ctx.point",
+        "date": "ctx.date"
+      },
+      "optional": false,
+      "when": "always"
+    },
+    {
+      "id": "t2",
+      "op": "soil.profile",
+      "inputs": {
+        "point": "ctx.point",
+        "crop": "ctx.crop",
+        "context": "t1.out"
+      },
+      "optional": false,
+      "when": "always"
+    },
+    {
+      "id": "t3",
+      "op": "disease.lookup",
+      "inputs": {
+        "topic": "ctx.topic",
+        "crop": "ctx.crop"
+      },
+      "optional": false,
+      "when": "always"
+    }
+  ]
+}

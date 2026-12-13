@@ -1,0 +1,9 @@
+name: croptimum_agent_runtime
+description: Worker lifecycle, capability registry and Tool Host.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+resolution: workspace

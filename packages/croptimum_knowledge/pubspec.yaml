@@ -1,0 +1,9 @@
+name: croptimum_knowledge
+description: Offline knowledge packs, retrieval and evidence provenance.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+resolution: workspace

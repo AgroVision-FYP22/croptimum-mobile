@@ -1,6 +1,6 @@
 # AGENTS.md — Croptimum Repository Guidance
 
-This file defines repository-wide instructions for AI coding agents and human contributors. Follow the finalized Croptimum architecture specification in `docs/architecture/` as the primary source of truth.
+This file defines repository-wide instructions for AI coding agents and human contributors. Start with the high-level architecture in `README.md`, then read the owning package's design guide from `REPO_STRUCTURE.md`. The earlier detailed proposals in `docs/` describe candidate designs.
 
 ## 1. Project scope
 
@@ -75,7 +75,7 @@ Do not use an SLM for:
 - State transitions, retries or timeouts.
 - Schema validation or ordinary result processing.
 
-Prefer one structured planning inference that proposes the complete task graph rather than separate model calls for each planning subtask. Treat model output as untrusted data and validate it.
+Use one local planning inference for phone-owned free-text turns. Ask for a compact proposal of specialist operations and their input references. The executor controls synthesis and judging. Structured app actions can construct a plan directly. Treat model output as untrusted data and validate it.
 
 Do not interpret a classifier score as a calibrated probability unless calibration has been measured and documented.
 

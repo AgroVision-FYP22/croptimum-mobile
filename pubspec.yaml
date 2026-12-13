@@ -1,0 +1,20 @@
+name: croptimum_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+workspace:
+  - apps/mobile
+  - packages/croptimum_contracts
+  - packages/croptimum_blackboard
+  - packages/croptimum_agent_runtime
+  - packages/croptimum_orchestration
+  - packages/croptimum_agents
+  - packages/croptimum_local_ai
+  - packages/croptimum_knowledge
+  - packages/croptimum_device_runtime
+  - packages/croptimum_cloud_bridge
+
+dev_dependencies:
+  lints: ^6.1.0

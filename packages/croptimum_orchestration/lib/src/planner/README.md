@@ -1,0 +1,9 @@
+# Planner
+
+For each free-text query in a phone-owned Mobile or Hybrid turn, use one local SLM call to interpret the request and propose the specialist tasks together. A structured app action already carries intent and can construct a plan directly. Keep input context focused on the current request, relevant field or image references, recent context needed for a follow-up and the registered operations. The same call can propose clarification if the user must supply an input.
+
+Aim for short structured output. For example, `["p",["di"],["wf","tom"]]` could request photo diagnosis and tomorrow's forecast. `["p",["wf","tom"],["si","@0"]]` could request a soil interpretation that consumes the forecast. These examples illustrate the idea and have no committed wire format. Use operation signatures to supply known inputs and include explicit arguments where the question specifies a different field, date or condition. A short scoped qualifier can preserve information that the operation arguments cannot express.
+
+Derive dependencies from input references. The runtime assigns internal identifiers, validates the graph and attaches synthesis and Judge stages when appropriate. Keep the generated proposal free of repeated IDs, placement choices, execution instructions, rationale and routine rewrites of the farmer's question.
+
+Compare compact JSON with a small grammar on the target SLM and tokenizer. Measure generated tokens, time to a valid plan and coverage of all requested objectives. Include mixed-intent, multilingual, ambiguous and follow-up queries. Confirm that shorter plans preserve grounded inputs before choosing the format.
