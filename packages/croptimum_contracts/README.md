@@ -11,4 +11,8 @@ Start here for types that cross package boundaries. This package currently defin
 | `evidence/` | Source identifiers, versions, freshness and uncertainty |
 | `resources/` | Resource observations and device capabilities |
 
-Keep structured domain types independent of the compact Planner notation and the cloud wire format. Add an interface here when packages need a shared boundary. Decide fields and compatibility rules with their consumers. Test serializers with valid data, unknown versions, missing values and invalid references.
+## Task requests and results
+
+Each registered operation declares its input and result types. Workers receive only the typed inputs their operation declares and return a typed result for the runtime to validate. Decide the request and result structure, fields, and compatibility rules with their consumers during development.
+
+Keep structured domain types independent of the compact Planner notation and the cloud wire format. Add an interface here when packages need a shared boundary. Test serializers with valid data, unknown versions, missing values and invalid references.
