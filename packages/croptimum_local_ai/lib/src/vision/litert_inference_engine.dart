@@ -41,7 +41,7 @@ final class LiteRtInferenceEngine implements InferenceEngine {
     final session = await (_session ??= _open());
     // The plugin's worker never answers for an input of the wrong size.
     if (input.lengthInBytes != session.inputBytes) {
-      throw PortException(PortErrorCode.invalidArgument, 'input size is wrong');
+      throw PortException(PortErrorCode.corrupt, 'input size is wrong');
     }
     final output = Uint8List(session.outputBytes);
     try {

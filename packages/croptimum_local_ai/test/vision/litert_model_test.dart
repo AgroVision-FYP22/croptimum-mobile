@@ -87,7 +87,7 @@ void main() {
         isA<PortException>().having(
           (e) => e.code,
           'code',
-          PortErrorCode.invalidArgument,
+          PortErrorCode.corrupt,
         ),
       ),
     );
