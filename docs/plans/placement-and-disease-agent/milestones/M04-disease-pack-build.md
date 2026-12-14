@@ -109,8 +109,10 @@ Where these differ from the text above, these apply.
 
 ### Decided with the plan owner
 
-1. **Placeholder passages are excluded and counted.** 93 of the 174 non-chemical passages only say that the source page gives nothing. A passage is one of these when it is a single sentence that starts with a known note (`NOTE_PREFIXES` in the builder) and names the source page. Any other passage mentioning the source page fails the build.
-2. **Cultural control passages that mention insecticides stay verbatim.** No product or rate is named. For agronomist review: the `cultural_control:0` passages of `tomato-yellow-leaf-curl-virus-tylcv`, `curly-top-virus-ctv`, `tomato-spotted-wilt-virus-tswv` and `cucumber-mosaic-virus-cmv`.
+1. **Placeholder passages are excluded and counted.** 93 of the 174 non-chemical passages only say that the source page gives nothing. A passage is one of these only when its whole text is one of the ten notes in `PLACEHOLDER_NOTES` in the builder (the scraper's wording, not DOA text). Any other passage mentioning the source page fails the build.
+2. **Cultural control passages that recommend an insecticide or a biological agent stay verbatim.** No product or rate is named. For agronomist review:
+   - Insecticides for vector control: `doa:hordi-crop-tomato#tomato-yellow-leaf-curl-virus-tylcv:cultural_control:0`, `doa:hordi-crop-tomato#curly-top-virus-ctv:cultural_control:0`, `doa:hordi-crop-tomato#tomato-spotted-wilt-virus-tswv:cultural_control:0` and `doa:hordi-crop-tomato#cucumber-mosaic-virus-cmv:cultural_control:0`.
+   - *Trichoderma* spp. (with *Pseudomonas fluorescens* for anthracnose): `doa:hordi-crop-capsicum#anthracnose:cultural_control:0` and `doa:hordi-crop-capsicum#powdery-mildew:cultural_control:0`.
 3. **Distinctions cite the ontology, not a DOA page** (replaces the source in rule 7). The cloud team wrote them, and three belong to subjects with no DOA page. `sources.json` has an entry with `kind: ontology` for this.
 
 ### Other changes
@@ -126,6 +128,8 @@ Where these differ from the text above, these apply.
 - The reader must accept the extra manifest fields.
 - A subject's source for a distinction has the address `urn:agrovision:disease-ontology`, the commit as `version` and the ontology file's hash as `sha256`.
 - Test name normalisation against `knowledge_packs/tools/tests/fixtures/alias_norm_vectors.json`.
+- 24 normalised aliases map to several subjects, for example `late blight`, `bacterial wilt`, `healthy` and `leaf spot`. The reader must filter by crop, and return `Ambiguous` if more than one subject is left. In this snapshot all 24 are shared between crops only, so the real pack has no such case within one crop; test it with hand-written rows.
+- The upstream alias `phytopthora infestans` (both late blights) is misspelled, and so is `ralstonia solancearum` (`POT_BACTERIAL_WILT`). The correct spellings therefore don't resolve. Report this upstream; don't patch it here.
 
 ### For M06 and M09
 
