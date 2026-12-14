@@ -84,3 +84,82 @@ Generate synthetic images in tests (solid colours, checkerboards, noise, gradien
 
 - `feat(local_ai): add image limits, decoding and quality checks`
 - `feat(local_ai): run the disease classifier with crop masking`
+
+## Notes from implementation (14 December 2026)
+
+### Step 1: runtime and decode spike
+
+Run with a throwaway app outside git, under `flutter test` on Windows and on a Pixel 7 emulator (Android 14, x86_64). No physical phone was measured. References came from `common.py` and `ai-edge-litert` 2.4.1 in Python.
+
+**Inference plugin: `flutter_litert` 4.3.0** (publisher google.dev, Apache-2.0, Android API 24+, `IsolateInterpreter` for off-isolate runs). Its `CompiledModel` API is float32 only, so the int8 model uses `Interpreter`. `tflite_flutter` 0.12.1 was not chosen: its README calls the helper library deprecated.
+
+- **The XNNPACK delegate is required.** With it, int8 outputs equalled Python's on all 34 tensors. Without it, none did: values differed by up to 11 output steps (about 3.8 logits). Top-1 matched either way on these images.
+- Inference on the emulator: 17 to 23 ms with XNNPACK, 48 ms without.
+- On Windows, `flutter test` needs `TFLITE_LIB_PATH` set to the plugin's `windows/libtensorflowlite_c-win.dll`: in a pub workspace the plugin's own lookup finds nothing.
+- The Android debug build failed with a Kotlin "could not close incremental caches" error until `kotlin.incremental=false` was set. The cause was not investigated; M16 may meet it.
+
+**Decode route: Flutter's codec (`dart:ui`).**
+
+| | `dart:ui` codec | `image` 4.13.1 |
+|---|---|---|
+| JPEG pixels against Pillow | identical | differ (mean 1.05 levels, max 40) |
+| Final tensor identical, 20 check images | 20 | 0 |
+| EXIF orientations 1 to 8 | applied | applied with `bakeOrientation` |
+| Full decode of a 4000×3000 JPEG, emulator | see below | 0.9 s |
+
+The codec decodes that 12 MP photo bounded to 1024 px in 0.31 s on the emulator (0.07 s on desktop), plus 0.03 s to resize to 224. Full-size codec decodes on the emulator took 5.6 to 12.6 s, which includes reading the pixels back and may not hold on a phone.
+
+**Large photos**, final tensor against Python's single resize of the full photo (mean absolute difference in levels out of 255; top-1 was unchanged in every case):
+
+| Image | Codec bounded to 1024 | Full decode, own resize to 1024 |
+|---|---|---|
+| Upscaled leaves with grain, 1600 to 5000 px wide | 0.22 to 0.56 | 0.18 to 0.33 |
+| Fine stripes and rings, 1600×1200 | 0.76 | 0.77 |
+| Fine stripes and rings, 4000×3000 | **2.28** | 0.60 |
+
+**Confirmed by the plan owner:** `flutter_litert`, and the codec's bounded decode. The tolerance of 2 levels applies to photo-like images; the stripe pattern is tested at 3.
+
+### Change to behaviour step 4
+
+The decode stays bounded at 1024 px, and Python's reference is one antialiased resize of the full photo.
+
+- **Longest side ≤ 1024:** there is one resize, and the input tensor is identical to Python's (PNG, JPEG, WebP, grey, opaque alpha and EXIF-rotated).
+- **Longer:** the codec downsamples first. The tensor must stay within a mean difference of 2 levels out of 255 (3 for a fine stripe pattern), with the same top-1.
+- **Pass order:** `bilinear_resize.dart` ports Pillow 13, which runs the vertical pass first when the height shrinks by more than twice the width. With the other order, portrait photos differ by one level in many pixels. A different Pillow version in `ml/disease_classifier/requirements.txt` means regenerating the fixtures.
+
+### Results
+
+| Check | Windows | Emulator (x86_64) |
+|---|---|---|
+| Committed synthetic images up to 1024 px, identical tensors | 13 of 13 | 13 of 13 |
+| Large synthetic images (JPEG, PNG, WebP), mean difference | 0.09 to 0.32 | 0.09 to 0.32 |
+| 12 MP stripe pattern, mean difference | 2.35 | 2.35 |
+| 20 check images: identical tensors and int8 outputs | 20 | 20 |
+| 20 enlarged check images: worst difference, same top-1 | 1.10, 20 | 1.09, 20 |
+| 600 holdout images: int8 outputs identical to Python | 600 | 600 |
+
+The 600 holdout images match their folder labels 590 times after crop masking (98.33%), as Python does. All 20 check images pass the quality thresholds. On the emulator, `assess` and `classify` took 0.13 s and 0.06 s for a 256×256 photo, and 0.40 s and 0.14 s for a 4000×3000 one.
+
+Not measured: an arm64 phone (int8 kernels can differ by architecture), and field photos.
+
+### Choices the spec left open
+
+- **Files:** `bilinear_resize.dart` is extra; the decoder is `flutter_image_decoder.dart`.
+- **Wrong type:** `ArtifactRef` already refuses other media types, so bytes that are not the declared type are `corrupt`.
+- **Exposure and blur:** a photo rejected as too dark or too bright is not also reported `blurred`.
+- **Thresholds (placeholders):** Laplacian variance under 20 rejects and under 60 degrades; mean luminance under 30 or over 230 rejects, and under 50 or over 210 degrades.
+- **Queue:** `assess` and `classify` share it. A call that times out keeps its place until its work ends, and one that expires while waiting never starts.
+- **`classify` on a bad photo:** throws `corrupt` for unreadable bytes and `invalid_argument` for one over the limits. It does not repeat the quality checks.
+- **Manifest:** `source` and `labelMapSource` are only checked to be objects. The label count is checked against the model's output tensor when it loads, and against each output.
+- **Transparency:** under transparent PNG or WebP pixels the codec gives black, where Pillow keeps the hidden colour.
+- **`float32`:** the preprocessing and engine handle it, but the float model was not run; the manifest describes the int8 one.
+- **Engine `close`:** waits for the running inference, because the plugin's isolate would be killed while native code still used the model.
+
+### For M09
+
+- Call `assess`, then `classify` with the same `ArtifactRef`, to decode once. `classify` does not refuse a photo that `assess` rejected.
+
+### For M16
+
+- The app needs Android API 24 or later, `disease_int8.tflite` supplied through `loadModel`, and the manifest text.
+- If the Android build fails closing Kotlin incremental caches, set `kotlin.incremental=false` in `android/gradle.properties`.
