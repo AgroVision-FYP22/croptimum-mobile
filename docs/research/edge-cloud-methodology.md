@@ -1,5 +1,7 @@
 # Croptimum Edge-Cloud Orchestration Methodology: Mode Resolution and Task Placement
 
+Adopted with the changes recorded in ADR 0002 (operation names, task limit, Mobile-mode escalation, storage).
+
 Dec 12, 2026 · @Randeepa
 
 Croptimum decides where each turn and each task runs in two stages. The Execution Mode Resolver picks the turn's mode (Mobile, Hybrid or Cloud) before planning. Then, inside every mobile-owned turn, the Placement Policy chooses a mobile or cloud implementation for each task by searching over all remaining tasks of the validated task graph within energy, data, latency and quality limits. It re-plans whenever device or network state changes. This document gives the research methodology (Part A) and the implementation specification (Part B) for both stages.
