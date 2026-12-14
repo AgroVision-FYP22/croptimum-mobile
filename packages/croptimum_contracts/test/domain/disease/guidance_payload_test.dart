@@ -80,6 +80,22 @@ void main() {
     rejects(golden()..['sections'] = ['chemical_control'], r'$.sections[0]');
   });
 
+  test('rejects values of the wrong type', () {
+    final wrong = <String, Object>{
+      'subjectId': 5,
+      'crop': 5,
+      'sections': <String, Object?>{},
+      'passageIds': 'p1',
+      'findings': <String, Object?>{},
+    };
+    for (final MapEntry(:key, :value) in wrong.entries) {
+      rejects(golden()..[key] = value, '\$.$key');
+    }
+    rejects(golden()..['sections'] = [5], r'$.sections[0]');
+    rejects(golden()..['passageIds'] = [5], r'$.passageIds[0]');
+    rejects(golden()..['findings'] = ['c1'], r'$.findings[0]');
+  });
+
   test('rejects missing and unknown fields', () {
     for (final key in [
       'subjectId',

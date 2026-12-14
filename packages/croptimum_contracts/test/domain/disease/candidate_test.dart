@@ -45,6 +45,21 @@ void main() {
     }
   });
 
+  test('rejects values of the wrong type', () {
+    final wrong = <String, Object>{
+      'subjectId': 5,
+      'visualLabel': <Object?>[],
+      'score': '0.5',
+      'calibrationId': true,
+    };
+    for (final MapEntry(:key, :value) in wrong.entries) {
+      expect(
+        () => Candidate.fromJson(fixture('candidate')..[key] = value),
+        throwsDecodeAt('\$.$key'),
+      );
+    }
+  });
+
   test('rejects an explicit null and unknown fields', () {
     expect(
       () => Candidate.fromJson(fixture('candidate')..['calibrationId'] = null),

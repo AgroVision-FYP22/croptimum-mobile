@@ -218,6 +218,32 @@ void main() {
     });
   });
 
+  test('rejects values of the wrong type', () {
+    final wrong = <String, (Object, String)>{
+      'crop': (5, r'$.crop'),
+      'candidates': (<String, Object?>{}, r'$.candidates'),
+      'gate': (true, r'$.gate'),
+      'symptomIds': ('spots', r'$.symptomIds'),
+      'findings': (<String, Object?>{}, r'$.findings'),
+      'needsInput': (5, r'$.needsInput'),
+      'pestSuspected': (1, r'$.pestSuspected'),
+      'discriminator': (<Object?>[], r'$.discriminator'),
+    };
+    for (final MapEntry(:key, value: (value, path)) in wrong.entries) {
+      rejects(golden()..[key] = value, path);
+    }
+    rejects(golden()..['candidates'] = [5], r'$.candidates[0]');
+    rejects(golden()..['symptomIds'] = [5], r'$.symptomIds[0]');
+    rejects(golden()..['findings'] = ['c1'], r'$.findings[0]');
+    expect(() => DiseasePayload.fromJson(<Object?>[]), throwsDecodeAt(r'$'));
+  });
+
+  test('rejects an unknown gate', () {
+    for (final gate in ['maybe', 'outOfScope', 'ACCEPTED']) {
+      rejects(golden()..['gate'] = gate, r'$.gate');
+    }
+  });
+
   test('rejects missing fields, null and unknown fields', () {
     for (final key in [
       'crop',
