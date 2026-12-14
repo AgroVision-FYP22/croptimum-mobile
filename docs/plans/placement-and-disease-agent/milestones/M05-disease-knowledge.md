@@ -78,3 +78,37 @@ Build a tiny pack in a temp directory in `setUp`, using `knowledge_packs/schema/
 
 - `feat(knowledge): read and verify the disease knowledge pack`
 - `feat(knowledge): resolve disease names and retrieve guidance passages`
+
+## Notes from implementation (14 December 2026)
+
+Settled with the plan owner:
+
+- **Hashing:** the package depends on `crypto` for SHA-256.
+- **SQLite library:** `sqlite3` 3.9.3 passed the FTS5 check on Windows. Its build hook downloads a prebuilt library from the package's GitHub releases, checked against a hash pinned in the package.
+- **Lock file:** the new dependencies are in the root `pubspec.lock`.
+
+Where the spec left something open:
+
+- **Limit of 5:** it counts different subjects, not full-text rows. A subject has one row per alias, so cutting the rows could hide another match and give `Resolved` instead of `Ambiguous`. More than five exact matches are cut the same way.
+- **Punctuation:** a word with no letter or digit is left out of the MATCH string, because a quoted `"-"` or `"*"` matches nothing and would fail the whole query.
+- **Passage limit:** below 1 is `invalid_argument`, like empty `sections`. SQLite reads a negative limit as no limit.
+- **Manifest:** decoded in `pack_manifest.dart`. Unknown fields are rejected at the top level and in `files`; the contents of `coverage` and `inputs` are not read. The pack file must appear in `files` exactly once, under its own name.
+- **Errors:** a missing pack or manifest is `unavailable`. Messages leave out file paths and bound values, which can hold the user's name or text.
+
+Limits:
+
+- Names match whole words only; there is no prefix or spelling tolerance.
+- Dart and Python lowercase a few non-Latin characters differently, for example a final Greek sigma.
+- `passage_fts` is checked for but not searched.
+
+Checked against the built pack (`0.1.0`): it opens, all 15 visual labels map, all 81 passages are reachable, and `blight` is ambiguous for tomato.
+
+### For M06
+
+- The caller opens the pack with `DiseasePack.open`, wraps it in `SqliteDiseaseKnowledge` and closes it.
+- Every word of a topic must be in one alias, so `late blight disease` is `NotFound`.
+- The passage limit is over all the requested sections together, so an early section can use all of it.
+
+### For M09
+
+- `distinction(a, b)` returns the text stored for `(a, b)` when there is one, so pass the top candidate first. The 19 rows cover 12 pairs, 7 of them in both directions. For the other 5, `subjectA` may be the second candidate.
