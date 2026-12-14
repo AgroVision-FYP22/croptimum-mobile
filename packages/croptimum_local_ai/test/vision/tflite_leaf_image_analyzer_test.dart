@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../fakes/fake_clock.dart';
 import '../fakes/fake_vision_parts.dart';
 import '../support/images.dart';
 import '../support/manifests.dart';
@@ -28,22 +30,29 @@ void main() {
   late FakeArtifactStore store;
   late FakeImageDecoder decoder;
   late FakeInferenceEngine engine;
+  late FakeClock clock;
 
   setUp(() {
+    clock = FakeClock();
     store = FakeArtifactStore(photo);
     decoder = FakeImageDecoder(checkerboard(128, square: 16));
     // Indices 1 and 2 are tomato; 2 is the stronger.
     engine = FakeInferenceEngine([90, 10, 14, 30, 0]);
   });
 
-  TfliteLeafImageAnalyzer analyzer({ImageDecoder? withDecoder}) =>
-      TfliteLeafImageAnalyzer(
-        manifest: VisionManifest.fromJson(manifestJson()),
-        cropByVisualLabel: _crops,
-        store: store,
-        decoder: withDecoder ?? decoder,
-        engine: engine,
-      );
+  TfliteLeafImageAnalyzer analyzer({
+    ImageDecoder? withDecoder,
+    OffThread? offThread,
+  }) => TfliteLeafImageAnalyzer(
+    manifest: VisionManifest.fromJson(manifestJson()),
+    cropByVisualLabel: _crops,
+    store: store,
+    decoder: withDecoder ?? decoder,
+    engine: engine,
+    clock: clock,
+    startTimer: clock.startTimer,
+    offThread: offThread ?? Isolate.run,
+  );
 
   Future<ImageAssessment> assess(
     TfliteLeafImageAnalyzer subject,
@@ -258,13 +267,82 @@ void main() {
       await expectLater(classify(analyzer()), fails(PortErrorCode.corrupt));
     });
 
-    test('times out, and never runs two inferences at once', () async {
+    for (final (stage, call, crop) in [
+      ('hashing and header reading', 1, null),
+      ('the quality check', 2, null),
+      ('preprocessing', 2, Crop.tomato),
+    ]) {
+      test('reports an Error in $stage as unavailable', () async {
+        final worker = FakeOffThread(failing: call);
+        final subject = analyzer(offThread: worker.run);
+
+        await expectLater(
+          crop == null
+              ? subject.assess(refFor(photo), timeout: _long)
+              : classify(subject, crop: crop),
+          fails(PortErrorCode.unavailable),
+        );
+        expect(worker.calls, call);
+        expect(engine.inputs, isEmpty);
+      });
+    }
+
+    for (final (name, thrown) in [
+      ('an Error', StateError('codec') as Object),
+      ('an unexpected Exception', const FormatException('codec')),
+    ]) {
+      test('reports $name from the decoder as unavailable', () async {
+        decoder.error = thrown;
+
+        await expectLater(
+          analyzer().assess(refFor(photo), timeout: _long),
+          fails(PortErrorCode.unavailable),
+        );
+        await expectLater(
+          classify(analyzer()),
+          fails(PortErrorCode.unavailable),
+        );
+      });
+    }
+
+    test('reports a model that fails to close as unavailable', () async {
+      engine.closeError = StateError('native');
+
+      await expectLater(analyzer().close(), fails(PortErrorCode.unavailable));
+    });
+
+    test('leaves no timer running once it has answered', () async {
+      await classify(analyzer());
+
+      expect(clock.pendingTimers, 0);
+    });
+
+    test('stops between steps once the deadline has passed', () async {
+      store.onRead = () => clock.advance(const Duration(seconds: 2));
+      final subject = analyzer();
+
+      await expectLater(
+        classify(subject, timeout: const Duration(seconds: 1)),
+        fails(PortErrorCode.timeout),
+      );
+      await subject.close();
+
+      expect(decoder.decodes, 0);
+      expect(engine.inputs, isEmpty);
+    });
+
+    test('answers while the engine still runs, and never runs two', () async {
       final gate = Completer<void>();
       engine.gate = gate.future;
       final subject = analyzer();
 
-      final first = classify(subject, timeout: const Duration(seconds: 1));
-      await expectLater(first, fails(PortErrorCode.timeout));
+      final first = expectLater(
+        classify(subject, timeout: const Duration(seconds: 1)),
+        fails(PortErrorCode.timeout),
+      );
+      await engine.started;
+      clock.advance(const Duration(seconds: 1));
+      await first;
       final second = classify(subject);
       await pumpEventQueue();
       expect(engine.inputs, hasLength(1));
@@ -280,14 +358,16 @@ void main() {
       engine.gate = gate.future;
       final subject = analyzer();
       final first = classify(subject);
-
-      await expectLater(
-        classify(subject, timeout: const Duration(milliseconds: 20)),
+      final second = expectLater(
+        classify(subject, timeout: const Duration(seconds: 1)),
         fails(PortErrorCode.timeout),
       );
+
+      clock.advance(const Duration(seconds: 1));
+      await second;
       gate.complete();
       await first;
-      await pumpEventQueue();
+      await subject.close();
 
       expect(engine.inputs, hasLength(1));
       expect(store.reads, 1);

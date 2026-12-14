@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
@@ -9,11 +10,13 @@ final class FakeArtifactStore implements ArtifactStore {
 
   Uint8List bytes;
   Object? error;
+  void Function()? onRead;
   int reads = 0;
 
   @override
   Future<Uint8List> read(ArtifactRef ref) async {
     reads++;
+    onRead?.call();
     if (error case final Object thrown) throw thrown;
     return bytes;
   }
@@ -25,13 +28,29 @@ final class FakeImageDecoder implements ImageDecoder {
 
   DecodedImage image;
   bool fails = false;
+  Object? error;
   int decodes = 0;
 
   @override
   Future<DecodedImage> decode(Uint8List bytes, {required int maxSide}) async {
     decodes++;
+    if (error case final Object thrown) throw thrown;
     if (fails) throw ImageDecodeException();
     return image;
+  }
+}
+
+/// Runs work where it is called, except the call numbered [failing], which
+/// throws an [Error] instead.
+final class FakeOffThread {
+  FakeOffThread({required this.failing});
+
+  final int failing;
+  int calls = 0;
+
+  Future<R> run<R>(R Function() work) async {
+    if (++calls == failing) throw StateError('worker');
+    return work();
   }
 }
 
@@ -42,6 +61,11 @@ final class FakeInferenceEngine implements InferenceEngine {
   List<double> output;
   Object? error;
   Future<void>? gate;
+  Object? closeError;
+  final Completer<void> _started = Completer();
+
+  /// Completes when the first run starts.
+  Future<void> get started => _started.future;
   final List<TypedData> inputs = [];
   int running = 0;
   int mostRunning = 0;
@@ -50,6 +74,7 @@ final class FakeInferenceEngine implements InferenceEngine {
   @override
   Future<List<double>> run(TypedData input) async {
     inputs.add(input);
+    if (!_started.isCompleted) _started.complete();
     running++;
     if (running > mostRunning) mostRunning = running;
     try {
@@ -62,5 +87,8 @@ final class FakeInferenceEngine implements InferenceEngine {
   }
 
   @override
-  Future<void> close() async => closed = true;
+  Future<void> close() async {
+    if (closeError case final Object thrown) throw thrown;
+    closed = true;
+  }
 }

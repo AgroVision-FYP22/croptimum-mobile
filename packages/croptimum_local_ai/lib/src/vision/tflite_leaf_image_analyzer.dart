@@ -17,13 +17,20 @@ import 'quality_checker.dart';
 import 'vision_config.dart';
 import 'vision_manifest.dart';
 
-/// The on-device `LeafImageAnalyzer`. Calls are served one at a time.
+/// Runs CPU-heavy [work] away from the calling isolate.
+typedef OffThread = Future<R> Function<R>(R Function() work);
+
+/// Starts a one-shot timer, as [Timer.new] does.
+typedef TimerFactory = Timer Function(Duration delay, void Function() onExpiry);
+
+/// The on-device `LeafImageAnalyzer`. Calls are served one at a time, and
+/// every failure is a [PortException].
 ///
 /// A call that times out keeps its place until the work it started ends, so two
 /// inferences never overlap.
 final class TfliteLeafImageAnalyzer implements LeafImageAnalyzer {
   /// [cropByVisualLabel] comes from the knowledge pack and says which crop each
-  /// visual label belongs to.
+  /// visual label belongs to. [clock] and [startTimer] measure the timeouts.
   TfliteLeafImageAnalyzer({
     required VisionManifest manifest,
     required Map<String, Crop> cropByVisualLabel,
@@ -31,9 +38,13 @@ final class TfliteLeafImageAnalyzer implements LeafImageAnalyzer {
     required this._decoder,
     required this._engine,
     VisionConfig? config,
+    Clock? clock,
+    this._startTimer = Timer.new,
+    this._offThread = Isolate.run,
   }) : _manifest = manifest,
        _labelsByCrop = _group(manifest, cropByVisualLabel),
-       _config = config ?? VisionConfig();
+       _config = config ?? VisionConfig(),
+       _clock = clock ?? SystemClock();
 
   final VisionManifest _manifest;
 
@@ -43,6 +54,9 @@ final class TfliteLeafImageAnalyzer implements LeafImageAnalyzer {
   final ImageDecoder _decoder;
   final InferenceEngine _engine;
   final VisionConfig _config;
+  final Clock _clock;
+  final TimerFactory _startTimer;
+  final OffThread _offThread;
 
   /// The last photo decoded, kept from `assess` for `classify`.
   (_PhotoKey, DecodedImage)? _decoded;
@@ -66,16 +80,16 @@ final class TfliteLeafImageAnalyzer implements LeafImageAnalyzer {
   Future<ImageAssessment> assess(
     ArtifactRef photo, {
     required Duration timeout,
-  }) => _queued(timeout, (checkTime) async {
-    switch (await _load(photo, checkTime)) {
+  }) => _queued(timeout, (deadline) async {
+    switch (await _load(photo, deadline)) {
       case _Refused(:final issue):
         return ImageAssessment(
           quality: ImageQuality.rejected,
           reasons: [issue],
         );
       case _Loaded(:final image):
-        final assessment = await _checkOffThread(image, _config);
-        checkTime();
+        final assessment = await _checkOffThread(_offThread, image, _config);
+        _checkTime(deadline);
         if (assessment.quality == ImageQuality.rejected) _decoded = null;
         return assessment;
     }
@@ -91,9 +105,9 @@ final class TfliteLeafImageAnalyzer implements LeafImageAnalyzer {
     if (labels == null) {
       throw PortException(PortErrorCode.invalidArgument, 'crop not covered');
     }
-    return _queued(timeout, (checkTime) async {
+    return _queued(timeout, (deadline) async {
       final TypedData tensor;
-      switch (await _load(photo, checkTime)) {
+      switch (await _load(photo, deadline)) {
         case _Refused(:final issue):
           throw PortException(
             issue == ImageIssue.corrupt
@@ -102,12 +116,16 @@ final class TfliteLeafImageAnalyzer implements LeafImageAnalyzer {
             'photo is ${issue.wireName}',
           );
         case _Loaded(:final image):
-          tensor = await _preprocessOffThread(image, _manifest.input);
+          tensor = await _preprocessOffThread(
+            _offThread,
+            image,
+            _manifest.input,
+          );
       }
       _decoded = null;
-      checkTime();
-      final raw = await _infer(tensor);
-      checkTime();
+      _checkTime(deadline);
+      final raw = await _guard('inference failed', () => _engine.run(tensor));
+      _checkTime(deadline);
       if (raw.length != _manifest.labels.length) {
         throw PortException(PortErrorCode.corrupt, 'output size is wrong');
       }
@@ -120,40 +138,56 @@ final class TfliteLeafImageAnalyzer implements LeafImageAnalyzer {
     _closed = true;
     await _queue;
     _decoded = null;
-    await _engine.close();
+    await _guard('model not released', _engine.close);
   }
 
   Future<T> _queued<T>(
     Duration timeout,
-    Future<T> Function(void Function() checkTime) job,
+    Future<T> Function(Deadline deadline) job,
   ) {
     if (_closed) {
       return Future.error(
         PortException(PortErrorCode.unavailable, 'analyzer closed'),
       );
     }
-    final watch = Stopwatch()..start();
-    void checkTime() {
-      if (watch.elapsed >= timeout) throw PortException(PortErrorCode.timeout);
-    }
-
-    final result = _queue.then((_) {
-      checkTime();
-      return job(checkTime);
-    });
+    final deadline = Deadline.after(timeout, _clock);
+    final result = _queue.then(
+      (_) => _guard('photo not analysed', () {
+        _checkTime(deadline);
+        return job(deadline);
+      }),
+    );
     // The queue moves on when the work ends, however the caller was answered.
     _queue = result.then<void>((_) {}, onError: (Object _) {});
-    return result.timeout(
+    // Answers the caller even if the work never ends.
+    final expired = Completer<T>();
+    final timer = _startTimer(
       timeout,
-      onTimeout: () => throw PortException(PortErrorCode.timeout),
+      () => expired.completeError(PortException(PortErrorCode.timeout)),
     );
+    return Future.any([result, expired.future]).whenComplete(timer.cancel);
+  }
+
+  static void _checkTime(Deadline deadline) {
+    if (deadline.isExpired) throw PortException(PortErrorCode.timeout);
+  }
+
+  /// Lets nothing but a [PortException] out of [work], errors included.
+  static Future<T> _guard<T>(String what, Future<T> Function() work) async {
+    try {
+      return await work();
+    } on PortException {
+      rethrow;
+    } catch (error) {
+      throw PortException(
+        PortErrorCode.unavailable,
+        '$what: ${error.runtimeType}',
+      );
+    }
   }
 
   /// Reads, verifies and decodes a photo, or says why it cannot be used.
-  Future<_LoadResult> _load(
-    ArtifactRef photo,
-    void Function() checkTime,
-  ) async {
+  Future<_LoadResult> _load(ArtifactRef photo, Deadline deadline) async {
     final key = (sha256: photo.sha256, mime: photo.mime, bytes: photo.bytes);
     if (_decoded case (final cached, final image) when cached == key) {
       return _Loaded(image);
@@ -162,24 +196,14 @@ final class TfliteLeafImageAnalyzer implements LeafImageAnalyzer {
     final declared = ImageLimits.checkDeclared(photo.mime, photo.bytes);
     if (declared != null) return _Refused(declared);
 
-    final Uint8List bytes;
-    try {
-      bytes = await _store.read(photo);
-    } on PortException {
-      rethrow;
-    } catch (error) {
-      throw PortException(
-        PortErrorCode.unavailable,
-        'photo not read: ${error.runtimeType}',
-      );
-    }
-    checkTime();
+    final bytes = await _guard('photo not read', () => _store.read(photo));
+    _checkTime(deadline);
     if (bytes.length > ImageLimits.maxBytes) {
       return const _Refused(ImageIssue.tooLarge);
     }
 
-    final (digest, header) = await _inspectOffThread(bytes);
-    checkTime();
+    final (digest, header) = await _inspectOffThread(_offThread, bytes);
+    _checkTime(deadline);
     if (digest != photo.sha256 ||
         bytes.length != photo.bytes ||
         header == null ||
@@ -195,22 +219,9 @@ final class TfliteLeafImageAnalyzer implements LeafImageAnalyzer {
     } on ImageDecodeException {
       return const _Refused(ImageIssue.corrupt);
     }
-    checkTime();
+    _checkTime(deadline);
     _decoded = (key, image);
     return _Loaded(image);
-  }
-
-  Future<List<double>> _infer(TypedData tensor) async {
-    try {
-      return await _engine.run(tensor);
-    } on PortException {
-      rethrow;
-    } catch (error) {
-      throw PortException(
-        PortErrorCode.unavailable,
-        'inference failed: ${error.runtimeType}',
-      );
-    }
   }
 
   static Map<Crop, Map<int, String>> _group(
@@ -248,15 +259,19 @@ final class _Refused extends _LoadResult {
 // Top-level, so that each closure sent to another isolate holds only its own
 // arguments and never the analyzer with its native handles.
 
-Future<(String, ImageHeader?)> _inspectOffThread(Uint8List bytes) =>
-    Isolate.run(
-      () => (sha256.convert(bytes).toString(), readImageHeader(bytes)),
-    );
+Future<(String, ImageHeader?)> _inspectOffThread(
+  OffThread run,
+  Uint8List bytes,
+) => run(() => (sha256.convert(bytes).toString(), readImageHeader(bytes)));
 
 Future<ImageAssessment> _checkOffThread(
+  OffThread run,
   DecodedImage image,
   VisionConfig config,
-) => Isolate.run(() => checkQuality(image, config));
+) => run(() => checkQuality(image, config));
 
-Future<TypedData> _preprocessOffThread(DecodedImage image, InputSpec input) =>
-    Isolate.run(() => preprocess(image, input));
+Future<TypedData> _preprocessOffThread(
+  OffThread run,
+  DecodedImage image,
+  InputSpec input,
+) => run(() => preprocess(image, input));
