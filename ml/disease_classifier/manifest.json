@@ -1,0 +1,112 @@
+{
+  "modelId": "plantvillage-mobilenetv2-rarfileexe",
+  "modelVersion": "1",
+  "source": {
+    "url": "https://huggingface.co/rarfileexe/Plant-Disease-Detector",
+    "revision": "b84fad67ce0de5c092e0a086689d60cfcc4072ec",
+    "sha256": "08f285aff6d9e1ab88d4d5b2269f1cc977714003755f8553887edbf8691b325f",
+    "licence": "mit",
+    "retrievedAt": "2026-12-14"
+  },
+  "files": [
+    {
+      "variant": "int8",
+      "file": "disease_int8.tflite",
+      "bytes": 2778792,
+      "sha256": "9fba73feebd5c5c3b859805ee6a0ed54b5605ba16112173c11a21a8335e86204"
+    },
+    {
+      "variant": "float32",
+      "file": "disease_f32.tflite",
+      "bytes": 9089724,
+      "sha256": "373aebb58f66fb3522de7461ff38ba93d01864ee08e4670ad155ca4a198191dd"
+    }
+  ],
+  "input": {
+    "width": 224,
+    "height": 224,
+    "channels": 3,
+    "colourOrder": "rgb",
+    "resize": "bilinear",
+    "antialias": true,
+    "crop": "none",
+    "dtype": "int8",
+    "scale": 1.0,
+    "zeroPoint": -128,
+    "mean": [
+      0,
+      0,
+      0
+    ],
+    "std": [
+      1,
+      1,
+      1
+    ]
+  },
+  "output": {
+    "dtype": "int8",
+    "scale": 0.34912678599357605,
+    "zeroPoint": 52,
+    "activation": "logits"
+  },
+  "labels": [
+    "Apple___Apple_scab",
+    "Apple___Black_rot",
+    "Apple___Cedar_apple_rust",
+    "Apple___Healthy",
+    "Blueberry___Healthy",
+    "Cherry_(including_sour)___Powdery_mildew",
+    "Cherry_(including_sour)___Healthy",
+    "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot",
+    "Corn_(maize)___Common_rust_",
+    "Corn_(maize)___Northern_Leaf_Blight",
+    "Corn_(maize)___Healthy",
+    "Grape___Black_rot",
+    "Grape___Esca_(Black_Measles)",
+    "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)",
+    "Grape___Healthy",
+    "Orange___Haunglongbing_(Citrus_greening)",
+    "Peach___Bacterial_spot",
+    "Peach___Healthy",
+    "Pepper,_bell___Bacterial_spot",
+    "Pepper,_bell___Healthy",
+    "Potato___Early_blight",
+    "Potato___Late_blight",
+    "Potato___Healthy",
+    "Raspberry___Healthy",
+    "Soybean___Healthy",
+    "Squash___Powdery_mildew",
+    "Strawberry___Leaf_scorch",
+    "Strawberry___Healthy",
+    "Tomato___Bacterial_spot",
+    "Tomato___Early_blight",
+    "Tomato___Late_blight",
+    "Tomato___Leaf_Mold",
+    "Tomato___Septoria_leaf_spot",
+    "Tomato___Spider_mites Two-spotted_spider_mite",
+    "Tomato___Target_Spot",
+    "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+    "Tomato___Tomato_mosaic_virus",
+    "Tomato___Healthy"
+  ],
+  "labelToVisualLabel": {
+    "Potato___Late_blight": "Potato___Late_blight",
+    "Potato___Early_blight": "Potato___Early_blight",
+    "Potato___Healthy": "Potato___healthy",
+    "Tomato___Early_blight": "Tomato___Early_blight",
+    "Tomato___Late_blight": "Tomato___Late_blight",
+    "Tomato___Target_Spot": "Tomato___Target_Spot",
+    "Tomato___Septoria_leaf_spot": "Tomato___Septoria_leaf_spot",
+    "Tomato___Tomato_Yellow_Leaf_Curl_Virus": "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+    "Tomato___Bacterial_spot": "Tomato___Bacterial_spot",
+    "Tomato___Leaf_Mold": "Tomato___Leaf_Mold",
+    "Tomato___Tomato_mosaic_virus": "Tomato___Tomato_mosaic_virus",
+    "Tomato___Spider_mites Two-spotted_spider_mite": "Tomato___Spider_mites Two-spotted_spider_mite",
+    "Tomato___Healthy": "Tomato___healthy",
+    "Pepper,_bell___Bacterial_spot": "Pepper,_bell___Bacterial_spot",
+    "Pepper,_bell___Healthy": "Pepper,_bell___healthy"
+  },
+  "preprocessingHash": "5bc22671247f7a2b4b636651fb1dc3367a7da314643ed8d6c21b376a759a3fb2",
+  "calibrated": false
+}
