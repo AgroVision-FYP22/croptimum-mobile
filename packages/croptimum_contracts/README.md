@@ -9,12 +9,16 @@ Start here for types that cross package boundaries. It is plain Dart with no dep
 | `json/` | `JsonReader`, `JsonWrite`, `DecodeException` |
 | `execution/` | `ExecutionMode`, `ExecutionSite`, `Clock`, `SystemClock`, `Deadline`, `CancellationSource`, `CancellationToken` |
 | `workflow/` | `JudgeDecision` |
+| `domain/` | `Crop` |
+| `domain/disease/` | `DiseasePayload`, `GuidancePayload`, `Candidate`, `DiseaseGate`, `NeedsInput`, `GuidanceSection`, `LookupAspect`, `diseasePayloadDecoders` |
 | `tasks/` | `Correlation`, `TaskInput` (`TextInput`, `ArtifactInput`, `PayloadInput`), `ArtifactRef`, `TaskRequest`, `TaskResult`, `TaskStatus`, `TaskError`, `TaskErrorCode`, `TaskPayload`, `PayloadDecoders` |
 | `evidence/` | `EvidenceReference`, `EvidenceKind`, `Freshness`, `Claim`, `HasClaims` |
 | `agents/` | `AgentWorker`, `AgentCapabilities`, `ExecutionLane`, `Availability`, `ValidationResult`, `ValidationIssue`, `ExecutionContext` |
-| `ports/` | `PortException`, `PortErrorCode` |
+| `ports/` | `LeafImageAnalyzer`, `DiseaseKnowledge` and their value types, `PortException`, `PortErrorCode` |
 
-The fields follow decision D7 of the [implementation plan](../../docs/plans/placement-and-disease-agent/README.md#2-settled-decisions): contracts start minimal, with only what the components being built now need. Input digests and read versions from the [runtime contracts](../../docs/contracts/runtime.md) are added when the Workflow Executor needs them. No payload types exist yet.
+The fields follow decision D7 of the [implementation plan](../../docs/plans/placement-and-disease-agent/README.md#2-settled-decisions): contracts start minimal, with only what the components being built now need. Input digests and read versions from the [runtime contracts](../../docs/contracts/runtime.md) are added when the Workflow Executor needs them.
+
+The disease types carry no pesticide or dose information, and guidance has no chemical control section. A candidate or label score is a ranking value, not a probability, unless a `calibrationId` comes with it. The two ports have no implementation yet: `croptimum_local_ai` will implement `LeafImageAnalyzer` and `croptimum_knowledge` will implement `DiseaseKnowledge`. Port value types never leave the running app, so they have no JSON form.
 
 The team has not yet reviewed these contracts.
 
@@ -22,8 +26,7 @@ The team has not yet reviewed these contracts.
 
 | Folder under `lib/src/` | Shared concepts |
 |---|---|
-| `domain/` | Crops, disease and guidance payloads |
-| `ports/` | Leaf image analyzer and disease knowledge |
+| `domain/` | Payloads for the other specialist agents |
 | `resources/` | Resource observations and device capabilities |
 | `workflow/` | Plan, task identity and turn state |
 
