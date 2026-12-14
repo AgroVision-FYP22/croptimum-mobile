@@ -96,10 +96,12 @@ final class JsonReader {
   }
 
   /// A required boolean.
-  bool requireBool(String key) {
-    final value = requireValue(key);
-    if (value is! bool) fail(key, 'expected a boolean');
-    return value;
+  bool requireBool(String key) => _asBool(requireValue(key), key);
+
+  /// A boolean that may be absent.
+  bool? optionalBool(String key) {
+    final value = optionalValue(key);
+    return value == null ? null : _asBool(value, key);
   }
 
   /// A required UTC timestamp with milliseconds.
@@ -183,6 +185,11 @@ final class JsonReader {
     if (pattern != null && !pattern.hasMatch(value)) {
       throw DecodeException(path, 'invalid format');
     }
+    return value;
+  }
+
+  bool _asBool(Object value, String key) {
+    if (value is! bool) fail(key, 'expected a boolean');
     return value;
   }
 

@@ -71,6 +71,22 @@ void checkTimestamp(DateTime value, String name) {
   }
 }
 
+/// Constructor check for text with no length limit of its own.
+void checkNotEmpty(String value, String name) {
+  if (value.isEmpty) throw ArgumentError('$name must not be empty');
+}
+
+/// Constructor check for a number from 0 to 1; rejects NaN.
+void checkUnitInterval(double value, String name) {
+  if (!(value >= 0 && value <= 1)) {
+    throw ArgumentError('$name must be between 0 and 1');
+  }
+}
+
+/// Whether any value appears more than once.
+bool hasRepeats(Iterable<Object> values) =>
+    values.toSet().length != values.length;
+
 /// Finds the enum value with the wire name [wire].
 T enumFromWire<T extends Enum>(
   List<T> values,

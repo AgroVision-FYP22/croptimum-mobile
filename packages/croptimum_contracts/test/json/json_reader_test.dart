@@ -65,6 +65,13 @@ void main() {
     expect(reader({'a': 1}).requireDouble('a'), 1.0);
   });
 
+  test('reads an optional boolean', () {
+    expect(reader({}).optionalBool('a'), isNull);
+    expect(reader({'a': false}).optionalBool('a'), isFalse);
+    expect(() => reader({'a': 1}).optionalBool('a'), throwsDecodeAt(r'$.a'));
+    expect(() => reader({'a': null}).optionalBool('a'), throwsDecodeAt(r'$.a'));
+  });
+
   test('rejects non-finite numbers', () {
     for (final value in [double.nan, double.infinity]) {
       expect(
