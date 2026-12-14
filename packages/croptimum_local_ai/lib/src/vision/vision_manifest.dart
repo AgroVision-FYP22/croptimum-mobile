@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:crypto/crypto.dart';
 
+import 'canonical_json.dart';
+
 /// Number type of a model tensor.
 enum TensorDtype {
   /// Quantised to signed bytes.
@@ -316,17 +318,7 @@ final class VisionManifest {
     maxItems: 3,
   );
 
-  /// SHA-256 of the object as JSON with sorted keys and no whitespace, as the
-  /// conversion computes it.
+  /// SHA-256 of the object's canonical JSON, as the conversion computes it.
   static String _hashOf(Object? json) =>
-      sha256.convert(utf8.encode(jsonEncode(_sorted(json)))).toString();
-
-  static Object? _sorted(Object? value) => switch (value) {
-    final Map<Object?, Object?> map => {
-      for (final key in map.keys.cast<String>().toList()..sort())
-        key: _sorted(map[key]),
-    },
-    final List<Object?> list => [for (final item in list) _sorted(item)],
-    _ => value,
-  };
+      sha256.convert(utf8.encode(canonicalJson(json))).toString();
 }

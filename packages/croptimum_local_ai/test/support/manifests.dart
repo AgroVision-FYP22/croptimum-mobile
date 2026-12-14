@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:croptimum_local_ai/src/vision/canonical_json.dart';
 import 'package:crypto/crypto.dart';
 
 /// A small manifest: a 2×2 int8 input and five labels.
@@ -29,9 +30,6 @@ Map<String, Object?> manifestJson({
     'std': [1, 1, 1],
     ...input,
   };
-  final canonical = jsonEncode({
-    for (final key in inputJson.keys.toList()..sort()) key: inputJson[key],
-  });
   final json = <String, Object?>{
     'modelId': 'test-model',
     'modelVersion': '1',
@@ -66,7 +64,9 @@ Map<String, Object?> manifestJson({
       'Pepper___Healthy': 'Pepper___healthy',
     },
     'labelMapSource': <String, Object?>{'path': 'diseases.yaml'},
-    'preprocessingHash': sha256.convert(utf8.encode(canonical)).toString(),
+    'preprocessingHash': sha256
+        .convert(utf8.encode(canonicalJson(inputJson)))
+        .toString(),
     'calibrated': false,
   };
   edit?.call(json);
