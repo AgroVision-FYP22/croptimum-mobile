@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -33,7 +34,7 @@ final class FlutterImageDecoder implements ImageDecoder {
       );
       if (data == null) throw ImageDecodeException();
       return DecodedImage(
-        rgb: _withoutAlpha(
+        rgb: await _dropAlphaOffThread(
           data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
         ),
         width: image.width,
@@ -49,14 +50,19 @@ final class FlutterImageDecoder implements ImageDecoder {
       buffer?.dispose();
     }
   }
+}
 
-  static Uint8List _withoutAlpha(Uint8List rgba) {
-    final rgb = Uint8List(rgba.length ~/ 4 * 3);
-    for (var from = 0, to = 0; to < rgb.length; from += 4, to += 3) {
-      rgb[to] = rgba[from];
-      rgb[to + 1] = rgba[from + 1];
-      rgb[to + 2] = rgba[from + 2];
-    }
-    return rgb;
+// Top-level, so that the closure sent to the other isolate holds only the
+// pixels.
+Future<Uint8List> _dropAlphaOffThread(Uint8List rgba) =>
+    Isolate.run(() => _withoutAlpha(rgba));
+
+Uint8List _withoutAlpha(Uint8List rgba) {
+  final rgb = Uint8List(rgba.length ~/ 4 * 3);
+  for (var from = 0, to = 0; to < rgb.length; from += 4, to += 3) {
+    rgb[to] = rgba[from];
+    rgb[to + 1] = rgba[from + 1];
+    rgb[to + 2] = rgba[from + 2];
   }
+  return rgb;
 }
