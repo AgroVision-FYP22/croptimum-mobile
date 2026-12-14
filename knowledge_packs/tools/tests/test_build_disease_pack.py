@@ -168,17 +168,28 @@ def test_pesticide_text_is_nowhere_in_the_pack_bytes(inputs, tmp_path, marker):
     assert marker not in (tmp_path / "out" / pack.PACK_FILE).read_bytes()
 
 
+@pytest.mark.parametrize("note", sorted(pack.PLACEHOLDER_NOTES))
+def test_leaves_out_each_known_placeholder_note(inputs, tmp_path, note):
+    edit_chunks(inputs, lambda chunks: chunks[0].update(text=note))
+    coverage = build(inputs, tmp_path / "out")["coverage"]
+    assert (coverage["passages"], coverage["placeholderPassages"]) == (2, 3)
+
+
 @pytest.mark.parametrize(
     "text",
     [
         "Apply mulch, although the source page does not say when.",
         "not stated on the source page. Remove infected plants.",
         "not stated on the source page\nRemove infected plants.",
+        "not stated on the source page.",
+        "Not stated on the source page",
+        "the source page lists no resistant varieties",
+        "the source page's management section suggests crop rotation",
     ],
 )
 def test_rejects_a_passage_mixing_a_note_with_other_text(inputs, tmp_path, text):
     edit_chunks(inputs, lambda chunks: chunks[0].update(text=text))
-    with pytest.raises(pack.BuildError, match="not a known note"):
+    with pytest.raises(pack.BuildError, match="not a known placeholder note"):
         build(inputs, tmp_path / "out")
     assert not (tmp_path / "out").exists()
 
@@ -241,6 +252,8 @@ def test_rejects_an_invalid_ontology(inputs, tmp_path, edit, message):
         (lambda s: s[1].update(url=s[0]["url"]), "duplicate url"),
         (lambda s: s.pop(1), "exactly one entry"),
         (lambda s: s[0].update(snapshotDate="yesterday"), "YYYY-MM-DD"),
+        (lambda s: s[0].update(snapshotDate="2026-8-5"), "YYYY-MM-DD"),
+        (lambda s: s[0].update(snapshotDate="2026-02-30"), "YYYY-MM-DD"),
         (lambda s: s[0].update(reviewStatus="ok"), "unknown reviewStatus"),
         (lambda s: s[0].pop("title"), "'title' must be non-empty"),
     ],
@@ -258,6 +271,9 @@ def test_rejects_invalid_source_metadata(inputs, tmp_path, edit, message):
         ({"pack_version": "1.0"}, "--pack-version"),
         ({"created_at": "2026-02-03T04:05:06+05:30"}, "--created-at"),
         ({"created_at": "2026-13-03T04:05:06Z"}, "--created-at"),
+        ({"created_at": "2026-8-5T04:05:06Z"}, "--created-at"),
+        ({"created_at": "2026-02-03T04:05:60Z"}, "--created-at"),
+        ({"created_at": "2026-02-03T04:05:61Z"}, "--created-at"),
         ({"source_commit": "9f157e6"}, "--source-commit"),
     ],
 )
@@ -341,15 +357,44 @@ def test_manifest_describes_the_pack_and_its_inputs(inputs, tmp_path):
     }
 
 
-def test_command_line_reports_errors_and_success(inputs, tmp_path, capsys):
-    arguments = [
+def command_line(inputs: Path, out_dir: Path) -> list[str]:
+    """Every argument except the pack version."""
+    return [
         f"--ontology={inputs / 'ontology.yaml'}",
         f"--chunks={inputs / 'chunks.jsonl'}",
         f"--sources={inputs / 'sources.json'}",
-        f"--out-dir={tmp_path / 'out'}",
+        f"--out-dir={out_dir}",
         "--created-at=2026-02-03T04:05:06Z",
         f"--source-commit={COMMIT}",
     ]
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        None,
+        b"CREATE TABLE (",
+        b"\xff\xfe\xfd",
+        # Valid SQL without the tables, so the first insert fails.
+        b"PRAGMA user_version = 1;",
+    ],
+    ids=["missing", "bad-sql", "not-utf8", "no-tables"],
+)
+def test_command_line_reports_schema_and_database_errors(
+    inputs, tmp_path, capsys, monkeypatch, schema
+):
+    path = tmp_path / "schema.sql"
+    if schema is not None:
+        path.write_bytes(schema)
+    monkeypatch.setattr(pack, "SCHEMA_PATH", path)
+    arguments = command_line(inputs, tmp_path / "out")
+    assert pack.main([*arguments, "--pack-version=0.1.0"]) == 1
+    assert capsys.readouterr().err.startswith("error: ")
+    assert not list((tmp_path / "out").iterdir())
+
+
+def test_command_line_reports_errors_and_success(inputs, tmp_path, capsys):
+    arguments = command_line(inputs, tmp_path / "out")
     assert pack.main([*arguments, "--pack-version=bad"]) == 1
     assert "error: --pack-version" in capsys.readouterr().err
     assert pack.main([*arguments, "--pack-version=0.1.0"]) == 0

@@ -40,19 +40,43 @@ SECTIONS = (
 )
 
 # Some passages are the scraper's note that the page says nothing, not guidance.
+# Only these exact texts are left out. Any other mention of the source page fails
+# the build, so that a person checks new or mixed wording.
 NOTE_MARKER = "source page"
-NOTE_PREFIXES = (
-    "not stated on the source page",
-    "no variety named on the source page",
-    "no causal agent named on the source page",
-    "no management/control section given on the source page",
-    "no cultural practice given on the source page",
-    "no cultural practice named",
-    "the source page",
+PLACEHOLDER_NOTES = frozenset(
+    {
+        "not stated on the source page",
+        "no variety named on the source page for this disease",
+        "no causal agent named on the source page",
+        "no management/control section given on the source page for this disease",
+        "no cultural practice given on the source page",
+        (
+            "no cultural practice named \u2014 the source page's management section "
+            "only refers to fungicide seed treatment and spraying, without naming a "
+            "specific product"
+        ),
+        "the source page does not distinguish prevention from cultural control",
+        (
+            "the source page's Disease Management entry names only the pathogen and "
+            "management practices, no symptom description"
+        ),
+        (
+            "the source page's Disease Management entry names only the causal viruses "
+            "and management practices, no symptom description"
+        ),
+        (
+            "the source page's management section for this disease is fungicide-only, "
+            "no cultural practice given"
+        ),
+    }
 )
 
 _SEMVER = re.compile(r"(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}(-[0-9A-Za-z.-]+)?")
-_TIMESTAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,3})?Z")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# Seconds stop at 59: leap seconds are not accepted.
+_TIMESTAMP = re.compile(
+    r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-5][0-9])(\.[0-9]{1,3})?Z"
+)
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 _CONTENT_HASH = re.compile(r"sha256:([0-9a-f]{64})")
 _ORDINAL = re.compile(r":([0-9]+)$")
@@ -69,16 +93,6 @@ def nfc(text: str) -> str:
 def normalize_alias(text: str) -> str:
     """NFC, lowercase, trimmed, whitespace collapsed. The Dart reader must match."""
     return " ".join(nfc(text).lower().split())
-
-
-def is_note(text: str) -> bool:
-    """True for a one-sentence note saying the source page has nothing to say."""
-    lowered = text.strip().lower()
-    return (
-        lowered.startswith(NOTE_PREFIXES)
-        and NOTE_MARKER in lowered
-        and not re.search(r"\n|[.;!?]\s", lowered)
-    )
 
 
 def require_fts5(connect: Callable = sqlite3.connect) -> None:
@@ -143,6 +157,9 @@ def load_sources(data: bytes) -> list[dict]:
         entry = _mapping(entry, where)
         snapshot = _text(entry, "snapshotDate", where)
         try:
+            # strptime alone also accepts unpadded dates such as 2026-8-5.
+            if _DATE.fullmatch(snapshot) is None:
+                raise ValueError(snapshot)
             datetime.strptime(snapshot, "%Y-%m-%d")
         except ValueError as error:
             raise BuildError(f"{where}: 'snapshotDate' must be YYYY-MM-DD") from error
@@ -316,12 +333,12 @@ def select_passages(chunks: list[dict]) -> tuple[list[dict], int, int]:
     for chunk in chunks:
         if chunk["section"] == EXCLUDED_SECTION:
             excluded += 1
-        elif is_note(chunk["body"]):
+        elif chunk["body"].strip() in PLACEHOLDER_NOTES:
             notes += 1
         elif NOTE_MARKER in chunk["body"].lower():
             raise BuildError(
                 f"chunk {chunk['passage_id']}: mentions the {NOTE_MARKER} but is not "
-                "a known note; check it before it is shipped or left out"
+                "a known placeholder note; check it before it is shipped or left out"
             )
         else:
             passages.append(chunk)
@@ -347,7 +364,10 @@ def _write_database(
 
     connection = sqlite3.connect(path)
     try:
-        connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        try:
+            connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, sqlite3.Error) as error:
+            raise BuildError(f"schema {SCHEMA_PATH}: {error}") from error
         with connection:
             connection.executemany(
                 "INSERT INTO pack_info VALUES (?, ?)", sorted(info.items())
@@ -530,7 +550,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     try:
         manifest = build_pack(**vars(arguments))
-    except (BuildError, OSError, UnicodeError) as error:
+    except (BuildError, OSError, UnicodeError, sqlite3.Error) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     print(json.dumps(manifest["coverage"], indent=2))
