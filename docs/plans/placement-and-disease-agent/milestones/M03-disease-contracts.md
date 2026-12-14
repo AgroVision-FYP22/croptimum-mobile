@@ -85,7 +85,8 @@ abstract interface class DiseaseKnowledge {
   /// The subject a classifier label maps to, or null if unmapped.
   Future<Subject?> subjectForVisualLabel(String visualLabel);
 
-  /// Passages for one subject, in section order then passage id; at most [limit].
+  /// Passages for one subject, in the order of [sections], then in the pack's
+  /// order within each section; at most [limit].
   Future<List<Passage>> passages({
     required String subjectId,
     required Crop crop,
@@ -148,3 +149,20 @@ Implementation choices:
 - **Enums:** every enum has `wireName` and `fromWire`, including the port enums, which are not sent as JSON. `ReviewStatus.fromWire` reads the pack's `reviewStatus`.
 - **Port values:** constructors check them and throw `ArgumentError`, so an adapter must turn a bad stored or model value into a `PortException`. Passage and distinction text have no length limit, so M06 and M09 must cut claims to 512 characters.
 - **Coverage:** a crop the model cannot score is left out of `VisionCoverage.labelsByCrop`.
+
+## Review fixes (14 December 2026)
+
+- **Runtime contracts:** the `Candidate`, `Disease` and `Guidance` entries in [runtime.md](../../../contracts/runtime.md) now match the code.
+- **Passage order:** the order of the requested `sections`, then the passage's order within its section in the pack. The port comment above replaces "section order then passage id".
+- **Findings:** allowed on `accepted` and `uncertain` results; only `out_of_scope` forbids them.
+- **Port values rejected:** a `VisionCoverage` crop with an empty or repeated label list, repeated `ImageAssessment` reasons, a repeated subject in `Ambiguous`, and a `Distinction` of a subject with itself. These types have no decoders, so only constructors check them.
+- **Tests:** added wrong-type and unknown-gate cases for the payload decoders.
+
+### For M05
+
+- `passages` must return them in the order above: the requested `sections`, then `ordinal`, with `passage_id` only to break a tie.
+- `Ambiguous` rejects a repeated subject, so remove duplicate `subject_id` rows from a full-text match before building it.
+
+### For M08
+
+- Leave a crop with no labels out of `VisionCoverage.labelsByCrop`, and give each label and each rejection reason once.
