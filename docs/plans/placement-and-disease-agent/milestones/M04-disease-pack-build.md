@@ -98,3 +98,38 @@ Build from the real cloud files into a folder outside git and report counts: 37 
 
 - `feat(knowledge_packs): add disease pack schema and build tool`
 - `docs(knowledge_packs): describe disease pack inputs and build`
+
+## Decisions and changes (14 December 2026)
+
+Where these differ from the text above, these apply.
+
+### Built from
+
+`product-agrovision` at `9f157e6d64e16655fd7c74eed1c436a9f4e2514e`. Result: 37 subjects, 15 visual labels (the same set as the targets in M07's `labelToVisualLabel`), 19 distinctions, **81 passages**, 29 chemical and 93 placeholder passages excluded. No validation failures.
+
+### Decided with the plan owner
+
+1. **Placeholder passages are excluded and counted.** 93 of the 174 non-chemical passages only say that the source page gives nothing. A passage is one of these when it is a single sentence that starts with a known note (`NOTE_PREFIXES` in the builder) and names the source page. Any other passage mentioning the source page fails the build.
+2. **Cultural control passages that mention insecticides stay verbatim.** No product or rate is named. For agronomist review: the `cultural_control:0` passages of `tomato-yellow-leaf-curl-virus-tylcv`, `curly-top-virus-ctv`, `tomato-spotted-wilt-virus-tswv` and `cucumber-mosaic-virus-cmv`.
+3. **Distinctions cite the ontology, not a DOA page** (replaces the source in rule 7). The cloud team wrote them, and three belong to subjects with no DOA page. `sources.json` has an entry with `kind: ontology` for this.
+
+### Other changes
+
+- `passage` has `row_id INTEGER PRIMARY KEY`, and `passage_id` is `TEXT NOT NULL UNIQUE`. `passage_fts.rowid` equals `passage.row_id`; without a declared key, `VACUUM` may renumber rows.
+- The command also takes `--source-commit`.
+- `sources.json` entries have `kind: page | ontology`.
+- The manifest also has `coverage.placeholderPassages` and `inputs` (repository, commit, and each input file's name, size and SHA-256).
+- `manifest.json` is beside the pack, which is named `disease_pack.sqlite`.
+
+### For M05
+
+- The reader must accept the extra manifest fields.
+- A subject's source for a distinction has the address `urn:agrovision:disease-ontology`, the commit as `version` and the ontology file's hash as `sha256`.
+- Test name normalisation against `knowledge_packs/tools/tests/fixtures/alias_norm_vectors.json`.
+
+### For M06 and M09
+
+Missing guidance is common, so the no-guidance path is a normal one:
+
+- Five visual disease classes have no passages: `TOM_BACTERIAL_SPOT`, `TOM_LEAF_MOLD`, `TOM_MOSAIC_VIRUS`, `TOM_SPIDER_MITES` and `CAP_BACTERIAL_SPOT`.
+- Of the subjects with passages, 21 have symptoms, 22 cultural control, 3 prevention and 2 conditions.
