@@ -169,7 +169,8 @@ final class DiseasePayload implements TaskPayload, HasClaims {
   /// Symptoms matched; nothing on the phone fills this yet.
   final List<String> symptomIds;
 
-  /// Guidance for an accepted disease.
+  /// Statements drawn from guidance text, allowed when accepted or uncertain;
+  /// empty when out of scope.
   final List<Claim> findings;
 
   /// Set when a new input could turn an out-of-scope result into an answer.
