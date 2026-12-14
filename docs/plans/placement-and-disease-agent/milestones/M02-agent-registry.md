@@ -96,10 +96,15 @@ Use a `FakeWorker` in `test/fakes/` that takes capabilities in its constructor.
 Settled with the plan owner, for points the spec left open:
 
 - **Catalog:** `operationCatalog` lists every registered operation, whether or not an implementation is ready.
-- **Generation:** `register` does not increment it. Each `Availability.generation` is the registry generation at that entry's last change, 0 if it has not changed since registration during bootstrap.
+- **Generation:** `register` does not increment it. Each `Availability.generation` is the registry generation when the entry was registered or last changed, so one registered after a change starts above 0.
 - **A change:** a different `ready` or `reason`. Otherwise `setAvailability` keeps the entry, including `observedAt`.
 
 Implementation choices:
 
 - **Refusals:** `register` checks `sealed`, `invalid_capabilities`, `duplicate_impl`, then `signature_mismatch`, and changes nothing when it refuses. An empty `reason` throws `ArgumentError`.
 - **Snapshots:** capabilities are read from the worker once, at registration. A returned entry does not change when availability does.
+
+## Review fixes (14 December 2026)
+
+- **Catalog:** `ports` and `requiredPorts` are sorted by port name. Before, they kept the order of whichever implementation registered first.
+- **Tests:** added cases for an empty `reason` in `setAvailability`, the refusal order, registration after an availability change, and an empty `allowedSites`.

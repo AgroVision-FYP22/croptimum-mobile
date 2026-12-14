@@ -128,7 +128,7 @@ Specs marked **detailed** are ready to implement. Specs marked **outline** must 
 |---|---|---|---|---|---|
 | M00 | Toolchain, ignore rules, decision record | repo | none | [detailed](milestones/M00-setup.md) | done |
 | M01 | Core task contracts | contracts | M00 | [detailed](milestones/M01-core-contracts.md) | done |
-| M02 | Agent Registry | agent_runtime | M01 | [detailed](milestones/M02-agent-registry.md) | not started |
+| M02 | Agent Registry | agent_runtime | M01 | [detailed](milestones/M02-agent-registry.md) | done |
 | M03 | Disease contracts and ports | contracts | M01 | [detailed](milestones/M03-disease-contracts.md) | not started |
 | M04 | Disease knowledge pack build | knowledge_packs (Python) | M00 | [detailed](milestones/M04-disease-pack-build.md) | not started |
 | M05 | Disease pack reader and retrieval | knowledge | M03, M04 | [detailed](milestones/M05-disease-knowledge.md) | not started |
