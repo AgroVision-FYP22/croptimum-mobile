@@ -134,7 +134,7 @@ Specs marked **detailed** are ready to implement. Specs marked **outline** must 
 | M05 | Disease pack reader and retrieval | knowledge | M03, M04 | [detailed](milestones/M05-disease-knowledge.md) | done |
 | M06 | `disease.lookup` worker | agents | M02, M03 (M05 for the real adapter test) | [detailed](milestones/M06-disease-lookup.md) | not started |
 | M07 | Public model selection and conversion | ml (Python) | M00 | [detailed](milestones/M07-public-model.md) | done |
-| M08 | Vision runtime | local_ai | M03, M07 | [detailed](milestones/M08-vision-runtime.md) | not started |
+| M08 | Vision runtime | local_ai | M03, M07 | [detailed](milestones/M08-vision-runtime.md) | done |
 | M09 | `disease.identify` worker | agents | M06, M08 (fakes allow starting after M06) | [detailed](milestones/M09-disease-identify.md) | not started |
 | M10 | Resource types and Mode Resolver | contracts, orchestration | M01 | [detailed](milestones/M10-mode-resolver.md) | not started |
 | M11 | Placement foundations and logging | orchestration | M02, M10 | [detailed](milestones/M11-placement-foundations.md) | not started |
