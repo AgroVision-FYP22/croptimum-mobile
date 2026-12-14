@@ -105,10 +105,26 @@ Checked against the built pack (`0.1.0`): it opens, all 15 visual labels map, al
 
 ### For M06
 
-- The caller opens the pack with `DiseasePack.open`, wraps it in `SqliteDiseaseKnowledge` and closes it.
+- `croptimum_agents` can't import this package, so M06 tests with a fake. The fake should behave as the real reader does in the two points below.
 - Every word of a topic must be in one alias, so `late blight disease` is `NotFound`.
 - The passage limit is over all the requested sections together, so an early section can use all of it.
 
 ### For M09
 
 - `distinction(a, b)` returns the text stored for `(a, b)` when there is one, so pass the top candidate first. The 19 rows cover 12 pairs, 7 of them in both directions. For the other 5, `subjectA` may be the second candidate.
+
+## Review fixes (14 December 2026)
+
+Where these differ from the notes above, these apply.
+
+- **Tables:** opening checks all eight (`pack_info`, `source`, `subject`, `subject_alias`, `distinction`, `passage`, `passage_fts`, `alias_fts`). A missing one is `corrupt`.
+- **Manifest against pack:** `packVersion`, `kbVersion` and `reviewStatus` are now required in the manifest and must equal the values in `pack_info`. The schema version in `pack_info` must be 1. A mismatch is `corrupt`.
+- **Queries:** the package's exports give `open`, `info` and `close` on `DiseasePack`, and no way to run SQL. `pack_database.dart` is not exported, and the adapter is a part of the pack's library.
+- **Name limit:** 256 Unicode code points, not UTF-16 units.
+- **Bad values:** `stored_row.dart` checks each stored value and reports a bad one as `corrupt`. An `ArgumentError` or `TypeError` from anywhere else now passes through, so a bug is not reported as a corrupt pack. A SQLite library that can't be loaded is still `unavailable`.
+
+### For pack updates (planned)
+
+The pack is hashed and then opened by path, so a file replaced between the two, or under an open pack, is not verified. An update must install each version under a new file name and never replace an open pack file.
+
+The reader also requires the manifest's `files` entry to carry the pack's file name, and the build tool always writes `disease_pack.sqlite`. So the versioned name has to come from the build tool: a signed manifest can't be edited on the phone.
