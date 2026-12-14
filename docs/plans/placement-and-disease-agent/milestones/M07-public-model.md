@@ -85,11 +85,13 @@ Weights, datasets and converted models go in a folder outside git (passed with `
 ## Notes from implementation (14 December 2026)
 
 - **Model:** `rarfileexe/Plant-Disease-Detector` at revision `b84fad67`, the only candidate with both a usable licence and a label list. Only its weights were downloaded.
-- **Published graph:** its random flip, rotation and zoom layers run at inference (`training=True`). Conversion rebuilds the network without them, keeping the weights. "Original" in the agreement figures means this deterministic model.
+- **Published graph:** its random flip, rotation and zoom layers run at inference (`training=True`). Conversion rebuilds the network without them or the inactive Dropout, with a `Rescaling` layer in place of the divide and subtract ops, keeping the weights. It matches the published graph, augmentation disabled, on 20 holdout images (same top-1, log-probabilities within 1e-3). "Original" in the agreement figures means the rebuilt model.
 - **Logits:** the final softmax is removed, so `output.activation` is `logits`. An int8 softmax has steps of 1/256, which crop masking could reduce to all zeros.
-- **Manifest additions:** `input.antialias`, `source.revision` and `source.sha256`.
+- **Manifest additions:** `input.antialias`, `source.revision`, `source.sha256` and `labelMapSource`.
+- **Label map:** labels are matched to `pv_label` ignoring letter case only. The ontology is product-agrovision's `diseases.yaml` at commit `3aa33ad` (same content as croptimum-disease-agent `420d05f`), SHA-256 `46d31167…`.
+- **Dataset licence unconfirmed:** the images appear to come from Kaggle `abdallahalidev/plantvillage-dataset`, which is tagged CC BY-NC-SA 4.0 (non-commercial). Confirm before release; details in the ml README.
 - **Holdout:** 600 images (40 per class). None is unseen by the model, which was trained on augmented PlantVillage.
-- **PlantDoc:** step 6 was skipped at the user's choice. There is no field-photo figure.
+- **PlantDoc:** step 6 was skipped at the user's choice. There is no field-photo figure. **Run the PlantDoc field-photo check before M22 calibration.**
 - **For M08:** resize matters. On the 20 check images the original model scores 20/20 with antialiased bilinear and 18/20 with bicubic. The manifest means Pillow's `BILINEAR`, which differs from four-neighbour bilinear when shrinking large photos; the effect on phone photos has not been measured.
 - **int8:** agreement is 98.33% against a 98% threshold. Most of the loss seen per class is tomato spider mites (100% to 92.5%, masked).
 - **Desktop:** `TF_ENABLE_ONEDNN_OPTS=0` is set by the scripts; with oneDNN, one image through Keras took seconds.
