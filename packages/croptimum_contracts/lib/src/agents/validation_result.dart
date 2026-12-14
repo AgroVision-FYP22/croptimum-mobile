@@ -3,6 +3,7 @@ import '../json/json_reader.dart';
 
 /// One reason a request was not accepted.
 final class ValidationIssue {
+  /// Creates an issue with non-empty [code] and [path].
   ValidationIssue({required this.code, required this.path}) {
     checkString(code, 'code');
     checkString(path, 'path');
@@ -19,6 +20,7 @@ final class ValidationIssue {
     return value;
   }
 
+  /// Stable code for the problem.
   final String code;
 
   /// Where in the request the problem is.
@@ -49,7 +51,10 @@ final class ValidationResult {
     return ValidationResult(ok: ok, issues: issues);
   }
 
+  /// Whether the request was accepted.
   final bool ok;
+
+  /// Why not; empty when [ok].
   final List<ValidationIssue> issues;
 
   /// JSON form.

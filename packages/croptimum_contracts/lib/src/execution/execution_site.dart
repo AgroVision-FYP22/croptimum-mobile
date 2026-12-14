@@ -2,7 +2,10 @@ import '../json/field_rules.dart';
 
 /// Where an implementation runs.
 enum ExecutionSite {
+  /// On the phone.
   local('local'),
+
+  /// On the backend.
   cloud('cloud');
 
   const ExecutionSite(this.wireName);

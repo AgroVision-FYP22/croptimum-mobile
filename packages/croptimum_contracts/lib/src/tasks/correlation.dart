@@ -4,6 +4,7 @@ import '../json/json_reader.dart';
 
 /// Identifies one attempt at one task, echoed by its result.
 final class Correlation {
+  /// Creates a validated correlation.
   Correlation({
     required this.turnId,
     required this.revision,
@@ -44,15 +45,28 @@ final class Correlation {
   /// The only supported contract version, sent as `v`.
   static const int version = 1;
 
+  /// Turn the task belongs to.
   final String turnId;
+
+  /// Revision of that turn, from 1.
   final int revision;
+
+  /// Task within the plan, `t1` to `t8`.
   final String taskId;
+
+  /// Attempt at this task, from 1.
   final int attempt;
+
+  /// Identifies this request.
   final String requestId;
 
   /// `agent.operation`.
   final String op;
+
+  /// Where this attempt runs.
   final ExecutionSite site;
+
+  /// Implementation chosen to run it.
   final String implId;
 
   /// JSON form.

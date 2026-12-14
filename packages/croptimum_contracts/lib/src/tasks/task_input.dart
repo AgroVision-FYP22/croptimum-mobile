@@ -44,10 +44,12 @@ sealed class TaskInput {
 
 /// Plain text, such as a topic.
 final class TextInput extends TaskInput {
+  /// Wraps non-empty text.
   TextInput(this.value) {
     checkString(value, 'value');
   }
 
+  /// The text.
   final String value;
 
   @override
@@ -56,8 +58,10 @@ final class TextInput extends TaskInput {
 
 /// A reference to a binary asset, such as a photo.
 final class ArtifactInput extends TaskInput {
+  /// Wraps a reference.
   const ArtifactInput(this.artifact);
 
+  /// The referenced asset.
   final ArtifactRef artifact;
 
   @override
@@ -69,8 +73,10 @@ final class ArtifactInput extends TaskInput {
 
 /// The typed output of an earlier task.
 final class PayloadInput extends TaskInput {
+  /// Wraps a typed payload.
   const PayloadInput(this.payload);
 
+  /// The earlier output.
   final TaskPayload payload;
 
   @override

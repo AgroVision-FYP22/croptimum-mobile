@@ -6,6 +6,7 @@ import 'task_payload.dart';
 
 /// What a worker is asked to do.
 final class TaskRequest {
+  /// Creates a validated request.
   TaskRequest({
     required this.correlation,
     required Map<String, TaskInput> inputs,
@@ -48,6 +49,7 @@ final class TaskRequest {
   /// Most input ports one request may bind.
   static const int maxInputs = 8;
 
+  /// Identifies this attempt.
   final Correlation correlation;
 
   /// Port name to value.

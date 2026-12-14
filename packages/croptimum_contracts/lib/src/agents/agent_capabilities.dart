@@ -4,9 +4,16 @@ import '../json/json_reader.dart';
 
 /// The local resource a worker competes for.
 enum ExecutionLane {
+  /// The on-device language model.
   slm('slm'),
+
+  /// The on-device vision model.
   vision('vision'),
+
+  /// Fixed code with no model.
   deterministic('deterministic'),
+
+  /// A remote service.
   cloud('cloud');
 
   const ExecutionLane(this.wireName);
@@ -24,6 +31,7 @@ enum ExecutionLane {
 /// The Registry, not this type, checks that [contractVersion] is supported and
 /// that [requiredPorts] are all in [ports].
 final class AgentCapabilities {
+  /// Creates a validated, unmodifiable record.
   AgentCapabilities({
     required this.agent,
     required this.op,
@@ -122,27 +130,46 @@ final class AgentCapabilities {
   /// Most ports one operation may declare.
   static const int maxPorts = 8;
 
+  /// Agent name, the prefix of [op].
   final String agent;
 
   /// `agent.operation`.
   final String op;
+
+  /// Unique ID of this implementation.
   final String implId;
+
+  /// Version reported in its results.
   final String implementationVersion;
+
+  /// Where it runs.
   final ExecutionSite site;
+
+  /// What it competes with for resources.
   final ExecutionLane lane;
+
+  /// Task contract version it speaks.
   final int contractVersion;
 
   /// Port name to `text`, `artifact` or `payload:<PayloadType>`.
   final Map<String, String> ports;
+
+  /// Ports a request must bind.
   final Set<String> requiredPorts;
 
   /// The `payloadType` of successful results.
   final String payloadType;
+
+  /// Models that must be installed.
   final List<String> requiredModels;
+
+  /// Knowledge packs that must be installed.
   final List<String> requiredPacks;
 
   /// Key of the measured profile, held outside the registration.
   final String? resourceProfileKey;
+
+  /// Whether it stops when asked to.
   final bool supportsCancel;
 
   /// JSON form.

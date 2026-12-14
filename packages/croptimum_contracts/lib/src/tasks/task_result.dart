@@ -10,6 +10,7 @@ import 'task_status.dart';
 
 /// The outcome of one task attempt.
 final class TaskResult {
+  /// A complete result with a payload.
   TaskResult.ok({
     required Correlation correlation,
     required TaskPayload payload,
@@ -45,6 +46,7 @@ final class TaskResult {
          implementationVersion: implementationVersion,
        );
 
+  /// An attempt that produced no payload.
   TaskResult.failed({
     required Correlation correlation,
     required TaskError error,
@@ -210,14 +212,26 @@ final class TaskResult {
 
   /// The request this answers.
   final Correlation correlation;
+
+  /// How the attempt ended.
   final TaskStatus status;
+
+  /// Present only for ok and partial.
   final TaskPayload? payload;
+
+  /// Sources the claims cite.
   final List<EvidenceReference> evidence;
 
   /// Stable codes for what is missing.
   final List<String> gaps;
+
+  /// Present only for failed and cancelled.
   final TaskError? error;
+
+  /// When the result was made, in UTC.
   final DateTime producedAt;
+
+  /// Version of the worker that made it.
   final String implementationVersion;
 
   /// JSON form.

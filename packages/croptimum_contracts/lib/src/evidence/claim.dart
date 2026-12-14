@@ -3,6 +3,7 @@ import '../json/json_reader.dart';
 
 /// A factual statement and the evidence that supports it.
 final class Claim {
+  /// Creates a claim that cites distinct evidence.
   Claim({
     required this.id,
     required this.text,
@@ -48,7 +49,10 @@ final class Claim {
   /// Most evidence one claim may cite.
   static const int maxEvidenceIds = 8;
 
+  /// Identifies the claim within its result.
   final String id;
+
+  /// The statement itself.
   final String text;
 
   /// IDs of [Claim]'s supporting evidence in the same result.

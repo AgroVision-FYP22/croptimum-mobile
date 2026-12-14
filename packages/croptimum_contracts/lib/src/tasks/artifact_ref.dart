@@ -3,6 +3,7 @@ import '../json/json_reader.dart';
 
 /// Reference to a private binary asset; the bytes never travel in JSON.
 final class ArtifactRef {
+  /// Creates a reference to a supported image.
   ArtifactRef({
     required this.id,
     required this.sha256,
@@ -36,10 +37,13 @@ final class ArtifactRef {
     'image/webp',
   };
 
+  /// Resolves to the bytes, privately at each site.
   final String id;
 
   /// Lowercase hexadecimal digest of the bytes.
   final String sha256;
+
+  /// Media type, one of [mimeTypes].
   final String mime;
 
   /// Size in bytes.

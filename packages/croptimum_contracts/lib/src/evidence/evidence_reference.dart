@@ -3,10 +3,19 @@ import '../json/json_reader.dart';
 
 /// What sort of source a piece of evidence comes from.
 enum EvidenceKind {
+  /// A written source.
   document('document'),
+
+  /// A measured or observed reading.
   observation('observation'),
+
+  /// A prediction.
   forecast('forecast'),
+
+  /// Output of a model.
   model('model'),
+
+  /// Something the user stated.
   user('user');
 
   const EvidenceKind(this.wireName);
@@ -21,9 +30,16 @@ enum EvidenceKind {
 
 /// Whether evidence still applies.
 enum Freshness {
+  /// Still applies.
   current('current'),
+
+  /// From a past snapshot that may have changed.
   dated('dated'),
+
+  /// Past its validity window.
   expired('expired'),
+
+  /// Age or validity cannot be told.
   unknown('unknown');
 
   const Freshness(this.wireName);
@@ -38,6 +54,7 @@ enum Freshness {
 
 /// Provenance of one supporting source.
 final class EvidenceReference {
+  /// Creates a validated provenance record.
   EvidenceReference({
     required this.id,
     required this.sourceId,
@@ -84,17 +101,34 @@ final class EvidenceReference {
   /// Longest supporting extract.
   static const int maxExtractLength = 512;
 
+  /// Cited by claims in the same result.
   final String id;
+
+  /// Identifies the source.
   final String sourceId;
+
+  /// Version of the source used.
   final String sourceVersion;
+
+  /// Sort of source.
   final EvidenceKind kind;
 
   /// Page, section or record key within the source.
   final String locator;
+
+  /// When the source was fetched, in UTC.
   final DateTime retrievedAt;
+
+  /// When the source published or observed it.
   final DateTime? issuedAt;
+
+  /// When it stops applying.
   final DateTime? validUntil;
+
+  /// Short supporting passage.
   final String? extract;
+
+  /// Whether it still applies.
   final Freshness freshness;
 
   /// JSON form.

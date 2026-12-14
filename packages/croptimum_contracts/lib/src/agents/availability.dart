@@ -3,6 +3,7 @@ import '../json/json_reader.dart';
 
 /// Whether an implementation can run now.
 final class Availability {
+  /// Records an observation of readiness.
   Availability({
     required this.implId,
     required this.generation,
@@ -30,14 +31,19 @@ final class Availability {
     return value;
   }
 
+  /// Implementation observed.
   final String implId;
 
   /// Rises with each change, so a stale read can be detected.
   final int generation;
+
+  /// Whether it can take a task.
   final bool ready;
 
   /// Why it is not ready.
   final String? reason;
+
+  /// When this was seen, in UTC.
   final DateTime observedAt;
 
   /// JSON form.
