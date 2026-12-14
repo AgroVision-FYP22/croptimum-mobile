@@ -81,3 +81,17 @@ Weights, datasets and converted models go in a folder outside git (passed with `
 
 - `feat(ml): add conversion and verification for a public disease classifier`
 - `docs(ml): record disease classifier selection and results`
+
+## Notes from implementation (14 December 2026)
+
+- **Model:** `rarfileexe/Plant-Disease-Detector` at revision `b84fad67`, the only candidate with both a usable licence and a label list. Only its weights were downloaded.
+- **Published graph:** its random flip, rotation and zoom layers run at inference (`training=True`). Conversion rebuilds the network without them, keeping the weights. "Original" in the agreement figures means this deterministic model.
+- **Logits:** the final softmax is removed, so `output.activation` is `logits`. An int8 softmax has steps of 1/256, which crop masking could reduce to all zeros.
+- **Manifest additions:** `input.antialias`, `source.revision` and `source.sha256`.
+- **Holdout:** 600 images (40 per class). None is unseen by the model, which was trained on augmented PlantVillage.
+- **PlantDoc:** step 6 was skipped at the user's choice. There is no field-photo figure.
+- **For M08:** resize matters. On the 20 check images the original model scores 20/20 with antialiased bilinear and 18/20 with bicubic. The manifest means Pillow's `BILINEAR`, which differs from four-neighbour bilinear when shrinking large photos; the effect on phone photos has not been measured.
+- **int8:** agreement is 98.33% against a 98% threshold. Most of the loss seen per class is tomato spider mites (100% to 92.5%, masked).
+- **Desktop:** `TF_ENABLE_ONEDNN_OPTS=0` is set by the scripts; with oneDNN, one image through Keras took seconds.
+- **Not done here:** the status table in the plan README is unchanged, and there is no `m07-done` tag until review.
+
