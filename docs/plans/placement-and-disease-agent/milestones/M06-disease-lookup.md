@@ -1,6 +1,6 @@
 # M06. `disease.lookup` worker
 
-**Package:** `croptimum_agents` · **Depends on:** M02, M03 (M05 for one adapter test)
+**Package:** `croptimum_agents` · **Depends on:** M02, M03
 
 ## Goal
 
@@ -78,7 +78,7 @@ Port exceptions map as in conventions.md section 4. `producedAt` from the contex
 - Unreviewed pack → partial with `disease.unreviewed_source`.
 - Excerpt cutting at sentence boundary, and hard cut for a single long sentence.
 - Port throws `unavailable`, `corrupt`; deadline expires mid-run (fake clock); cancellation before and after the port call.
-- One test against the real `SqliteDiseaseKnowledge` with the tiny pack from M05's test helper, if M05 is merged; skip with a clear reason otherwise.
+- No test uses the real `SqliteDiseaseKnowledge`: `croptimum_agents` may depend only on `croptimum_contracts` and `croptimum_agent_runtime`, even in tests. The check with the real pack is the app check in M09, in `apps/mobile`.
 
 ## Acceptance criteria
 

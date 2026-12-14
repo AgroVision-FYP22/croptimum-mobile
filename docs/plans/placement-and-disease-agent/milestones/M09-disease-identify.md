@@ -1,6 +1,6 @@
 # M09. `disease.identify` worker
 
-**Package:** `croptimum_agents` · **Depends on:** M06 (shared helpers), M03 ports; M08 only for the optional real-model test
+**Packages:** `croptimum_agents`, and `apps/mobile` for the app check · **Depends on:** M06 (shared helpers), M03 ports; M05 and M08 for the app check
 
 ## Goal
 
@@ -81,12 +81,50 @@ Status rule summary: `ok` only for an accepted, non-pest result with guidance an
 - Analyzer throws `unavailable`, `timeout`, `invalid_argument`; knowledge throws `corrupt`.
 - Deadline expiry between assess and classify; cancellation during classify.
 - Every produced `TaskResult` passes M01 contract validation (claims reference evidence).
-- Optional `@Tags(['model'])` test with the real analyzer from M08 and the tiny pack, skipped by default.
+- No test in `croptimum_agents` uses the real analyzer or pack (import rule); the app check below does.
+
+## App check: try the disease agent with real photos
+
+A small test in `apps/mobile`, the only place allowed to connect the real parts (AGENTS.md section 4). It wires the real `TfliteLeafImageAnalyzer` (M08), the real `SqliteDiseaseKnowledge` with the built pack (M05, M04) and both disease workers, registered in an `AgentRegistry` (M02), and runs them outside the chat. It is a developer check, not app UI: no widget calls a worker.
+
+**Files**
+
+| File | Contents |
+|---|---|
+| `apps/mobile/pubspec.yaml` | Add path dependencies on `croptimum_contracts`, `croptimum_agent_runtime`, `croptimum_agents`, `croptimum_local_ai`, `croptimum_knowledge` |
+| `apps/mobile/test/disease_check/disease_check_test.dart` | The check, tagged `disease_check` and skipped unless its inputs are given |
+| `apps/mobile/test/disease_check/wiring.dart` | Builds the real analyzer, knowledge and workers from the paths given; reused later by M16 |
+| `apps/mobile/dart_test.yaml` | Declares the `disease_check` tag, skipped by default |
+
+**Inputs** (via `--dart-define`; the check skips with a clear message when one is missing):
+- `MODEL_DIR`: folder with the converted models, e.g. `D:\Projects\croptimum-artifacts\m07\converted`; the manifest is read from `ml/disease_classifier/manifest.json`.
+- `PACK_DIR`: folder with the built pack and its manifest, default `knowledge_packs/build/disease`.
+- Identify: `PHOTO` (a file or a folder of `.jpg`/`.png`) and `CROP` (`tomato`, `potato`, `capsicum`).
+- Lookup: `TOPIC` and `CROP`, optional `ASPECT`.
+
+**Output**, for each photo or topic:
+- A short readable summary: gate, top 3 candidates with scores and display names, guidance claims with their source page, gaps.
+- The full `TaskResult` JSON, written next to the summary in `apps/mobile/build/disease_check/` (ignored by git).
+
+**Run** from `apps/mobile`, for example:
+
+```powershell
+flutter test test/disease_check --run-skipped --tags disease_check --dart-define=MODEL_DIR=D:\Projects\croptimum-artifacts\m07\converted --dart-define=PHOTO=D:\photos\leaf1.jpg --dart-define=CROP=tomato
+```
+
+Write the exact commands, for identify and lookup, in `apps/mobile/README.md`.
+
+**Where it runs:** first try the host (`flutter test` on Windows), which works if the LiteRT plugin loads its bundled Windows library there (the M08 notes say whether it does). If it doesn't, make it an `integration_test` on the Android emulator instead, with photos copied to the device by a documented `adb push` command. Stop and ask before choosing the emulator route.
+
+**Checks the test itself makes** (so it also guards the wiring): the pack and model manifests verify; every `TaskResult` passes contract validation; a PlantVillage check image from `ml/disease_classifier/file_lists/preprocess_check.txt`, if present locally, gives the class the M07 report gives.
+
+Don't commit photos, models, packs or output.
 
 ## Acceptance criteria
 
 - No language model; ports only.
 - Registration helper registers both disease operations.
+- The app check runs identify on a real photo and lookup on a real topic, with the commands in `apps/mobile/README.md`.
 - Agents README: identify implemented with uncalibrated public-model scores; calibration planned.
 
 ## Reviewer notes
@@ -99,3 +137,4 @@ Status rule summary: `ok` only for an accepted, non-pest result with guidance an
 
 - `feat(agents): add disease identification gate`
 - `feat(agents): add deterministic disease identify worker`
+- `test(mobile): add disease agent check with real model and pack`
