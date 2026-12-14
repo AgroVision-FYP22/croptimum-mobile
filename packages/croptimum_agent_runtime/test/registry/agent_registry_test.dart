@@ -372,6 +372,13 @@ void main() {
         requiredPorts: {'photo', 'crop'},
         payloadType: 'Disease',
       ),
+      _worker(
+        'identify-reversed',
+        op: 'disease.identify',
+        ports: {'crop': 'text', 'photo': 'artifact'},
+        requiredPorts: {'crop', 'photo'},
+        payloadType: 'Disease',
+      ),
     ];
 
     test('lists each operation once, sorted, with its signature', () {
@@ -411,7 +418,16 @@ void main() {
 
       expect(viewOf(all.reversed), expected);
       expect(viewOf([...all.skip(2), ...all.take(2)]), expected);
-      expect(viewOf([all[1], all[3], all[0], all[2]]), expected);
+      expect(viewOf([all[1], all[4], all[3], all[0], all[2]]), expected);
+
+      // Ports are listed by name, whichever worker registered first.
+      for (final order in [workers(), workers().reversed]) {
+        final built = AgentRegistry(clock: clock);
+        order.forEach(built.register);
+        final identify = built.operationCatalog().first;
+        expect(identify.ports.keys, orderedEquals(['crop', 'photo']));
+        expect(identify.requiredPorts, orderedEquals(['crop', 'photo']));
+      }
     });
   });
 }

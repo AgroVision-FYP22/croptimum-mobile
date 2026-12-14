@@ -14,7 +14,7 @@ Own shared worker integration, capability resolution and the Tool Host.
 | `match` | Ready implementations of an operation on the allowed sites: local before cloud, then `implId` |
 | `candidates` | The same without the site and readiness filters, so placement can explain a rejection |
 | `setAvailability`, `generation` | Update readiness. The generation rises on each real change, so a stale read can be detected before dispatch |
-| `operationCatalog` | What the Planner may see: each registered operation's ports, required ports and payload type, ready or not |
+| `operationCatalog` | What the Planner may see: each registered operation's ports, required ports and payload type, ready or not. Operations and ports are sorted by name, so registration order does not show |
 | `implementation` | One entry by `implId` |
 
 Refusals throw `RegistryException` with a `RegistryErrorCode`.

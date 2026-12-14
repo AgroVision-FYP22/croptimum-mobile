@@ -1,13 +1,15 @@
 /// What one operation takes and returns, without naming any implementation.
 final class OperationSignature {
-  /// Creates an unmodifiable signature.
+  /// Creates an unmodifiable signature with its ports sorted by name.
   OperationSignature({
     required this.op,
     required Map<String, String> ports,
     required Set<String> requiredPorts,
     required this.payloadType,
-  }) : ports = Map.unmodifiable(ports),
-       requiredPorts = Set.unmodifiable(requiredPorts);
+  }) : ports = Map.unmodifiable({
+         for (final name in ports.keys.toList()..sort()) name: ports[name]!,
+       }),
+       requiredPorts = Set.unmodifiable(requiredPorts.toList()..sort());
 
   /// `agent.operation`.
   final String op;
