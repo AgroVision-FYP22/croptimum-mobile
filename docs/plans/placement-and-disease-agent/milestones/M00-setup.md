@@ -41,3 +41,10 @@ A working toolchain, ignore rules that keep models and data out of git, and an A
 
 - `chore: ignore model, dataset and generated pack files`
 - `docs(docs): record contract, logging and placement decisions in ADR 0002`
+
+## Notes from implementation (14 December 2026)
+
+- **Toolchain:** Flutter 3.44.6 (Dart 3.12.2) could not resolve the workspace. After upgrading to Flutter 3.50.3 (Dart 3.14.3), `flutter pub get` and `dart analyze` succeed.
+- **Lock file:** `flutter pub get` on 3.50.3 rewrites `pubspec.lock` (`test_api` 0.7.14, adds `listen`). Decided not to commit that change.
+- **Open analyzer notices:** `dart analyze` reports three info-level `deprecated_member_use` notices for `package:flutter/material.dart` in `apps/mobile`. M00 changes no Dart code, so they are not fixed. Resolve them before a milestone touches the app, because the definition of done requires a clean analysis.
+- **ADR 0002:** adds a review trigger for D3 (hand-written JSON keeps causing decode defects), which the plan README does not list.

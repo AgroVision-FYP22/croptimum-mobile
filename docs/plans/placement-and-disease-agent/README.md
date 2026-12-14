@@ -126,7 +126,7 @@ Specs marked **detailed** are ready to implement. Specs marked **outline** must 
 
 | ID | Milestone | Location | Depends on | Spec | Status |
 |---|---|---|---|---|---|
-| M00 | Toolchain, ignore rules, decision record | repo | none | [detailed](milestones/M00-setup.md) | not started |
+| M00 | Toolchain, ignore rules, decision record | repo | none | [detailed](milestones/M00-setup.md) | done |
 | M01 | Core task contracts | contracts | M00 | [detailed](milestones/M01-core-contracts.md) | not started |
 | M02 | Agent Registry | agent_runtime | M01 | [detailed](milestones/M02-agent-registry.md) | not started |
 | M03 | Disease contracts and ports | contracts | M01 | [detailed](milestones/M03-disease-contracts.md) | not started |
