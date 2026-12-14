@@ -23,6 +23,8 @@ export 'src/execution/execution_mode.dart';
 export 'src/execution/execution_site.dart';
 export 'src/json/decode_exception.dart';
 export 'src/json/json_reader.dart';
+export 'src/ports/disease_knowledge.dart';
+export 'src/ports/leaf_image_analyzer.dart';
 export 'src/ports/port_exception.dart';
 export 'src/tasks/artifact_ref.dart';
 export 'src/tasks/correlation.dart';
