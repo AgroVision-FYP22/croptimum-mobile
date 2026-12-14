@@ -149,15 +149,20 @@ Not measured: an arm64 phone (int8 kernels can differ by architecture), and fiel
 - **Exposure and blur:** a photo rejected as too dark or too bright is not also reported `blurred`.
 - **Thresholds (placeholders):** Laplacian variance under 20 rejects and under 60 degrades; mean luminance under 30 or over 230 rejects, and under 50 or over 210 degrades.
 - **Queue:** `assess` and `classify` share it. A call that times out keeps its place until its work ends, and one that expires while waiting never starts.
+- **Timeouts:** a `Deadline` on an injectable `Clock` is checked between steps. An injectable timer answers a caller whose step never returns.
+- **Failures:** every failure leaving the analyzer is a `PortException`. Anything unexpected, an `Error` included, is `unavailable`; an input tensor of the wrong size is `corrupt`.
 - **`classify` on a bad photo:** throws `corrupt` for unreadable bytes and `invalid_argument` for one over the limits. It does not repeat the quality checks.
-- **Manifest:** `source` and `labelMapSource` are only checked to be objects. The label count is checked against the model's output tensor when it loads, and against each output.
+- **Manifest:** `source` and `labelMapSource` are only checked to be objects.
+- **Label count:** the parser cannot know the model's output size, so the number of `labels` is checked against the output tensor when the model loads (`LiteRtInferenceEngine`) and against the values of each run (`TfliteLeafImageAnalyzer`). A mismatch is `corrupt`.
+- **Preprocessing hash:** `canonical_json.dart` writes numbers as Python's `json.dumps` does (`1e-05`, `1e+16`, `1.0`); it matched Python on 60,090 floats. Whole numbers beyond 64 bits would not match.
 - **Transparency:** under transparent PNG or WebP pixels the codec gives black, where Pillow keeps the hidden colour.
 - **`float32`:** the preprocessing and engine handle it, but the float model was not run; the manifest describes the int8 one.
 - **Engine `close`:** waits for the running inference, because the plugin's isolate would be killed while native code still used the model.
 
 ### For M09
 
-- Call `assess`, then `classify` with the same `ArtifactRef`, to decode once. `classify` does not refuse a photo that `assess` rejected.
+- **`classify` does not refuse a photo that `assess` rejected.** M09 must call `assess` first and stop when the quality is `rejected`.
+- Then call `classify` with the same `ArtifactRef`, to decode once.
 
 ### For M16
 
