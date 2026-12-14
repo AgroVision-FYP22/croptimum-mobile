@@ -15,8 +15,8 @@ abstract interface class DiseaseKnowledge {
   /// The subject a classifier label maps to, or null if unmapped.
   Future<Subject?> subjectForVisualLabel(String visualLabel);
 
-  /// Passages for one subject, in the order of [sections] then passage order;
-  /// at most [limit].
+  /// Passages for one subject, in the order of [sections], then in the pack's
+  /// order within each section; at most [limit].
   Future<List<Passage>> passages({
     required String subjectId,
     required Crop crop,
@@ -123,7 +123,7 @@ final class Resolved extends SubjectResolution {
 
 /// The name could mean several subjects.
 final class Ambiguous extends SubjectResolution {
-  /// Takes two to five matches, best first.
+  /// Takes two to five different subjects, best first.
   Ambiguous(List<Subject> subjects) : subjects = List.unmodifiable(subjects) {
     checkSize(
       this.subjects.length,
@@ -131,6 +131,9 @@ final class Ambiguous extends SubjectResolution {
       min: minSubjects,
       max: maxSubjects,
     );
+    if (hasRepeats([for (final subject in this.subjects) subject.subjectId])) {
+      throw ArgumentError('subjects must not repeat');
+    }
   }
 
   /// Fewest matches that are ambiguous.
@@ -229,7 +232,7 @@ final class Passage {
 
 /// How two easily confused subjects differ.
 final class Distinction {
-  /// Creates a distinction with its provenance.
+  /// Creates a distinction between two different subjects, with its provenance.
   Distinction({
     required this.subjectA,
     required this.subjectB,
@@ -238,6 +241,9 @@ final class Distinction {
   }) {
     checkString(subjectA, 'subjectA');
     checkString(subjectB, 'subjectB');
+    if (subjectA == subjectB) {
+      throw ArgumentError('subjectA and subjectB must differ');
+    }
     checkNotEmpty(text, 'text');
   }
 

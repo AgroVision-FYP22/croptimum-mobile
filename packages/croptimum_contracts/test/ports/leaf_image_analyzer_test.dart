@@ -45,7 +45,30 @@ void main() {
     });
   });
 
+  test('VisionCoverage rejects a crop with no labels or a repeated one', () {
+    for (final labels in [
+      <String>[],
+      ['Potato___healthy', 'Potato___healthy'],
+    ]) {
+      expect(
+        () => coverage(labelsByCrop: {Crop.potato: labels}),
+        throwsArgumentError,
+      );
+    }
+    expect(coverage(labelsByCrop: {}).labelsByCrop, isEmpty);
+  });
+
   group('ImageAssessment', () {
+    test('rejects a repeated reason', () {
+      expect(
+        () => ImageAssessment(
+          quality: ImageQuality.rejected,
+          reasons: [ImageIssue.blurred, ImageIssue.blurred],
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('is ok without reasons', () {
       expect(ImageAssessment(quality: ImageQuality.ok).reasons, isEmpty);
     });

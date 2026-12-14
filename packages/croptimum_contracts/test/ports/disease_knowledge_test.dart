@@ -13,6 +13,10 @@ Subject subject({String subjectId = 's', String displayName = 'Blight'}) =>
       hasVisualClass: true,
     );
 
+List<Subject> subjects(int count) => [
+  for (var i = 0; i < count; i++) subject(subjectId: 's$i'),
+];
+
 Source source({
   String sourceId = 'doa-hordi-tomato',
   String? sha256,
@@ -37,13 +41,16 @@ Passage passage({String passageId = 'p1', String body = 'Dark spots.'}) =>
       source: source(),
     );
 
-Distinction distinction({String subjectA = 'a', String text = 'Differs.'}) =>
-    Distinction(
-      subjectA: subjectA,
-      subjectB: 'b',
-      text: text,
-      source: source(),
-    );
+Distinction distinction({
+  String subjectA = 'a',
+  String subjectB = 'b',
+  String text = 'Differs.',
+}) => Distinction(
+  subjectA: subjectA,
+  subjectB: subjectB,
+  text: text,
+  source: source(),
+);
 
 PackInfo pack({String packVersion = '1.0.0'}) => PackInfo(
   packId: 'croptimum.disease',
@@ -80,16 +87,29 @@ void main() {
 
   test('takes two to five subjects as ambiguous', () {
     for (final count in [2, 5]) {
-      final built = Ambiguous(List.filled(count, subject()));
+      final built = Ambiguous(subjects(count));
       expect(built.subjects, hasLength(count));
       expect(() => built.subjects.clear(), throwsUnsupportedError);
     }
     for (final count in [0, 1, 6]) {
+      expect(() => Ambiguous(subjects(count)), throwsArgumentError);
+    }
+  });
+
+  test('rejects a repeated subject among ambiguous ones', () {
+    for (final ids in [
+      ['a', 'a'],
+      ['a', 'b', 'a'],
+    ]) {
       expect(
-        () => Ambiguous(List.filled(count, subject())),
+        () => Ambiguous([for (final id in ids) subject(subjectId: id)]),
         throwsArgumentError,
       );
     }
+  });
+
+  test('rejects a distinction between a subject and itself', () {
+    expect(() => distinction(subjectB: 'a'), throwsArgumentError);
   });
 
   test('has three resolutions that a switch covers', () {
@@ -100,7 +120,7 @@ void main() {
     };
 
     expect(describe(Resolved(subject())), 's');
-    expect(describe(Ambiguous([subject(), subject()])), '2');
+    expect(describe(Ambiguous(subjects(2))), '2');
     expect(describe(const NotFound()), 'none');
   });
 

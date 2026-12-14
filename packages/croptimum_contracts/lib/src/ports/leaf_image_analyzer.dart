@@ -27,7 +27,8 @@ abstract interface class LeafImageAnalyzer {
 
 /// Which model is loaded and what it can recognise.
 final class VisionCoverage {
-  /// Creates a description of one model.
+  /// Creates a description of one model. A crop's labels must be present and
+  /// distinct.
   VisionCoverage({
     required this.modelId,
     required this.modelVersion,
@@ -39,6 +40,12 @@ final class VisionCoverage {
     checkString(modelId, 'modelId');
     checkString(modelVersion, 'modelVersion');
     for (final labels in this.labelsByCrop.values) {
+      if (labels.isEmpty) {
+        throw ArgumentError('labelsByCrop lists must not be empty');
+      }
+      if (hasRepeats(labels)) {
+        throw ArgumentError('labelsByCrop lists must not repeat a label');
+      }
       for (final label in labels) {
         checkString(label, 'labelsByCrop entry');
       }
@@ -111,11 +118,14 @@ enum ImageIssue {
 
 /// The outcome of checking one photo.
 final class ImageAssessment {
-  /// [reasons] must be empty for `ok` and not empty otherwise.
+  /// [reasons] must be empty for `ok`, and otherwise not empty nor repeated.
   ImageAssessment({required this.quality, List<ImageIssue> reasons = const []})
     : reasons = List.unmodifiable(reasons) {
     if ((quality == ImageQuality.ok) != this.reasons.isEmpty) {
       throw ArgumentError('reasons must be empty exactly when quality is ok');
+    }
+    if (hasRepeats(this.reasons)) {
+      throw ArgumentError('reasons must not repeat');
     }
   }
 
