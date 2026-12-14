@@ -148,6 +148,8 @@ void main() {
     for (final (name, width, height, issue) in [
       ('too many pixels', 5000, 5000, ImageIssue.tooLarge),
       ('a short side', 63, 500, ImageIssue.tooSmall),
+      // The product of these sides is negative in 64-bit arithmetic.
+      ('sides that overflow', 0xC0000000, 0xC0000000, ImageIssue.tooLarge),
     ]) {
       test('rejects $name from the header, before decoding', () async {
         final bytes = Uint8List.fromList(photo.sublist(0, 33));

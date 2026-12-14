@@ -24,7 +24,8 @@ abstract final class ImageLimits {
 
   /// The problem with a photo's dimensions, or null.
   static ImageIssue? checkDimensions(int width, int height) {
-    if (width * height > maxPixels) return ImageIssue.tooLarge;
+    // Divided, not multiplied: a header can claim sides whose product overflows.
+    if (height > 0 && width > maxPixels ~/ height) return ImageIssue.tooLarge;
     return width < minSide || height < minSide ? ImageIssue.tooSmall : null;
   }
 }

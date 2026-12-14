@@ -32,6 +32,17 @@ void main() {
     expect(ImageLimits.checkDimensions(5001, 4000), ImageIssue.tooLarge);
   });
 
+  test('rejects sides whose product overflows', () {
+    expect(
+      ImageLimits.checkDimensions(0xC0000000, 0xC0000000),
+      ImageIssue.tooLarge,
+    );
+    expect(
+      ImageLimits.checkDimensions(0xFFFFFFFF, 0xFFFFFFFF),
+      ImageIssue.tooLarge,
+    );
+  });
+
   test('rejects a side under 64 pixels', () {
     expect(ImageLimits.checkDimensions(63, 900), ImageIssue.tooSmall);
     expect(ImageLimits.checkDimensions(900, 63), ImageIssue.tooSmall);
