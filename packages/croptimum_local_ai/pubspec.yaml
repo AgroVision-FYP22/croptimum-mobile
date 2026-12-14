@@ -7,3 +7,15 @@ environment:
   sdk: ^3.13.5
 
 resolution: workspace
+
+dependencies:
+  croptimum_contracts: ^0.1.0
+  crypto: ^3.0.8
+  flutter:
+    sdk: flutter
+  flutter_litert: ^4.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  image: ^4.13.1
