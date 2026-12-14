@@ -90,3 +90,16 @@ Use a `FakeWorker` in `test/fakes/` that takes capabilities in its constructor.
 
 - `feat(agent_runtime): add capability-based agent registry`
 - `docs(agent_runtime): describe the implemented registry`
+
+## Notes from implementation (14 December 2026)
+
+Settled with the plan owner, for points the spec left open:
+
+- **Catalog:** `operationCatalog` lists every registered operation, whether or not an implementation is ready.
+- **Generation:** `register` does not increment it. Each `Availability.generation` is the registry generation at that entry's last change, 0 if it has not changed since registration during bootstrap.
+- **A change:** a different `ready` or `reason`. Otherwise `setAvailability` keeps the entry, including `observedAt`.
+
+Implementation choices:
+
+- **Refusals:** `register` checks `sealed`, `invalid_capabilities`, `duplicate_impl`, then `signature_mismatch`, and changes nothing when it refuses. An empty `reason` throws `ArgumentError`.
+- **Snapshots:** capabilities are read from the worker once, at registration. A returned entry does not change when availability does.
