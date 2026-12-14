@@ -105,7 +105,14 @@ void main() {
       expect(matched(_localOnly), ['z-local']);
       expect(matched({ExecutionSite.cloud}), ['a-cloud']);
       expect(matched(_bothSites), ['z-local', 'a-cloud']);
-      expect(matched({}), isEmpty);
+    });
+
+    test('matches nothing when no site is allowed', () {
+      registry
+        ..register(_worker('a'))
+        ..register(_worker('b', site: ExecutionSite.cloud));
+
+      expect(registry.match('disease.lookup', allowedSites: {}), isEmpty);
     });
 
     test('orders one site by implId, whatever the registration order', () {
@@ -268,6 +275,35 @@ void main() {
 
       expectRefused(_worker('b'), RegistryErrorCode.sealed);
     });
+
+    test('refuses a duplicate implId after sealing as sealed', () {
+      registry.seal();
+
+      expectRefused(_worker('a'), RegistryErrorCode.sealed);
+    });
+
+    test('refuses for the first reason that applies', () {
+      // An unsupported version, a taken implId and another payload type.
+      final everyFault = _worker(
+        'a',
+        contractVersion: 2,
+        payloadType: 'Disease',
+      );
+
+      expectRefused(everyFault, RegistryErrorCode.invalidCapabilities);
+      expectRefused(
+        _worker('a', payloadType: 'Disease'),
+        RegistryErrorCode.duplicateImpl,
+      );
+      expectRefused(
+        _worker('b', payloadType: 'Disease'),
+        RegistryErrorCode.signatureMismatch,
+      );
+
+      registry.seal();
+
+      expectRefused(everyFault, RegistryErrorCode.sealed);
+    });
   });
 
   group('availability', () {
@@ -321,6 +357,15 @@ void main() {
       expect(registry.implementation('b').availability.generation, 2);
     });
 
+    test('stamps a late registration with the current generation', () {
+      registry
+        ..setAvailability('a', ready: false)
+        ..register(_worker('b'));
+
+      expect(registry.implementation('b').availability.generation, 1);
+      expect(registry.generation, 1);
+    });
+
     test('moves observedAt only when something changes', () {
       final registered = clock.nowUtc();
       clock.advance(const Duration(seconds: 5));
@@ -349,6 +394,17 @@ void main() {
         ..setAvailability('a', ready: false);
 
       expect(registry.implementation('a').availability.ready, isFalse);
+    });
+
+    test('rejects an empty reason and changes nothing', () {
+      final before = registry.implementation('a');
+
+      expect(
+        () => registry.setAvailability('a', ready: false, reason: ''),
+        throwsArgumentError,
+      );
+      expect(registry.generation, 0);
+      expect(registry.implementation('a'), same(before));
     });
 
     test('rejects an unknown implId', () {
