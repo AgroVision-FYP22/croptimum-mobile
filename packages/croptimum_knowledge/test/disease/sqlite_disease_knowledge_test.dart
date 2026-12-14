@@ -106,6 +106,21 @@ void main() {
       expect(await resolveTomato('blight ' * 40), isA<NotFound>());
     });
 
+    test('counts the length limit in code points', () async {
+      // U+10428 is one code point and two UTF-16 units.
+      final longest = '\u{10428}' * 256;
+      final tooLong = '\u{10428}' * 257;
+      await openPack(
+        sql: [
+          "INSERT INTO subject_alias VALUES ('TOM_EARLY_BLIGHT', '$longest')",
+          "INSERT INTO subject_alias VALUES ('TOM_LATE_BLIGHT', '$tooLong')",
+        ],
+      );
+
+      expect(await resolveTomato(longest), _resolvesTo('TOM_EARLY_BLIGHT'));
+      expect(await resolveTomato(tooLong), isA<NotFound>());
+    });
+
     test('reads query syntax as plain text', () async {
       for (final topic in [
         'late-blight',
@@ -302,15 +317,43 @@ void main() {
       });
     }
 
-    test('in a subject makes its lookup corrupt', () async {
-      await openPack(sql: ['UPDATE subject SET is_pest = 2']);
+    final badSubjects = <String, String>{
+      'a flag that is not 0 or 1': 'UPDATE subject SET is_pest = 2',
+      'an unknown crop': "UPDATE subject SET crop = 'rice'",
+      'a name that is not text': "UPDATE subject SET display_name = X'00'",
+      'a name that is not UTF-8':
+          "UPDATE subject SET display_name = CAST(X'ff' AS TEXT)",
+      'a name that is too long':
+          "UPDATE subject SET display_name = '${'x' * 4097}'",
+    };
+    for (final MapEntry(key: name, value: sql) in badSubjects.entries) {
+      test('such as $name makes a subject corrupt', () async {
+        await openPack(sql: [sql]);
 
-      expect(resolveTomato('early blight'), throwsPort(PortErrorCode.corrupt));
+        expect(
+          knowledge.subjectForVisualLabel('Tomato___Early_blight'),
+          throwsPort(PortErrorCode.corrupt),
+        );
+      });
+    }
+
+    test('such as a self-distinction makes it corrupt', () async {
+      await openPack(
+        sql: [
+          'INSERT INTO distinction VALUES '
+              "('TOM_MITES', 'TOM_MITES', 'Synthetic.', 'ontology')",
+        ],
+      );
+
+      expect(
+        knowledge.distinction('TOM_MITES', 'TOM_MITES'),
+        throwsPort(PortErrorCode.corrupt),
+      );
     });
   });
 
-  test('a missing table makes its query unavailable', () async {
-    await openPack(sql: ['DROP TABLE distinction']);
+  test('a query the pack cannot run is unavailable', () async {
+    await openPack(sql: ['ALTER TABLE distinction RENAME text TO other']);
 
     expect(
       knowledge.distinction('TOM_EARLY_BLIGHT', 'TOM_LATE_BLIGHT'),

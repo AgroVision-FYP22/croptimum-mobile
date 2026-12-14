@@ -11,6 +11,9 @@ Map<String, Object?> _file() => {
 Map<String, Object?> _manifest() => {
   'packId': 'croptimum.disease',
   'schemaVersion': 1,
+  'packVersion': '0.1.0',
+  'kbVersion': '2026-08-25-a',
+  'reviewStatus': 'unreviewed',
   'files': [_file()],
 };
 
@@ -18,7 +21,7 @@ Matcher _rejectsAt(String path) =>
     throwsA(isA<DecodeException>().having((e) => e.path, 'path', path));
 
 void main() {
-  test('reads the files of a manifest', () {
+  test('reads a manifest', () {
     final manifest = PackManifest.fromJson(_manifest());
 
     expect(manifest.files.single, (
@@ -26,15 +29,15 @@ void main() {
       bytes: 10,
       sha256: 'a' * 64,
     ));
+    expect(manifest.packVersion, '0.1.0');
+    expect(manifest.kbVersion, '2026-08-25-a');
+    expect(manifest.reviewStatus, ReviewStatus.unreviewed);
   });
 
   test('accepts the extra fields the build tool writes', () {
     final json = {
       ..._manifest(),
-      'packVersion': '0.1.0',
-      'kbVersion': '2026-08-25-a',
       'createdAt': '2026-12-14T00:00:00.000Z',
-      'reviewStatus': 'unreviewed',
       'rightsStatus': 'unconfirmed',
       'coverage': {'subjects': 37},
       'inputs': {'commit': 'abc'},
@@ -47,7 +50,14 @@ void main() {
     expect(() => PackManifest.fromJson(<Object?>[]), _rejectsAt(r'$'));
   });
 
-  for (final field in ['packId', 'schemaVersion', 'files']) {
+  for (final field in [
+    'packId',
+    'schemaVersion',
+    'packVersion',
+    'kbVersion',
+    'reviewStatus',
+    'files',
+  ]) {
     test('rejects a manifest without $field', () {
       final json = _manifest()..remove(field);
 
@@ -60,6 +70,8 @@ void main() {
     'schemaVersion': 2,
     'files': <Object?>[],
     'packVersion': 1,
+    'kbVersion': '',
+    'reviewStatus': 'maybe',
     'coverage': 'all',
     'signature': 'unknown field',
   };

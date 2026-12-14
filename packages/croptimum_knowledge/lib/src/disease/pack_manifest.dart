@@ -5,7 +5,12 @@ typedef PackFile = ({String path, int bytes, String sha256});
 
 /// What the reader needs from a disease pack's `manifest.json`.
 final class PackManifest {
-  PackManifest._(this.files);
+  PackManifest._({
+    required this.files,
+    required this.packVersion,
+    required this.kbVersion,
+    required this.reviewStatus,
+  });
 
   /// The pack this reader accepts.
   static const String packId = 'croptimum.disease';
@@ -18,6 +23,15 @@ final class PackManifest {
   /// The files the manifest describes.
   final List<PackFile> files;
 
+  /// Version of the pack build.
+  final String packVersion;
+
+  /// Version of the knowledge the pack was built from.
+  final String kbVersion;
+
+  /// Whether the text has been checked.
+  final ReviewStatus reviewStatus;
+
   /// Decodes a manifest; throws [DecodeException] if it is not for a disease
   /// pack this reader can use.
   static PackManifest fromJson(Object? json) {
@@ -28,16 +42,15 @@ final class PackManifest {
     if (r.requireInt('schemaVersion') != schemaVersion) {
       r.fail('schemaVersion', 'unsupported schema version');
     }
-    final files = r.requireList('files', _file, minItems: 1);
+    final manifest = PackManifest._(
+      files: r.requireList('files', _file, minItems: 1),
+      packVersion: r.requireString('packVersion'),
+      kbVersion: r.requireString('kbVersion'),
+      reviewStatus: r.requireEnum('reviewStatus', ReviewStatus.fromWire),
+    );
 
     // Written by the build tool for people and later milestones; not used here.
-    for (final key in const [
-      'packVersion',
-      'kbVersion',
-      'createdAt',
-      'reviewStatus',
-      'rightsStatus',
-    ]) {
+    for (final key in const ['createdAt', 'rightsStatus']) {
       r.optionalString(key);
     }
     for (final key in const ['coverage', 'inputs']) {
@@ -47,7 +60,7 @@ final class PackManifest {
       }
     }
     r.done();
-    return PackManifest._(files);
+    return manifest;
   }
 
   static PackFile _file(Object? json, String path) {

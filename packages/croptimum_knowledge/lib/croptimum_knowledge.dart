@@ -2,4 +2,3 @@
 library;
 
 export 'src/disease/disease_pack.dart';
-export 'src/disease/sqlite_disease_knowledge.dart';

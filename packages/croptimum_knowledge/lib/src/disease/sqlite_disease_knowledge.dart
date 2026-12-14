@@ -1,15 +1,11 @@
-import 'package:croptimum_contracts/croptimum_contracts.dart';
-
-import 'disease_pack.dart';
-import 'fts_query.dart';
-import 'text_normalizer.dart';
+part of 'disease_pack.dart';
 
 /// [DiseaseKnowledge] read from a [DiseasePack].
 final class SqliteDiseaseKnowledge implements DiseaseKnowledge {
   /// Reads from an open pack, which the caller closes.
   SqliteDiseaseKnowledge(this._pack);
 
-  /// Longest normalised topic that is looked up.
+  /// Longest normalised topic that is looked up, in Unicode code points.
   static const int maxTopicLength = 256;
 
   static const String _subjectColumns =
@@ -27,11 +23,13 @@ final class SqliteDiseaseKnowledge implements DiseaseKnowledge {
 
   @override
   Future<SubjectResolution> resolve(String topic, Crop crop) async {
-    _pack.ensureOpen();
+    _pack._database.ensureOpen();
     final name = normalizeName(topic);
-    if (name.isEmpty || name.length > maxTopicLength) return const NotFound();
+    if (name.isEmpty || name.runes.length > maxTopicLength) {
+      return const NotFound();
+    }
 
-    var matches = _pack.select(
+    var matches = _pack._database.select(
       'SELECT $_subjectColumns FROM subject_alias a '
       'JOIN subject s ON s.subject_id = a.subject_id '
       'WHERE a.alias_norm = ? AND s.crop = ? ORDER BY s.subject_id',
@@ -40,7 +38,7 @@ final class SqliteDiseaseKnowledge implements DiseaseKnowledge {
     );
     final query = matches.isEmpty ? buildMatchQuery(name) : null;
     if (query != null) {
-      matches = _pack.select(
+      matches = _pack._database.select(
         'SELECT $_subjectColumns FROM alias_fts '
         'JOIN subject s ON s.subject_id = alias_fts.subject_id '
         'WHERE alias_fts MATCH ? AND s.crop = ? '
@@ -66,7 +64,7 @@ final class SqliteDiseaseKnowledge implements DiseaseKnowledge {
 
   @override
   Future<Subject?> subjectForVisualLabel(String visualLabel) async =>
-      _pack.select(
+      _pack._database.select(
         'SELECT $_subjectColumns FROM subject s WHERE s.visual_label = ?',
         [visualLabel],
         _subject,
@@ -99,7 +97,7 @@ final class SqliteDiseaseKnowledge implements DiseaseKnowledge {
 
     // LEFT JOIN, so a passage with no source is reported, not silently dropped.
     return List.unmodifiable(
-      _pack.select(
+      _pack._database.select(
         'SELECT p.passage_id, p.subject_id, p.crop, p.section, p.body, '
         '$_sourceColumns FROM passage p '
         'LEFT JOIN source o ON o.source_id = p.source_id '
@@ -116,54 +114,57 @@ final class SqliteDiseaseKnowledge implements DiseaseKnowledge {
   Future<Distinction?> distinction(String subjectA, String subjectB) async =>
       _distinction(subjectA, subjectB) ?? _distinction(subjectB, subjectA);
 
-  Distinction? _distinction(String subjectA, String subjectB) => _pack.select(
-    'SELECT d.subject_a, d.subject_b, d.text, $_sourceColumns '
-    'FROM distinction d LEFT JOIN source o ON o.source_id = d.source_id '
-    'WHERE d.subject_a = ? AND d.subject_b = ?',
-    [subjectA, subjectB],
-    (row) => Distinction(
-      subjectA: row['subject_a'] as String,
-      subjectB: row['subject_b'] as String,
-      text: row['text'] as String,
+  Distinction? _distinction(String subjectA, String subjectB) =>
+      _pack._database.select(
+        'SELECT d.subject_a, d.subject_b, d.text, $_sourceColumns '
+        'FROM distinction d LEFT JOIN source o ON o.source_id = d.source_id '
+        'WHERE d.subject_a = ? AND d.subject_b = ?',
+        [subjectA, subjectB],
+        _toDistinction,
+      ).firstOrNull;
+
+  static Distinction _toDistinction(Map<String, Object?> row) {
+    final subjectA = row.text('subject_a');
+    final subjectB = row.text('subject_b');
+    if (subjectA == subjectB) {
+      throw PortException(
+        PortErrorCode.corrupt,
+        'a stored distinction is of a subject with itself',
+      );
+    }
+    return Distinction(
+      subjectA: subjectA,
+      subjectB: subjectB,
+      text: row.body('text'),
       source: _source(row),
-    ),
-  ).firstOrNull;
+    );
+  }
 
   static Subject _subject(Map<String, Object?> row) => Subject(
-    subjectId: row['subject_id'] as String,
-    crop: Crop.fromWire(row['crop'] as String, 'subject.crop'),
-    displayName: row['display_name'] as String,
-    isPest: _flag(row, 'is_pest'),
-    isHealthy: _flag(row, 'is_healthy'),
-    hasVisualClass: _flag(row, 'has_visual_class'),
+    subjectId: row.text('subject_id'),
+    crop: row.wire('crop', Crop.fromWire),
+    displayName: row.text('display_name'),
+    isPest: row.flag('is_pest'),
+    isHealthy: row.flag('is_healthy'),
+    hasVisualClass: row.flag('has_visual_class'),
   );
 
   static Passage _passage(Map<String, Object?> row) => Passage(
-    passageId: row['passage_id'] as String,
-    subjectId: row['subject_id'] as String,
-    crop: Crop.fromWire(row['crop'] as String, 'passage.crop'),
-    section: GuidanceSection.fromWire(
-      row['section'] as String,
-      'passage.section',
-    ),
-    body: row['body'] as String,
+    passageId: row.text('passage_id'),
+    subjectId: row.text('subject_id'),
+    crop: row.wire('crop', Crop.fromWire),
+    section: row.wire('section', GuidanceSection.fromWire),
+    body: row.body('body'),
     source: _source(row),
   );
 
   static Source _source(Map<String, Object?> row) => Source(
-    sourceId: row['source_id'] as String,
-    title: row['title'] as String,
-    publisher: row['publisher'] as String,
-    url: row['url'] as String,
-    version: row['version'] as String,
-    sha256: row['source_sha256'] as String,
-    retrievedAt: DateTime.parse(row['retrieved_at'] as String),
+    sourceId: row.text('source_id'),
+    title: row.text('title'),
+    publisher: row.text('publisher'),
+    url: row.text('url'),
+    version: row.text('version'),
+    sha256: row.digest('source_sha256'),
+    retrievedAt: row.utcTime('retrieved_at'),
   );
-
-  static bool _flag(Map<String, Object?> row, String column) =>
-      switch (row[column]) {
-        0 => false,
-        1 => true,
-        _ => throw ArgumentError('$column must be 0 or 1'),
-      };
 }

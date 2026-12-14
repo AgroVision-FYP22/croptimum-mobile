@@ -8,7 +8,7 @@ Add modules for pack manifests and activation, retrieval and evidence validation
 
 The disease pack reader, under `lib/src/disease/`. The pack is built by [`knowledge_packs/tools/build_disease_pack.py`](../../knowledge_packs/README.md).
 
-- `DiseasePack.open(packPath, manifestPath)` checks the manifest, the pack's size and SHA-256, its schema version and its full-text indexes, then opens it read-only. It reads the whole pack to hash it, so the app should open it off the UI isolate.
+- `DiseasePack.open(packPath, manifestPath)` checks the pack's size and SHA-256 against the manifest, then opens it read-only and checks its schema version, its tables, and that its identity matches the manifest. It reads the whole pack to hash it, so the app should open it off the UI isolate.
 - `SqliteDiseaseKnowledge` implements the `DiseaseKnowledge` port: name resolution, classifier label mapping, passages and distinctions, each with its source.
 
 Failures are `PortException`: `unavailable` for a missing file, a query that cannot run or a closed pack; `corrupt` for a pack or manifest that is wrong.
@@ -17,7 +17,7 @@ Name resolution matches whole words. Names are normalised as the build tool does
 
 ## Planned
 
-- Manifest signatures, and pack download, activation and rollback.
+- Manifest signatures, and pack download, activation and rollback. An update installs each version under a new file name and never replaces an open pack file (see the M05 notes).
 - Search over passage text (`passage_fts`).
 - Packs for other domains.
 - A check of SQLite and FTS5 on Android (M16).

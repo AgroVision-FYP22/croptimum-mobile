@@ -3,37 +3,46 @@ import 'dart:io';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:crypto/crypto.dart';
-import 'package:sqlite3/sqlite3.dart';
 
+import 'fts_query.dart';
+import 'pack_database.dart';
 import 'pack_manifest.dart';
+import 'stored_row.dart';
+import 'text_normalizer.dart';
+
+// A part, so that the adapter can query the pack and nothing outside can.
+part 'sqlite_disease_knowledge.dart';
 
 /// A disease pack that has been checked against its manifest and opened
 /// read-only.
 final class DiseasePack {
   DiseasePack._(this._database, this._info);
 
-  final Database _database;
+  static const List<String> _tables = [
+    'pack_info',
+    'source',
+    'subject',
+    'subject_alias',
+    'distinction',
+    'passage',
+    'passage_fts',
+    'alias_fts',
+  ];
+
+  static const List<String> _fullTextTables = ['passage_fts', 'alias_fts'];
+
+  final PackDatabase _database;
   final PackInfo _info;
-  bool _closed = false;
 
   /// Verifies the pack at [packPath] against [manifestPath] and opens it.
   ///
   /// Throws `PortException`: `unavailable` if a file can't be read, `corrupt`
   /// if the manifest or the pack is wrong. It reads the whole pack to hash it.
   static Future<DiseasePack> open(String packPath, String manifestPath) async {
-    await _verify(packPath, manifestPath);
-    final database = _guard(() {
-      try {
-        return sqlite3.open(packPath, mode: OpenMode.readOnly);
-      } on ArgumentError {
-        throw PortException(
-          PortErrorCode.unavailable,
-          'the SQLite library cannot be loaded',
-        );
-      }
-    });
+    final manifest = await _verify(packPath, manifestPath);
+    final database = PackDatabase.open(packPath);
     try {
-      return DiseasePack._(database, _guard(() => _inspect(database)));
+      return DiseasePack._(database, _inspect(database, manifest));
     } catch (_) {
       database.close();
       rethrow;
@@ -42,39 +51,17 @@ final class DiseasePack {
 
   /// Identity of the pack.
   PackInfo get info {
-    ensureOpen();
+    _database.ensureOpen();
     return _info;
   }
 
-  /// Throws `PortException(unavailable)` if the pack has been closed.
-  void ensureOpen() {
-    if (_closed) {
-      throw PortException(PortErrorCode.unavailable, 'the pack is closed');
-    }
-  }
-
-  /// Runs a read query with [parameters] bound, and maps each row with [map].
-  ///
-  /// A row that [map] cannot turn into a value makes the pack `corrupt`.
-  List<T> select<T>(
-    String sql,
-    List<Object?> parameters,
-    T Function(Map<String, Object?> row) map,
-  ) {
-    ensureOpen();
-    return _guard(
-      () => [for (final row in _database.select(sql, parameters)) map(row)],
-    );
-  }
-
   /// Releases the database.
-  void close() {
-    if (_closed) return;
-    _closed = true;
-    _database.close();
-  }
+  void close() => _database.close();
 
-  static Future<void> _verify(String packPath, String manifestPath) async {
+  static Future<PackManifest> _verify(
+    String packPath,
+    String manifestPath,
+  ) async {
     try {
       final PackManifest manifest;
       try {
@@ -99,6 +86,7 @@ final class DiseasePack {
       if (digest.toString() != entries.single.sha256) {
         throw _corrupt('the pack hash differs from the manifest');
       }
+      return manifest;
     } on FileSystemException catch (e) {
       // The path is left out: it can hold the device user's name.
       throw PortException(
@@ -109,60 +97,62 @@ final class DiseasePack {
     }
   }
 
-  /// Checks the schema and reads the pack's identity.
-  static PackInfo _inspect(Database database) {
-    final version = database.select('PRAGMA user_version').single.values.single;
-    if (version != PackManifest.schemaVersion) {
+  /// Checks the schema, and that the pack says what its manifest says.
+  static PackInfo _inspect(PackDatabase database, PackManifest manifest) {
+    final version = database.select(
+      'PRAGMA user_version',
+      const [],
+      (row) => row.values.single,
+    );
+    if (version.single != PackManifest.schemaVersion) {
       throw _corrupt('unsupported schema version');
     }
-    final indexes = database.select(
-      "SELECT name FROM sqlite_master WHERE type = 'table' "
-      "AND name IN ('passage_fts', 'alias_fts') AND sql LIKE '%fts5%'",
-    );
-    if (indexes.length != 2) throw _corrupt('a full-text index is missing');
 
-    final values = {
-      for (final row in database.select('SELECT key, value FROM pack_info'))
-        row['key'] as String: row['value'] as String,
+    final definitions = Map.fromEntries(
+      database.select(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table'",
+        const [],
+        (row) => MapEntry(row.body('name'), row.body('sql')),
+      ),
+    );
+    for (final table in _tables) {
+      if (!definitions.containsKey(table)) {
+        throw _corrupt('the $table table is missing');
+      }
+    }
+    for (final table in _fullTextTables) {
+      if (!definitions[table]!.toLowerCase().contains('using fts5')) {
+        throw _corrupt('$table is not a full-text index');
+      }
+    }
+
+    final values = Map.fromEntries(
+      database.select(
+        'SELECT key, value FROM pack_info',
+        const [],
+        (row) => MapEntry(row.text('key'), row.text('value')),
+      ),
+    );
+    final expected = {
+      'packId': PackManifest.packId,
+      'schemaVersion': '${PackManifest.schemaVersion}',
+      'packVersion': manifest.packVersion,
+      'kbVersion': manifest.kbVersion,
+      'reviewStatus': manifest.reviewStatus.wireName,
     };
-    if (values['packId'] != PackManifest.packId) {
-      throw _corrupt('pack_info names another pack');
+    for (final MapEntry(:key, :value) in expected.entries) {
+      if (values[key] != value) {
+        throw _corrupt('pack_info $key differs from the manifest');
+      }
     }
     return PackInfo(
-      packId: values['packId']!,
-      packVersion: values['packVersion']!,
-      kbVersion: values['kbVersion']!,
-      reviewStatus: ReviewStatus.fromWire(
-        values['reviewStatus']!,
-        'pack_info.reviewStatus',
-      ),
+      packId: PackManifest.packId,
+      packVersion: manifest.packVersion,
+      kbVersion: manifest.kbVersion,
+      reviewStatus: manifest.reviewStatus,
     );
   }
 
   static PortException _corrupt(String message) =>
       PortException(PortErrorCode.corrupt, message);
-
-  /// Turns library and bad-value failures into [PortException].
-  static T _guard<T>(T Function() read) {
-    try {
-      return read();
-    } on SqliteException catch (e) {
-      // Not e.toString(): it includes the bound values, which hold user text.
-      // 11 is SQLITE_CORRUPT and 26 is SQLITE_NOTADB.
-      throw PortException(
-        e.resultCode == 11 || e.resultCode == 26
-            ? PortErrorCode.corrupt
-            : PortErrorCode.unavailable,
-        e.message,
-      );
-    } on DecodeException catch (e) {
-      throw _corrupt('${e.path}: ${e.message}');
-    } on FormatException {
-      throw _corrupt('a stored value cannot be parsed');
-    } on ArgumentError catch (e) {
-      throw _corrupt('a stored value is invalid: ${e.message}');
-    } on TypeError {
-      throw _corrupt('a stored value is missing or has the wrong type');
-    }
-  }
 }
