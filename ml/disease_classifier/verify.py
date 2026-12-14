@@ -15,18 +15,27 @@ import numpy as np
 from ai_edge_litert.interpreter import Interpreter
 
 from common import (
+    LOG_PROBABILITY_TOLERANCE,
+    PROBABILITY_FLOOR,
     RESIZE_METHOD,
+    check_manifest,
+    check_ontology,
     dequantise,
     label_of,
     load_image,
     load_visual_crops,
+    map_labels,
     masked_probabilities,
-    preprocessing_hash,
     quantise,
     read_list,
-    sha256_file,
+    tensor_quantisation,
 )
-from convert import HERE, inference_models, load_source_model
+from convert import (
+    HERE,
+    check_against_published,
+    inference_models,
+    load_source_model,
+)
 
 FLOAT_THRESHOLD = 0.995  # original vs float32 top-1 agreement
 INT8_THRESHOLD = 0.98  # float32 vs int8 top-1 agreement
@@ -52,17 +61,9 @@ class LiteRtModel:
             return dequantise(output, *self._output["quantization"])
         return output.copy()
 
-
-def check_manifest(manifest: dict, artifacts_dir: Path) -> None:
-    """Sizes, hashes and the preprocessing hash must match what is on disk."""
-    for entry in manifest["files"]:
-        path = artifacts_dir / entry["file"]
-        if path.stat().st_size != entry["bytes"]:
-            raise ValueError(f"{entry['file']}: size differs from the manifest")
-        if sha256_file(path) != entry["sha256"]:
-            raise ValueError(f"{entry['file']}: SHA-256 differs from the manifest")
-    if preprocessing_hash(manifest["input"]) != manifest["preprocessingHash"]:
-        raise ValueError("preprocessingHash differs from the input object")
+    def tensors(self) -> dict[str, dict]:
+        """Input and output shape, type and quantisation."""
+        return tensor_quantisation(self._interpreter)
 
 
 def evaluate_preprocessing(model, paths, root, manifest) -> dict[str, dict]:
@@ -127,9 +128,14 @@ def table(header: list[str], rows: list[list[str]]) -> list[str]:
     return lines + [""]
 
 
-def write_report(path: Path, manifest: dict, results: dict) -> None:
+def write_report(path: Path, manifest: dict, dataset: dict, results: dict) -> None:
     """Deterministic Markdown: no timestamps, sorted iteration."""
     source = manifest["source"]
+    label_map = manifest["labelMapSource"]
+    same_as = label_map["sameContentAs"]
+    classes = len(manifest["labels"])
+    used = len(manifest["labelToVisualLabel"])
+    comparison = results["comparison"]
     sizes = {entry["variant"]: entry["bytes"] for entry in manifest["files"]}
     check = results["preprocessing"]
     lines = [
@@ -152,10 +158,36 @@ def write_report(path: Path, manifest: dict, results: dict) -> None:
                 ["Retrieved", source["retrievedAt"]],
                 ["int8 size", f"{sizes['int8']:,} bytes"],
                 ["float32 size", f"{sizes['float32']:,} bytes"],
-                ["Output", "logits over 38 classes, 15 used"],
+                ["Output", f"logits over {classes} classes, {used} used"],
             ],
         ),
-        "## Change to the published graph",
+        "## Label map source",
+        "",
+        "Model labels are matched to the ontology's `pv_label` ignoring letter case",
+        "only, for example `Tomato___Healthy` to `Tomato___healthy`.",
+        "",
+        *table(
+            ["Item", "Value"],
+            [
+                ["File", f"`{label_map['path']}`"],
+                ["Read from", f"{label_map['repository']} `{label_map['commit']}`"],
+                ["Same content as", f"{same_as['repository']} `{same_as['commit']}`"],
+                ["SHA-256 (LF line endings)", f"`{label_map['sha256']}`"],
+            ],
+        ),
+        "## Images used",
+        "",
+        *table(
+            ["Item", "Value"],
+            [
+                ["Source", dataset["source"]],
+                ["How this is known", dataset["evidence"]],
+                ["Licence", dataset["licence"]],
+            ],
+        ),
+        "**The dataset licence must be confirmed before release.**",
+        "",
+        "## Changes to the published graph",
         "",
         "The published file calls `random_flip`, `random_rotation` and",
         "`random_zoom` with `training=True`, so they also run at inference.",
@@ -163,8 +195,23 @@ def write_report(path: Path, manifest: dict, results: dict) -> None:
             "Two runs of the published model on the same check images gave "
             f"{'different' if results['publishedIsRandom'] else 'equal'} outputs."
         ),
-        "Conversion starts after those layers; the weights are unchanged.",
-        '"Original" below means this deterministic Keras model.',
+        "",
+        "The rebuild, which keeps every weight:",
+        "",
+        "- removes the three random augmentation layers;",
+        "- removes Dropout, which is inactive at inference;",
+        "- replaces the divide and subtract ops with an equivalent `Rescaling` layer;",
+        "- removes the final softmax from the converted models.",
+        "",
+        (
+            f"Rebuilt (with softmax) against published (augmentation disabled) on "
+            f"{comparison['images']} holdout images: same top-1 on "
+            f"{comparison['sameTop1']}, largest log-probability difference "
+            f"{comparison['maxLogDifference']:.1e} "
+            f"(tolerance {LOG_PROBABILITY_TOLERANCE:.0e}, probabilities floored at "
+            f"{PROBABILITY_FLOOR:.0e})."
+        ),
+        '"Original" below means the rebuilt Keras model.',
         "",
         "## Preprocessing check (original Keras model)",
         "",
@@ -177,7 +224,7 @@ def write_report(path: Path, manifest: dict, results: dict) -> None:
         ),
         f"The manifest records `{RESIZE_METHOD}`, antialiased, no crop.",
         "",
-        "## Conversion agreement (top-1, all 38 classes)",
+        f"## Conversion agreement (top-1, all {classes} classes)",
         "",
         f"Holdout: {results['holdoutImages']} images.",
         "",
@@ -209,7 +256,7 @@ def write_report(path: Path, manifest: dict, results: dict) -> None:
             results["classRows"],
         ),
         (
-            "int8 accuracy without crop masking, over all 38 classes: "
+            f"int8 accuracy without crop masking, over all {classes} classes: "
             f"{percent(results['unmaskedInt8'])}."
         ),
         "",
@@ -239,14 +286,17 @@ def main() -> int:
 
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     catalogue = json.loads(args.labels.read_text(encoding="utf-8"))
+    check_ontology(args.ontology, catalogue["labelMapSource"])
     crops = load_visual_crops(args.ontology)
-    check_manifest(manifest, args.artifacts_dir)
-
-    published = load_source_model(args.model, catalogue["source"])
-    original, stripped = inference_models(published)
+    if manifest["labelToVisualLabel"] != map_labels(catalogue["labels"], list(crops)):
+        raise ValueError("manifest labelToVisualLabel differs from the ontology")
     files = {entry["variant"]: entry["file"] for entry in manifest["files"]}
     float_model = LiteRtModel(args.artifacts_dir / files["float32"])
     int8_model = LiteRtModel(args.artifacts_dir / files["int8"])
+    check_manifest(manifest, args.artifacts_dir, catalogue, int8_model.tensors())
+
+    published = load_source_model(args.model, catalogue["source"])
+    original, stripped = inference_models(published)
 
     check_paths = read_list(args.lists_dir / "preprocess_check.txt")
     preprocessing = evaluate_preprocessing(
@@ -265,6 +315,9 @@ def main() -> int:
     )
 
     paths = read_list(args.lists_dir / "holdout.txt")
+    comparison = check_against_published(published, original, args.dataset_root, paths)
+    print(f"rebuilt vs published: {comparison}")
+
     logits: dict[str, list[np.ndarray]] = {"original": [], "float32": [], "int8": []}
     for relative in paths:
         image = load_image(args.dataset_root / relative)
@@ -287,6 +340,7 @@ def main() -> int:
     int8_top = stacked["int8"].argmax(axis=1)
     results = {
         "publishedIsRandom": published_is_random,
+        "comparison": comparison,
         "preprocessing": preprocessing,
         "checkImages": len(check_paths),
         "holdoutImages": len(paths),
@@ -307,7 +361,7 @@ def main() -> int:
             )
         ),
     }
-    write_report(args.report, manifest, results)
+    write_report(args.report, manifest, catalogue["dataset"], results)
 
     print(f"original vs float32: {percent(results['floatAgreement'])}")
     print(f"float32 vs int8:     {percent(results['int8Agreement'])}")

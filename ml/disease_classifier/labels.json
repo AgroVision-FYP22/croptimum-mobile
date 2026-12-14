@@ -8,6 +8,21 @@
     "modelSha256": "08f285aff6d9e1ab88d4d5b2269f1cc977714003755f8553887edbf8691b325f",
     "labelsFrom": "app.py CLASS_NAMES at the same revision"
   },
+  "labelMapSource": {
+    "repository": "product-agrovision",
+    "path": "agentic-engine/src/agents/workers/disease_agent/data/ontology/diseases.yaml",
+    "commit": "3aa33ad31e18d3bb70ffd2ef9967b84d45bf2325",
+    "sameContentAs": {
+      "repository": "croptimum-disease-agent",
+      "commit": "420d05ff727a687302ff2bae21a8087fa2010780"
+    },
+    "sha256": "46d31167883076929a329b4f430e68d7f03a7c43675ce48d22b554acdcff5bf6"
+  },
+  "dataset": {
+    "source": "Kaggle abdallahalidev/plantvillage-dataset, version 3, colour images",
+    "evidence": "Inferred, not recorded: the kagglehub cache of croptimum-disease-agent holds that version with its colour folder emptied, dated one minute before the local copy",
+    "licence": "Unconfirmed. Kaggle tags this upload CC BY-NC-SA 4.0 (non-commercial); croptimum-disease-agent states CC BY-SA 3.0; the CC0 1.0 Mendeley record 10.17632/tywbtsjrjv.1 is a different, augmented dataset"
+  },
   "labels": [
     "Apple___Apple_scab",
     "Apple___Black_rot",

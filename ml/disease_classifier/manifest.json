@@ -107,6 +107,16 @@
     "Pepper,_bell___Bacterial_spot": "Pepper,_bell___Bacterial_spot",
     "Pepper,_bell___Healthy": "Pepper,_bell___healthy"
   },
+  "labelMapSource": {
+    "repository": "product-agrovision",
+    "path": "agentic-engine/src/agents/workers/disease_agent/data/ontology/diseases.yaml",
+    "commit": "3aa33ad31e18d3bb70ffd2ef9967b84d45bf2325",
+    "sameContentAs": {
+      "repository": "croptimum-disease-agent",
+      "commit": "420d05ff727a687302ff2bae21a8087fa2010780"
+    },
+    "sha256": "46d31167883076929a329b4f430e68d7f03a7c43675ce48d22b554acdcff5bf6"
+  },
   "preprocessingHash": "5bc22671247f7a2b4b636651fb1dc3367a7da314643ed8d6c21b376a759a3fb2",
   "calibrated": false
 }

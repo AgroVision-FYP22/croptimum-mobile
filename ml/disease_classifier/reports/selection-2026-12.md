@@ -18,13 +18,43 @@ unseen. The holdout is held out from int8 calibration only.
 | float32 size | 9,089,724 bytes |
 | Output | logits over 38 classes, 15 used |
 
-## Change to the published graph
+## Label map source
+
+Model labels are matched to the ontology's `pv_label` ignoring letter case
+only, for example `Tomato___Healthy` to `Tomato___healthy`.
+
+| Item | Value |
+|---|---|
+| File | `agentic-engine/src/agents/workers/disease_agent/data/ontology/diseases.yaml` |
+| Read from | product-agrovision `3aa33ad31e18d3bb70ffd2ef9967b84d45bf2325` |
+| Same content as | croptimum-disease-agent `420d05ff727a687302ff2bae21a8087fa2010780` |
+| SHA-256 (LF line endings) | `46d31167883076929a329b4f430e68d7f03a7c43675ce48d22b554acdcff5bf6` |
+
+## Images used
+
+| Item | Value |
+|---|---|
+| Source | Kaggle abdallahalidev/plantvillage-dataset, version 3, colour images |
+| How this is known | Inferred, not recorded: the kagglehub cache of croptimum-disease-agent holds that version with its colour folder emptied, dated one minute before the local copy |
+| Licence | Unconfirmed. Kaggle tags this upload CC BY-NC-SA 4.0 (non-commercial); croptimum-disease-agent states CC BY-SA 3.0; the CC0 1.0 Mendeley record 10.17632/tywbtsjrjv.1 is a different, augmented dataset |
+
+**The dataset licence must be confirmed before release.**
+
+## Changes to the published graph
 
 The published file calls `random_flip`, `random_rotation` and
 `random_zoom` with `training=True`, so they also run at inference.
 Two runs of the published model on the same check images gave different outputs.
-Conversion starts after those layers; the weights are unchanged.
-"Original" below means this deterministic Keras model.
+
+The rebuild, which keeps every weight:
+
+- removes the three random augmentation layers;
+- removes Dropout, which is inactive at inference;
+- replaces the divide and subtract ops with an equivalent `Rescaling` layer;
+- removes the final softmax from the converted models.
+
+Rebuilt (with softmax) against published (augmentation disabled) on 20 holdout images: same top-1 on 20, largest log-probability difference 2.1e-05 (tolerance 1e-03, probabilities floored at 1e-07).
+"Original" below means the rebuilt Keras model.
 
 ## Preprocessing check (original Keras model)
 

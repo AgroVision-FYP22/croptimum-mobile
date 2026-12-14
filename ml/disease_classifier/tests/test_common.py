@@ -10,6 +10,10 @@ from PIL import Image
 
 from common import (
     canonical_json,
+    check_manifest,
+    check_ontology,
+    compare_predictions,
+    comparison_paths,
     dequantise,
     label_of,
     load_image,
@@ -20,6 +24,8 @@ from common import (
     quantise,
     read_list,
     sha256_file,
+    sha256_text,
+    tensor_quantisation,
 )
 
 HERE = Path(__file__).resolve().parent.parent
@@ -157,6 +163,7 @@ def test_committed_manifest_is_consistent():
     catalogue = json.loads((HERE / "labels.json").read_text(encoding="utf-8"))
 
     assert manifest["labels"] == catalogue["labels"]
+    assert manifest["labelMapSource"] == catalogue["labelMapSource"]
     assert len(manifest["labelToVisualLabel"]) == 15
     assert set(manifest["labelToVisualLabel"]) <= set(manifest["labels"])
     assert preprocessing_hash(manifest["input"]) == manifest["preprocessingHash"]
@@ -168,3 +175,133 @@ def test_hashes_a_file(tmp_path):
     path.write_bytes(b"abc")
 
     assert sha256_file(path) == hashlib.sha256(b"abc").hexdigest()
+
+
+def test_ontology_hash_ignores_the_checkout_line_endings(tmp_path):
+    lf, crlf = tmp_path / "lf", tmp_path / "crlf"
+    lf.write_bytes(b"a\nb\n")
+    crlf.write_bytes(b"a\r\nb\r\n")
+
+    assert sha256_text(lf) == sha256_text(crlf) == sha256_file(lf)
+    check_ontology(crlf, {"sha256": sha256_file(lf)})
+
+
+def test_rejects_an_ontology_other_than_the_recorded_one(tmp_path):
+    path = tmp_path / "diseases.yaml"
+    path.write_bytes(b"changed")
+
+    with pytest.raises(ValueError, match="ontology"):
+        check_ontology(path, {"sha256": "0" * 64})
+
+
+def test_picks_evenly_spaced_comparison_images():
+    paths = comparison_paths([str(number) for number in range(600)])
+
+    assert len(paths) == 20
+    assert paths[:3] == ["0", "30", "60"]
+
+
+def test_needs_enough_images_to_compare():
+    with pytest.raises(ValueError, match="fewer"):
+        comparison_paths(["a"] * 19)
+
+
+def test_compares_top1_and_log_probabilities():
+    expected = np.array([[0.9, 0.1], [0.2, 0.8]])
+    actual = np.array([[0.9, 0.1], [0.8, 0.2]])
+
+    result = compare_predictions(expected, actual)
+
+    assert result["sameTop1"] == 1
+    assert result["maxLogDifference"] == pytest.approx(np.log(4))
+
+
+def test_comparison_ignores_probabilities_below_the_floor():
+    expected = np.array([[1.0, 1e-12]])
+    actual = np.array([[1.0, 1e-30]])
+
+    assert compare_predictions(expected, actual)["maxLogDifference"] == 0
+
+
+def test_comparison_rejects_different_shapes():
+    with pytest.raises(ValueError, match="shapes"):
+        compare_predictions(np.zeros((1, 2)), np.zeros((1, 3)))
+
+
+class FakeInterpreter:
+    def get_input_details(self):
+        return [{"shape": [1, 2, 2, 3], "dtype": np.int8, "quantization": (1.0, -128)}]
+
+    def get_output_details(self):
+        return [{"shape": [1, 2], "dtype": np.int8, "quantization": (0.5, 4)}]
+
+
+def manifest_fixture(folder: Path) -> tuple[dict, dict]:
+    (folder / "m.tflite").write_bytes(b"model")
+    input_spec = {
+        "width": 2,
+        "height": 2,
+        "channels": 3,
+        "dtype": "int8",
+        "scale": 1.0,
+        "zeroPoint": -128,
+    }
+    catalogue = {"labels": ["a", "b"], "labelMapSource": {"sha256": "x"}}
+    manifest = {
+        "files": [
+            {
+                "file": "m.tflite",
+                "bytes": 5,
+                "sha256": sha256_file(folder / "m.tflite"),
+            }
+        ],
+        "input": input_spec,
+        "output": {"dtype": "int8", "scale": 0.5, "zeroPoint": 4},
+        "preprocessingHash": preprocessing_hash(input_spec),
+        "labels": ["a", "b"],
+        "labelMapSource": {"sha256": "x"},
+    }
+    return manifest, catalogue
+
+
+def test_accepts_a_manifest_that_matches(tmp_path):
+    manifest, catalogue = manifest_fixture(tmp_path)
+
+    check_manifest(
+        manifest, tmp_path, catalogue, tensor_quantisation(FakeInterpreter())
+    )
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda m: m["files"][0].update(bytes=6), "size"),
+        (lambda m: m["files"][0].update(sha256="0"), "SHA-256"),
+        (lambda m: m.update(preprocessingHash="0"), "preprocessingHash"),
+        (lambda m: m.update(labels=["b", "a"]), "labels.json"),
+        (lambda m: m.update(labelMapSource={}), "labelMapSource"),
+        (lambda m: m["output"].update(dtype="float32"), "output dtype"),
+        (lambda m: m["output"].update(scale=0.25), "output scale"),
+        (lambda m: m["output"].update(zeroPoint=0), "output zeroPoint"),
+    ],
+)
+def test_rejects_a_manifest_that_differs(tmp_path, change, message):
+    manifest, catalogue = manifest_fixture(tmp_path)
+    change(manifest)
+
+    with pytest.raises(ValueError, match=message):
+        check_manifest(
+            manifest, tmp_path, catalogue, tensor_quantisation(FakeInterpreter())
+        )
+
+
+@pytest.mark.parametrize("key", ["scale", "zeroPoint"])
+def test_rejects_wrong_input_quantisation(tmp_path, key):
+    manifest, catalogue = manifest_fixture(tmp_path)
+    manifest["input"][key] = 7
+    manifest["preprocessingHash"] = preprocessing_hash(manifest["input"])
+
+    with pytest.raises(ValueError, match=f"input {key}"):
+        check_manifest(
+            manifest, tmp_path, catalogue, tensor_quantisation(FakeInterpreter())
+        )

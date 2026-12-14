@@ -18,13 +18,18 @@ from ai_edge_litert.interpreter import Interpreter
 
 from common import (
     INPUT_SIZE,
+    LOG_PROBABILITY_TOLERANCE,
     RESIZE_METHOD,
+    check_ontology,
+    compare_predictions,
+    comparison_paths,
     load_image,
     load_visual_crops,
     map_labels,
     preprocessing_hash,
     read_list,
     sha256_file,
+    tensor_quantisation,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -45,9 +50,12 @@ def load_source_model(path: Path, source: dict) -> keras.Model:
 
 
 def inference_models(model: keras.Model) -> tuple[keras.Model, keras.Model]:
-    """Rebuild the network without its random layers, keeping every weight.
+    """Rebuild the network for inference, keeping every weight.
 
-    Returns it twice: with softmax output, and with logits output.
+    The rebuild leaves out the three random augmentation layers and Dropout
+    (inactive at inference), and replaces the divide/subtract ops with an
+    equivalent Rescaling layer. Returns it twice: with softmax output, and with
+    logits output (no softmax).
     """
     random_layers = [
         layer.name
@@ -56,7 +64,9 @@ def inference_models(model: keras.Model) -> tuple[keras.Model, keras.Model]:
     ]
     if random_layers != AUGMENTATION:
         raise ValueError(f"unexpected random layers: {random_layers}")
-    backbone, pool, _, head = model.layers[-4:]
+    backbone, pool, dropout, head = model.layers[-4:]
+    if not isinstance(dropout, keras.layers.Dropout):
+        raise TypeError(f"expected Dropout before the head, got {dropout.name}")
     if (
         not isinstance(head, keras.layers.Dense)
         or head.activation.__name__ != "softmax"
@@ -72,23 +82,42 @@ def inference_models(model: keras.Model) -> tuple[keras.Model, keras.Model]:
     logits.set_weights(head.get_weights())
     probabilities = keras.layers.Softmax()(scores)
 
-    result = keras.Model(inputs, probabilities), keras.Model(inputs, scores)
-    check_against_published(model, result[0])
-    return result
+    return keras.Model(inputs, probabilities), keras.Model(inputs, scores)
 
 
-def check_against_published(published: keras.Model, rebuilt: keras.Model) -> None:
-    """The rebuilt graph must give what the published layers give after the
-    random ones, including the published input rescaling."""
-    reference = keras.Model(
-        published.get_layer(AUGMENTATION[-1]).output, published.output
+def without_augmentation(published: keras.Model) -> keras.Model:
+    """The published graph itself, with its random layers called as at inference."""
+
+    def call(layer, *args, **kwargs):
+        if layer.name in AUGMENTATION:
+            kwargs["training"] = False
+        return layer(*args, **kwargs)
+
+    return keras.models.clone_model(
+        published, clone_function=lambda layer: layer, call_function=call
     )
-    shape = (2, INPUT_SIZE, INPUT_SIZE, 3)
-    raw = np.random.default_rng(0).uniform(0, 255, shape).astype(np.float32)
-    expected = np.asarray(reference(raw, training=False))
-    actual = np.asarray(rebuilt(raw, training=False))
-    if not np.allclose(expected, actual, atol=1e-5):
-        raise ValueError("rebuilt model differs from the published layers")
+
+
+def check_against_published(
+    published: keras.Model, rebuilt: keras.Model, dataset_root: Path, holdout: list[str]
+) -> dict:
+    """Compare the rebuilt and published graphs on real holdout images.
+
+    Raises unless every top-1 matches and no log-probability differs by more
+    than the tolerance.
+    """
+    paths = comparison_paths(holdout)
+    images = np.concatenate([load_image(dataset_root / path) for path in paths])
+    reference = without_augmentation(published)
+    expected = np.asarray(reference(images, training=False))
+    if not np.array_equal(expected, np.asarray(reference(images, training=False))):
+        raise ValueError("augmentation is still active in the reference model")
+    result = compare_predictions(expected, np.asarray(rebuilt(images, training=False)))
+    if result["sameTop1"] != len(paths):
+        raise ValueError(f"rebuilt model changes top-1: {result}")
+    if result["maxLogDifference"] > LOG_PROBABILITY_TOLERANCE:
+        raise ValueError(f"rebuilt model differs from the published one: {result}")
+    return result
 
 
 def convert(saved_model: str, representative: list[Path] | None) -> bytes:
@@ -108,36 +137,18 @@ def convert(saved_model: str, representative: list[Path] | None) -> bytes:
     return converter.convert()
 
 
-def tensor_quantisation(path: Path) -> dict[str, dict]:
-    """Shape, type, scale and zero point of the input and output tensors."""
-    interpreter = Interpreter(model_path=str(path))
-    interpreter.allocate_tensors()
-    result = {}
-    for name, details in (
-        ("input", interpreter.get_input_details()),
-        ("output", interpreter.get_output_details()),
-    ):
-        if len(details) != 1:
-            raise ValueError(f"expected one {name} tensor, got {len(details)}")
-        scale, zero_point = details[0]["quantization"]
-        result[name] = {
-            "shape": [int(size) for size in details[0]["shape"]],
-            "dtype": np.dtype(details[0]["dtype"]).name,
-            "scale": float(scale),
-            "zeroPoint": int(zero_point),
-        }
-    return result
-
-
 def build_manifest(
     source: dict,
+    label_map_source: dict,
     retrieved_at: str,
     labels: list[str],
     label_to_visual: dict[str, str],
     artifacts_dir: Path,
 ) -> dict:
     """The manifest M08 reads, describing the files as they are on disk."""
-    tensors = tensor_quantisation(artifacts_dir / FILES["int8"])
+    interpreter = Interpreter(model_path=str(artifacts_dir / FILES["int8"]))
+    interpreter.allocate_tensors()
+    tensors = tensor_quantisation(interpreter)
     expected_input = [1, INPUT_SIZE, INPUT_SIZE, 3]
     if tensors["input"]["shape"] != expected_input:
         raise ValueError(f"int8 input shape is {tensors['input']['shape']}")
@@ -190,6 +201,7 @@ def build_manifest(
         },
         "labels": labels,
         "labelToVisualLabel": label_to_visual,
+        "labelMapSource": label_map_source,
         "preprocessingHash": preprocessing_hash(input_spec),
         "calibrated": False,
     }
@@ -209,9 +221,18 @@ def main() -> None:
 
     catalogue = json.loads(args.labels.read_text(encoding="utf-8"))
     labels = catalogue["labels"]
+    check_ontology(args.ontology, catalogue["labelMapSource"])
     label_to_visual = map_labels(labels, list(load_visual_crops(args.ontology)))
 
-    _, model = inference_models(load_source_model(args.model, catalogue["source"]))
+    published = load_source_model(args.model, catalogue["source"])
+    rebuilt, model = inference_models(published)
+    comparison = check_against_published(
+        published,
+        rebuilt,
+        args.dataset_root,
+        read_list(args.lists_dir / "holdout.txt"),
+    )
+    print(f"rebuilt vs published: {comparison}")
     if model.output_shape != (None, len(labels)):
         raise ValueError(f"model output is {model.output_shape}, labels {len(labels)}")
 
@@ -237,6 +258,7 @@ def main() -> None:
 
     manifest = build_manifest(
         catalogue["source"],
+        catalogue["labelMapSource"],
         args.retrieved_at,
         labels,
         label_to_visual,

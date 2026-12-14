@@ -21,14 +21,40 @@ Results are in [reports/selection-2026-12.md](reports/selection-2026-12.md). In 
 
 Only the chosen model's weights were downloaded, so the dropped models have no accuracy figures.
 
-### One change to the published graph
+### Changes to the published graph
 
-The published file runs its random flip, rotation and zoom layers at inference (`training=True` is saved in the graph), so the same photo gives different scores each time. `convert.py` rebuilds the network without those three layers, with the same weights, and checks the result against the published layers that follow them. It also removes the final softmax, so the converted models return logits.
+The published file runs its random flip, rotation and zoom layers at inference (`training=True` is saved in the graph), so the same photo gives different scores each time. `convert.py` rebuilds the network with the same weights. The rebuild:
+
+- removes the three random augmentation layers;
+- removes Dropout, which is inactive at inference (the script fails if the layer it drops is not Dropout);
+- replaces the divide and subtract ops (`x / 127.5 - 1`) with an equivalent `Rescaling` layer;
+- removes the final softmax, so the converted models return logits.
+
+Both scripts compare the rebuilt model (with softmax) against the published graph with augmentation disabled, on 20 evenly spaced holdout images. Every top-1 must match, and no log-probability may differ by more than 1e-3, with probabilities floored at 1e-7.
+
+### Label mapping
+
+Model labels are matched to the ontology's `pv_label` ignoring letter case only, so the model's `Tomato___Healthy` maps to `Tomato___healthy`. No other normalisation is applied: a difference in spelling or punctuation fails the conversion. All 15 visual classes must match exactly one model label.
+
+The ontology is `agentic-engine/src/agents/workers/disease_agent/data/ontology/diseases.yaml` in product-agrovision at commit `3aa33ad`, identical to `data/ontology/diseases.yaml` in croptimum-disease-agent at commit `420d05f`. Its SHA-256 (with LF line endings) is `46d31167883076929a329b4f430e68d7f03a7c43675ce48d22b554acdcff5bf6`. `labels.json` records this, the scripts refuse any other file, and the manifest carries it as `labelMapSource`. If the ontology changes, update `labels.json` and rerun both scripts.
+
+### Images used
+
+The committed file lists name images from a local copy of PlantVillage (colour).
+
+- **Source:** Kaggle `abdallahalidev/plantvillage-dataset`, version 3. This is inferred, not recorded: the `kagglehub` cache in croptimum-disease-agent holds that version with its colour folder emptied, dated one minute before the local copy.
+- **Licence: unknown, and it must be confirmed before release.** The sources disagree:
+  - Kaggle's API tags that upload **CC BY-NC-SA 4.0**, which is non-commercial.
+  - croptimum-disease-agent's plan and manifests state CC BY-SA 3.0.
+  - The Mendeley record `10.17632/tywbtsjrjv.1`, which that plan calls the original, is CC0 1.0, but it is an augmented dataset published by other authors.
+  - The [PlantVillage GitHub repository](https://github.com/spMohanty/PlantVillage-Dataset) README states no licence.
+
+The images are not committed or redistributed. 200 of them calibrate the int8 model.
 
 ### Before release
 
-- The MIT tag is the publisher's statement and has not been checked further. Confirm it, and the training data's terms, before shipping the weights.
-- The images used here are a local copy of PlantVillage whose download source was not recorded. Published licences for the dataset differ (CC0 1.0 and CC BY-SA 3.0). The images are used for checks only and are not redistributed.
+- Confirm the dataset licence above.
+- The MIT tag on the model is the publisher's statement and has not been checked further. Its training data (the augmented PlantVillage set) needs the same confirmation before the weights ship.
 
 ## Using the manifest
 
