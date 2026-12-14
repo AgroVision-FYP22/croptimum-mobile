@@ -1,0 +1,24 @@
+{
+  "sources": [
+    {
+      "sourceId": "test-tomato",
+      "kind": "page",
+      "title": "Synthetic tomato page",
+      "publisher": "Test publisher",
+      "url": "https://example.test/tomato/",
+      "snapshotDate": "2026-01-02",
+      "reviewStatus": "unreviewed",
+      "rightsStatus": "unconfirmed"
+    },
+    {
+      "sourceId": "test-ontology",
+      "kind": "ontology",
+      "title": "Synthetic ontology",
+      "publisher": "Test team",
+      "url": "urn:test:ontology",
+      "snapshotDate": "2026-01-03",
+      "reviewStatus": "reviewed",
+      "rightsStatus": "confirmed"
+    }
+  ]
+}

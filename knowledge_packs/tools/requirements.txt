@@ -1,0 +1,6 @@
+# Python 3.11. Same pins as ml/disease_classifier.
+pyyaml==6.0.4
+
+# Development only
+pytest==9.2.0
+ruff==0.17.7
