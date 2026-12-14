@@ -1,6 +1,6 @@
 # Implementation plan: Disease agent, Agent Registry, Mode Resolver, Placement Policy and Cloud Bridge
 
-**Status:** working plan, 14 December 2026. Nothing below is implemented yet. Update the milestone index (section 6) as milestones land.
+**Status:** working plan, 14 December 2026. The milestone index (section 6) shows what is implemented; update it as milestones land.
 
 This plan covers one contributor's assigned components. It builds the mobile system first, designed so the cloud can be added later without rework, and records data from the first run so placement weights can be tuned in a replay simulator.
 
@@ -127,7 +127,7 @@ Specs marked **detailed** are ready to implement. Specs marked **outline** must 
 | ID | Milestone | Location | Depends on | Spec | Status |
 |---|---|---|---|---|---|
 | M00 | Toolchain, ignore rules, decision record | repo | none | [detailed](milestones/M00-setup.md) | done |
-| M01 | Core task contracts | contracts | M00 | [detailed](milestones/M01-core-contracts.md) | not started |
+| M01 | Core task contracts | contracts | M00 | [detailed](milestones/M01-core-contracts.md) | done |
 | M02 | Agent Registry | agent_runtime | M01 | [detailed](milestones/M02-agent-registry.md) | not started |
 | M03 | Disease contracts and ports | contracts | M01 | [detailed](milestones/M03-disease-contracts.md) | not started |
 | M04 | Disease knowledge pack build | knowledge_packs (Python) | M00 | [detailed](milestones/M04-disease-pack-build.md) | not started |
