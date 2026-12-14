@@ -21,10 +21,10 @@ All specialist outputs include the common result envelope below. `[]` denotes a 
 
 | Operation | Ports | Output tag and body | Sites |
 |---|---|---|---|
-| `disease.identify` | photo, crop | `Disease` {crop, candidates:Candidate[], gate, symptomIds:string[]} | local, delegated |
+| `disease.identify` | photo, crop | `Disease` {crop, candidates:Candidate[], gate, symptomIds:string[], findings:Claim[], needsInput?, pestSuspected?:bool, discriminator?:Claim} | local, delegated |
 | `pest.identify` | photo, crop? | `Pest` {candidates:Candidate[], gate, groupOnly:bool} | local, delegated |
-| `disease.lookup` | topic, crop, history? | `Guidance` {subjectId, passageIds:string[], findings:Claim[]} | local, delegated |
-| `pest.lookup` | topic, crop?, history? | `Guidance` {subjectId, passageIds:string[], findings:Claim[]} | local, delegated |
+| `disease.lookup` | topic, crop, history? | `Guidance` {subjectId, crop, sections:GuidanceSection[], passageIds:string[], findings:Claim[]} | local, delegated |
+| `pest.lookup` | topic, crop?, history? | `Guidance` {subjectId, crop, sections:GuidanceSection[], passageIds:string[], findings:Claim[]} | local, delegated |
 | `soil.profile` | point, crop?, context? | `Soil` {zone?:string, samples:Sample[], passageIds:string[]} | local, delegated |
 | `weather.forecast` | point, date | `Forecast` {date, rainMm?:number, lowC?:number, highC?:number} | local snapshot, delegated |
 | `history.read` | session | `History` {turnRefs:string[], confirmedFacts:Fact[]} | local |
@@ -35,7 +35,11 @@ All specialist outputs include the common result envelope below. `[]` denotes a 
 
 **Value dictionary.** Unmarked scalar fields are nonempty strings. IDs are opaque and case sensitive. `photo` is an Artifact, `crop` a supported canonical ID, `topic` a confirmed term up to 256 characters, `point` is {latE6:int,lonE6:int,zone:string} within geographic bounds and an IANA timezone, `date` is local YYYY-MM-DD, `session` an owned UUID. `question` is at most 5,000 characters. `outcomes` are validated results or terminal gap records, in task ID order. A task's bounded question is built only from its ports and the operation template. Passing the complete user question to each specialist would create undeclared dependencies.
 
-- `Candidate={id,score:number,calibrationId?:string}`, up to three. `gate=accepted|uncertain|out_of_scope`. Scores without measured calibration are ranking values. `Sample={property,value:number,unit,depthCm:int,sourceId}`. Require at least one actual reading for a numeric claim. Missing values are absent, never inferred zero.
+- `Candidate={subjectId,visualLabel,score:number,calibrationId?:string}`, up to three, highest score first, with `score` from 0 to 1. `gate=accepted|uncertain|out_of_scope`. Scores without measured calibration are ranking values.
+- `Disease`: `accepted` and `uncertain` need a candidate. `findings` holds up to six claims and is empty when `out_of_scope`. `needsInput=photo|crop` is allowed only when `out_of_scope` with no candidates. `pestSuspected` is omitted when false. `discriminator` says how the top two candidates differ and is allowed only when `uncertain` with at least two.
+- `Guidance`: up to three `passageIds` and three `findings`. `sections` lists the sections the returned passages came from, so it is empty when none were found. `GuidanceSection=symptoms|cause|conditions|prevention|cultural_control|resistant_varieties`; there is no chemical control section. Neither `sections` nor `passageIds` repeats.
+- The `Disease`, `Guidance` and `Candidate` shapes above are implemented in `croptimum_contracts`; the reasons are in [ADR 0002](../decisions/0002-contracts-logging-and-placement-boundaries.md) and the [M03 spec](../plans/placement-and-disease-agent/milestones/M03-disease-contracts.md). The pest operations are not implemented, and whether `pest.lookup` can omit `crop` from its `Guidance` is still open.
+- `Sample={property,value:number,unit,depthCm:int,sourceId}`. Require at least one actual reading for a numeric claim. Missing values are absent, never inferred zero.
 - `Fact={key,value,version:int,sourceId}` for allowlisted scalar user facts. `Claim={id,text,evidenceIds:string[],taskIds:string[]}`. Every factual span has support. `Artifact={id,sha256,mime,bytes:int}`, resolved privately by site. A delegated artifact uses a scoped upload handle as `id`. No raw image in JSON.
 - `EvidenceReference={id,version:int,taskId,sourceId,sourceVersion,kind,locator,sha256,retrievedAt,issuedAt?,validFrom?,validUntil?,region?,unit?,extract?,freshness}`. Kind is document, observation, forecast, model or user. Locator is a safe page, section or record key. Each delegated document claim requires a shareable supporting extract of at most 512 characters or a locally resolvable pinned passage. Freshness is current, dated, expired or unknown and is recomputed at use. Record observation time as `issuedAt`. Time-sensitive claims require an applicable window and issue time. Evidence IDs are unique within the revision and resolve to immutable records.
 
