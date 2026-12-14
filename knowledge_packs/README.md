@@ -37,7 +37,7 @@ The app-side loader, retrieval and evidence management belong in [croptimum_know
 - Passages that only say the source page gives nothing, such as a missing conditions section. A missing section is then reported as a gap instead of being shown as guidance.
 - The ontology's free-text notes and pesticide table keys.
 
-Some cultural control passages still mention reducing insect vectors with insecticides, without naming a product or rate. They need agronomist review.
+Some cultural control passages still mention reducing insect vectors with insecticides, without naming a product or rate, and two capsicum passages recommend biological agents (*Trichoderma*, *Pseudomonas fluorescens*). They need agronomist review.
 
 **Coverage is thin in places.** In the August 2026 snapshot, five diseases that the classifier can name have no passages at all, because there is no Department of Agriculture page for them: tomato bacterial spot, leaf mould, mosaic virus and spider mites, and capsicum bacterial spot. Among the others, most have symptoms and cultural control, but only a few have conditions or prevention text.
 
