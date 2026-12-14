@@ -1,0 +1,7 @@
+{
+  "implId": "disease-identify-local",
+  "generation": 3,
+  "ready": false,
+  "reason": "model_missing",
+  "observedAt": "2026-12-14T10:00:00.000Z"
+}

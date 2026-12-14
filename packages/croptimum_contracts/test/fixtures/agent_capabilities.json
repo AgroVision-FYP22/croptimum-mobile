@@ -1,0 +1,16 @@
+{
+  "agent": "disease",
+  "op": "disease.lookup",
+  "implId": "disease-lookup-local",
+  "implementationVersion": "1.0.0",
+  "site": "local",
+  "lane": "deterministic",
+  "contractVersion": 1,
+  "ports": {"topic": "text", "crop": "text"},
+  "requiredPorts": ["crop", "topic"],
+  "payloadType": "Guidance",
+  "requiredModels": [],
+  "requiredPacks": ["disease"],
+  "resourceProfileKey": "disease.lookup/local",
+  "supportsCancel": true
+}
