@@ -192,4 +192,41 @@ void main() {
       '2026-01-02T03:04:05.006Z',
     );
   });
+
+  test('reads an enum by its wire name and rejects others', () {
+    ExecutionSite read(Map<String, Object?> json) =>
+        reader(json).requireEnum('s', ExecutionSite.fromWire);
+
+    expect(read({'s': 'cloud'}), ExecutionSite.cloud);
+    expect(() => read({'s': 'edge'}), throwsDecodeAt(r'$.s'));
+    expect(() => read({'s': 1}), throwsDecodeAt(r'$.s'));
+    expect(() => read({}), throwsDecodeAt(r'$.s'));
+  });
+
+  test('rejects an explicit null for a required field', () {
+    final reads = <String, Object? Function(JsonReader r)>{
+      'string': (r) => r.requireString('a'),
+      'int': (r) => r.requireInt('a'),
+      'double': (r) => r.requireDouble('a'),
+      'bool': (r) => r.requireBool('a'),
+      'timestamp': (r) => r.requireTimestamp('a'),
+      'enum': (r) => r.requireEnum('a', ExecutionSite.fromWire),
+      'object': (r) => r.requireObject('a', (_) => 1),
+      'list': (r) => r.requireList('a', JsonReader.asString),
+    };
+    for (final MapEntry(:key, value: read) in reads.entries) {
+      expect(
+        () => read(reader({'a': null})),
+        throwsDecodeAt(r'$.a'),
+        reason: key,
+      );
+    }
+  });
+
+  test('rejects an explicit null for an optional object', () {
+    expect(
+      () => reader({'a': null}).optionalObject('a', (_) => 1),
+      throwsDecodeAt(r'$.a'),
+    );
+  });
 }
