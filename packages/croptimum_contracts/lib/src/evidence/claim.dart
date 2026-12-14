@@ -1,0 +1,65 @@
+import '../json/field_rules.dart';
+import '../json/json_reader.dart';
+
+/// A factual statement and the evidence that supports it.
+final class Claim {
+  Claim({
+    required this.id,
+    required this.text,
+    required List<String> evidenceIds,
+  }) : evidenceIds = List.unmodifiable(evidenceIds) {
+    checkString(id, 'id');
+    checkString(text, 'text', maxLength: maxTextLength);
+    checkSize(
+      this.evidenceIds.length,
+      'evidenceIds',
+      min: 1,
+      max: maxEvidenceIds,
+    );
+    for (final evidenceId in this.evidenceIds) {
+      checkString(evidenceId, 'evidenceIds entry');
+    }
+  }
+
+  /// Decodes a claim found at [path].
+  static Claim fromJson(Object? json, [String path = r'$']) {
+    final r = JsonReader(json, path);
+    final value = Claim(
+      id: r.requireString('id'),
+      text: r.requireString('text', maxLength: maxTextLength),
+      evidenceIds: r.requireList(
+        'evidenceIds',
+        JsonReader.asString,
+        minItems: 1,
+        maxItems: maxEvidenceIds,
+      ),
+    );
+    r.done();
+    return value;
+  }
+
+  /// Longest claim text.
+  static const int maxTextLength = 512;
+
+  /// Most evidence one claim may cite.
+  static const int maxEvidenceIds = 8;
+
+  final String id;
+  final String text;
+
+  /// IDs of [Claim]'s supporting evidence in the same result.
+  final List<String> evidenceIds;
+
+  /// JSON form.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'text': text,
+    'evidenceIds': evidenceIds,
+  };
+}
+
+/// A payload with claims, which a result checks against its evidence.
+abstract interface class HasClaims {
+  /// Every claim the payload makes.
+  List<Claim> get claims;
+}

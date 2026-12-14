@@ -1,0 +1,24 @@
+{
+  "correlation": {
+    "v": 1,
+    "turnId": "7b1f7a2e-4a53-4a4f-9a0f-0c5b8d1e2f30",
+    "revision": 1,
+    "taskId": "t1",
+    "attempt": 1,
+    "requestId": "2d9c6b51-9f3a-4c77-8d2e-6a1b0c4e5f60",
+    "op": "disease.lookup",
+    "site": "local",
+    "implId": "disease-lookup-local"
+  },
+  "inputs": {
+    "topic": {"kind": "text", "value": "early blight"},
+    "photo": {"kind": "artifact", "value": {"id": "photo-1", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "mime": "image/jpeg", "bytes": 204800}},
+    "history": {
+      "kind": "payload",
+      "payloadType": "Test",
+      "value": {"note": "earlier answer", "claims": []}
+    }
+  },
+  "deadlineAt": "2026-12-14T10:00:30.000Z",
+  "locale": "si"
+}
