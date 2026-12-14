@@ -1,0 +1,99 @@
+# M11. Placement foundations and logging
+
+**Package:** `croptimum_orchestration` (`lib/src/placement/`) · **Depends on:** M02, M10
+
+## Goal
+
+The Placement Policy interface and types, the feasibility gates, the placement configuration file, three baseline policies, and the decision and outcome logging that feeds the simulator. No cost estimates or search yet (M12, M13).
+
+## Read first
+
+- [Methodology](../../../research/edge-cloud-methodology.md) A3, A6.1–A6.2, A6.9, B1, B2, B5, B6, B7
+- [placement README](../../../../packages/croptimum_orchestration/lib/src/placement/README.md)
+- [executor README](../../../../packages/croptimum_orchestration/lib/src/workflow_executor/README.md) (who calls placement)
+- README decisions D4–D6, D9; conflicts C2, C4, C7; conventions.md section 7
+
+## Files
+
+Under `packages/croptimum_orchestration/lib/src/placement/`:
+
+| File | Contents |
+|---|---|
+| `task_graph_view.dart` | Read-only view the Dependency Engine will implement: `taskIds`, `op(taskId)`, `dependencies(taskId)`, `readyTaskIds`, `fixedTaskIds`, `remainingTaskIds`. Include an in-memory implementation for tests |
+| `option_estimate.dart` | Mean and p90 latency (ms), energy (mJ), bytes, quality 0..1; any value may be unknown |
+| `implementation_option.dart` | taskId, implId, site, lane, estimate, `exposesSensitiveData` |
+| `budgets.dart` | Remaining energy (mJ), data (bytes), deadline (ms), elapsed (ms) |
+| `replan_trigger.dart` | Enum from A6.1: `tasks_ready`, `task_outcome`, `link_change`, `device_change`, `judge_revise`, `escalation` |
+| `placement_context.dart` | Methodology B1 `PlacementContext` |
+| `placement_decision.dart`, `placement_plan.dart` | Methodology B1 types plus `GateRejection { implId, gate, detail }` lists per task |
+| `placement_policy.dart` | `abstract interface class PlacementPolicy { String get name; PlacementPlan plan(PlacementContext context); }` (escalation method arrives in M19) |
+| `placement_config.dart` | Loader and validator for the config file |
+| `gates.dart` | Pure gate functions (below) |
+| `options_builder.dart` | Builds `ImplementationOption`s for remaining tasks from the Registry's `candidates(op)` and the turn's mode; estimates unknown until M12 |
+| `policies/always_local.dart`, `always_cloud.dart`, `static_rules.dart` | Baselines |
+| `log/placement_log_sink.dart` | Interface: `void write(LogRecord record)`, `Future<void> flush()`, `Future<void> close()` |
+| `log/jsonl_file_sink.dart` | Buffered JSON Lines writer for a file path (dart:io) |
+| `log/log_records.dart` | `ModeDecisionRecord`, `PlacementDecisionRecord`, `TaskOutcomeRecord` with `toJson` |
+| `placement_telemetry.dart` | Facade the Executor calls: `recordMode`, `recordPlacement`, `recordOutcome` |
+
+Config file: `packages/croptimum_orchestration/config/placement_config.v1.json` (shared with the simulator in M15). Fields: `configVersion`, `maxTasks` (8, C2), `criticality` per op (B6 values; synthesis/judge 1.0, disease/pest 0.9, weather/soil 0.6, history 0.3), `qualityFloor` per op, `freshness` per op (`maxAgeHours`, `cachedAllowedWithFlag`), gate limits (battery critical, thermal gate, memory margin, RTT, failure rate), `gatewayConfigured` (false), `searchTimeLimitMs` (50). Strict loader; unknown keys rejected.
+
+## Gates (methodology A6.2)
+
+Each gate is a pure function returning `null` (pass) or a `GateRejection` with a stable code:
+
+| Applies to | Code | Rejects when |
+|---|---|---|
+| any | `mode_forbids` | cloud option in a Mobile turn (D9) |
+| any | `not_ready` | Registry availability not ready |
+| local | `model_missing`, `pack_missing` | required model or pack not installed (from Registry readiness reason) |
+| local | `memory` | peak bytes known and above available memory minus margin; or available memory unknown for a heavy lane (`slm`, `vision`) |
+| local | `thermal` | `slm`/`vision` lane and thermal ≥ severe |
+| local | `battery_critical` | battery ≤ critical and not charging |
+| local, live data | `stale_evidence` | evidence older than the op's freshness limit and flagged cached data not allowed |
+| cloud | `gateway_not_configured`, `link_down`, `link_slow`, `link_unreliable` | as named; `degraded` link allowed only if the deadline fits the p90 estimate |
+| cloud | `privacy` | sensitive data exposed and sharing policy forbids it |
+
+Unknown inputs never pass a gate that needs them, except where the table says otherwise.
+
+## Baseline policies
+
+- `AlwaysLocal`: first feasible local option per remaining task (Registry order); none → blocked.
+- `AlwaysCloud`: first feasible cloud option; none → blocked. (In phase 1 everything is blocked; that's expected.)
+- `StaticRules` (methodology A9.2): cloud if feasible and (battery < 0.20 and not charging, or lane is `vision`); otherwise local; local if link down.
+- All three: commit only tasks in `readyTaskIds`; others go to `tentative`; `bindingConstraint` names the gate that decided, or `policy_rule`; `blockedTaskIds` lists tasks with no feasible option, with their rejections.
+
+## Logging (D4–D6)
+
+Every record has `type`, `v: 1`, `at` (UTC) and `runId`. The app supplies the log directory; files are named `run-<runId>.jsonl`. Unknown values are omitted, never written as zero.
+
+| `type` | Fields (units per D5) |
+|---|---|
+| `mode_decision` | `v`, `at`, `runId`, `turnId`, `preference`, `mode?`, `needsConsent`, `reasonCodes`, `warnings`, `snapshot`, `requestProfile`, `configVersion` |
+| `placement_decision` | `v`, `at`, `runId`, `turnId`, `epoch`, `trigger`, `mode`, `policy`, `configVersion`, `snapshot`, `budgets`, `plansEvaluated`, `searchUs`, `commitNow`, `tentative`, `blocked` (with rejections), `estimate?`, `bindingConstraint`, `relaxed`, `runnerUp?` |
+| `task_outcome` | `v`, `at`, `runId`, `turnId`, `taskId`, `attempt`, `op`, `implId`, `site`, `status`, `errorCode?`, `queueMs?`, `latencyMs`, `energyMj?`, `bytesUp?`, `bytesDown?`, `gate?`, `topScore?` |
+
+- `JsonlFileSink`: appends; buffers up to 64 records or until `flush()`; writes on a background isolate or with async I/O (never blocks the caller); `flush()` at turn end is the Executor's job (document it). A write failure is surfaced through a `Stream<Object> errors` on the sink, never swallowed.
+- Records contain no user text, images, exact locations or tokens.
+
+## Tests
+
+- Each gate on both sides of its limit, including unknown values.
+- Mobile mode never selects a cloud option, across all policies.
+- Only ready tasks in `commitNow`; tentative for the rest; blocked with reasons.
+- Baselines on a three-task graph (two independent, one dependent) with local-only, cloud-only and both registrations.
+- Config: valid file; unknown key; missing field; wrong types.
+- Logging: each record type serialises with the expected keys and units; `JsonlFileSink` writes one line per record, flushes on demand, reports a write error (use a read-only temp file or a fake file system).
+- Every `plan()` call in the tests produces exactly one complete `placement_decision` record through `PlacementTelemetry` (methodology B7 logging check).
+
+## Acceptance criteria
+
+- Policies and gates are pure; all I/O in the sink.
+- The task-graph view interface is shared with the Executor/Dependency Engine owners for review (README section 9).
+- Placement README: foundations and baselines implemented; estimates, lookahead and budgets planned.
+
+## Commits
+
+- `feat(orchestration): add placement types, config and feasibility gates`
+- `feat(orchestration): add baseline placement policies`
+- `feat(orchestration): log mode, placement and task outcome records`
