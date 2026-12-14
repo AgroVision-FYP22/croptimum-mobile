@@ -130,3 +130,21 @@ Port value types are Dart-only (no JSON needed); they never leave the process.
 
 - `feat(contracts): add disease and guidance payloads`
 - `feat(contracts): add leaf image analyzer and disease knowledge ports`
+
+## Notes from implementation (14 December 2026)
+
+Settled with the plan owner, for points the spec left open:
+
+- **Guidance sections:** `GuidancePayload.sections` lists the sections the returned passages came from, not the sections searched. M06 fills it from the passages, so it is empty when none are found.
+- **Repeats:** repeated `sections` or `passageIds` are rejected. Two candidates may share a `subjectId`.
+- **Gate and candidates:** `accepted` and `uncertain` need at least one candidate.
+- **Image assessment:** `ok` has no `reasons`; `degraded` and `rejected` have at least one. M08 must give a reason for every photo it does not pass.
+
+Implementation choices:
+
+- **Optional boolean:** `JsonReader.optionalBool` is new. A decoded `"pestSuspected": false` is accepted and omitted when encoded again.
+- **Symptom IDs:** `symptomIds` accepts values, up to 32; phase 1 sends none (D20).
+- **Payload names:** `DiseasePayload.type` and `GuidancePayload.type` hold the `payloadType` strings.
+- **Enums:** every enum has `wireName` and `fromWire`, including the port enums, which are not sent as JSON. `ReviewStatus.fromWire` reads the pack's `reviewStatus`.
+- **Port values:** constructors check them and throw `ArgumentError`, so an adapter must turn a bad stored or model value into a `PortException`. Passage and distinction text have no length limit, so M06 and M09 must cut claims to 512 characters.
+- **Coverage:** a crop the model cannot score is left out of `VisionCoverage.labelsByCrop`.
