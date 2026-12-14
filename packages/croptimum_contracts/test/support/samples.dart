@@ -40,3 +40,15 @@ Claim sampleClaim({List<String> evidenceIds = const ['ev-1']}) => Claim(
   text: 'Early blight starts on older leaves.',
   evidenceIds: evidenceIds,
 );
+
+/// The first and last instants a timestamp may hold.
+final List<DateTime> boundaryTimestamps = [
+  DateTime.utc(0),
+  DateTime.utc(9999, 12, 31, 23, 59, 59, 999, 999),
+];
+
+/// UTC instants just outside the four-digit years.
+final List<DateTime> outOfRangeTimestamps = [
+  DateTime.utc(-1, 12, 31, 23, 59, 59, 999),
+  DateTime.utc(10000),
+];

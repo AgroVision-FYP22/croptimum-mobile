@@ -62,9 +62,13 @@ void checkSize(int size, String name, {int min = 0, int max = maxListItems}) {
   if (size > max) throw ArgumentError('$name allows at most $max items');
 }
 
-/// Constructor check for a timestamp.
-void checkUtc(DateTime value, String name) {
+/// Constructor check that a timestamp can be written and read back: UTC, with
+/// a four-digit year.
+void checkTimestamp(DateTime value, String name) {
   if (!value.isUtc) throw ArgumentError('$name must be UTC');
+  if (value.year < 0 || value.year > 9999) {
+    throw ArgumentError('$name must be in the years 0000 to 9999');
+  }
 }
 
 /// Finds the enum value with the wire name [wire].

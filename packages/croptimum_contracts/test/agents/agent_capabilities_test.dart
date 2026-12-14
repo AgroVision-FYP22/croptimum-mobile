@@ -8,10 +8,12 @@ AgentCapabilities build({
   Map<String, String> ports = const {'topic': 'text', 'crop': 'text'},
   Set<String> requiredPorts = const {'topic', 'crop'},
   int contractVersion = 1,
+  String agent = 'disease',
+  String op = 'disease.lookup',
   String? resourceProfileKey = 'disease.lookup/local',
 }) => AgentCapabilities(
-  agent: 'disease',
-  op: 'disease.lookup',
+  agent: agent,
+  op: op,
   implId: 'disease-lookup-local',
   implementationVersion: '1.0.0',
   site: ExecutionSite.local,
@@ -94,5 +96,19 @@ void main() {
       ),
       throwsDecodeAt(r'$.contractVersion'),
     );
+  });
+
+  test('rejects an op that does not start with the agent name', () {
+    for (final op in ['pest.lookup', 'diseases.lookup']) {
+      expect(() => build(op: op), throwsArgumentError, reason: op);
+      expect(
+        () => AgentCapabilities.fromJson(
+          fixture('agent_capabilities')..['op'] = op,
+        ),
+        throwsDecodeAt(r'$.op'),
+        reason: op,
+      );
+    }
+    expect(() => build(agent: 'dis'), throwsArgumentError);
   });
 }

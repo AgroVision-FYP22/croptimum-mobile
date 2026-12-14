@@ -13,7 +13,7 @@ final class Availability {
     checkString(implId, 'implId');
     checkAtLeast(generation, 0, 'generation');
     if (reason case final value?) checkString(value, 'reason');
-    checkUtc(observedAt, 'observedAt');
+    checkTimestamp(observedAt, 'observedAt');
   }
 
   /// Decodes availability found at [path].

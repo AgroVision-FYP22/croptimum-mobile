@@ -33,4 +33,13 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('rejects a repeated evidence id', () {
+    const ids = ['ev-1', 'ev-1'];
+    expect(() => sampleClaim(evidenceIds: ids), throwsArgumentError);
+    expect(
+      () => Claim.fromJson(fixture('claim')..['evidenceIds'] = ids),
+      throwsDecodeAt(r'$.evidenceIds'),
+    );
+  });
 }

@@ -96,7 +96,7 @@ final class TaskResult {
     for (final gap in this.gaps) {
       checkString(gap, 'gaps entry', pattern: gapPattern);
     }
-    checkUtc(producedAt, 'producedAt');
+    checkTimestamp(producedAt, 'producedAt');
     checkString(implementationVersion, 'implementationVersion');
     final violation = _violation(status, payload, this.evidence, gaps, error);
     if (violation != null) {

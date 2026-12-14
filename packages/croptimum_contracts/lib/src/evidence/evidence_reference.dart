@@ -54,9 +54,9 @@ final class EvidenceReference {
     checkString(sourceId, 'sourceId');
     checkString(sourceVersion, 'sourceVersion');
     checkString(locator, 'locator');
-    checkUtc(retrievedAt, 'retrievedAt');
-    if (issuedAt case final value?) checkUtc(value, 'issuedAt');
-    if (validUntil case final value?) checkUtc(value, 'validUntil');
+    checkTimestamp(retrievedAt, 'retrievedAt');
+    if (issuedAt case final value?) checkTimestamp(value, 'issuedAt');
+    if (validUntil case final value?) checkTimestamp(value, 'validUntil');
     if (extract case final value?) {
       checkString(value, 'extract', maxLength: maxExtractLength);
     }

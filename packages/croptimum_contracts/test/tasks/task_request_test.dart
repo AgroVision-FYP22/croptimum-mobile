@@ -86,4 +86,17 @@ void main() {
       throwsUnsupportedError,
     );
   });
+
+  test('round trips deadlines at both ends of the year range', () {
+    for (final at in boundaryTimestamps) {
+      final json = wire(build(deadlineAt: at).toJson());
+      expect(wire(decode(json).toJson()), json);
+    }
+  });
+
+  test('rejects a deadline outside the years 0000 to 9999', () {
+    for (final at in outOfRangeTimestamps) {
+      expect(() => build(deadlineAt: at), throwsArgumentError);
+    }
+  });
 }

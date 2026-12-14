@@ -16,6 +16,9 @@ final class Claim {
       min: 1,
       max: maxEvidenceIds,
     );
+    if (_repeats(this.evidenceIds)) {
+      throw ArgumentError('evidenceIds must not repeat');
+    }
     for (final evidenceId in this.evidenceIds) {
       checkString(evidenceId, 'evidenceIds entry');
     }
@@ -24,19 +27,20 @@ final class Claim {
   /// Decodes a claim found at [path].
   static Claim fromJson(Object? json, [String path = r'$']) {
     final r = JsonReader(json, path);
-    final value = Claim(
-      id: r.requireString('id'),
-      text: r.requireString('text', maxLength: maxTextLength),
-      evidenceIds: r.requireList(
-        'evidenceIds',
-        JsonReader.asString,
-        minItems: 1,
-        maxItems: maxEvidenceIds,
-      ),
+    final id = r.requireString('id');
+    final text = r.requireString('text', maxLength: maxTextLength);
+    final evidenceIds = r.requireList(
+      'evidenceIds',
+      JsonReader.asString,
+      minItems: 1,
+      maxItems: maxEvidenceIds,
     );
+    if (_repeats(evidenceIds)) r.fail('evidenceIds', 'duplicate id');
     r.done();
-    return value;
+    return Claim(id: id, text: text, evidenceIds: evidenceIds);
   }
+
+  static bool _repeats(List<String> ids) => ids.toSet().length != ids.length;
 
   /// Longest claim text.
   static const int maxTextLength = 512;

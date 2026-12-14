@@ -16,7 +16,7 @@ final class TaskRequest {
     for (final port in this.inputs.keys) {
       checkString(port, 'inputs port', pattern: portPattern);
     }
-    checkUtc(deadlineAt, 'deadlineAt');
+    checkTimestamp(deadlineAt, 'deadlineAt');
     checkString(locale, 'locale', pattern: localePattern);
   }
 

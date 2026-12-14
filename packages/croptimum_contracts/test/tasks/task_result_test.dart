@@ -200,4 +200,26 @@ void main() {
       rejects(success()..['reads'] = <Object?>[], r'$.reads');
     });
   });
+
+  group('producedAt', () {
+    TaskResult at(DateTime time) => TaskResult.failed(
+      correlation: sampleCorrelation(),
+      error: TaskError(TaskErrorCode.timeout),
+      producedAt: time,
+      implementationVersion: '1.0.0',
+    );
+
+    test('round trips at both ends of the year range', () {
+      for (final time in boundaryTimestamps) {
+        final json = wire(at(time).toJson());
+        expect(wire(decode(json).toJson()), json);
+      }
+    });
+
+    test('rejects years outside 0000 to 9999', () {
+      for (final time in outOfRangeTimestamps) {
+        expect(() => at(time), throwsArgumentError);
+      }
+    });
+  });
 }

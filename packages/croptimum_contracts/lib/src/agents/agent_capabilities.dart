@@ -45,6 +45,9 @@ final class AgentCapabilities {
        requiredPacks = List.unmodifiable(requiredPacks) {
     checkString(agent, 'agent');
     checkString(op, 'op', pattern: operationPattern);
+    if (!_isOperationOf(agent, op)) {
+      throw ArgumentError('op must start with the agent name and a dot');
+    }
     checkString(implId, 'implId');
     checkString(implementationVersion, 'implementationVersion');
     checkAtLeast(contractVersion, 1, 'contractVersion');
@@ -82,9 +85,14 @@ final class AgentCapabilities {
     if (required.toSet().length != required.length) {
       r.fail('requiredPorts', 'duplicate port');
     }
+    final agent = r.requireString('agent');
+    final op = r.requireString('op', pattern: operationPattern);
+    if (!_isOperationOf(agent, op)) {
+      r.fail('op', 'does not belong to the agent');
+    }
     final value = AgentCapabilities(
-      agent: r.requireString('agent'),
-      op: r.requireString('op', pattern: operationPattern),
+      agent: agent,
+      op: op,
       implId: r.requireString('implId'),
       implementationVersion: r.requireString('implementationVersion'),
       site: r.requireEnum('site', ExecutionSite.fromWire),
@@ -107,6 +115,9 @@ final class AgentCapabilities {
     r.done();
     return value;
   }
+
+  static bool _isOperationOf(String agent, String op) =>
+      op.startsWith('$agent.');
 
   /// Most ports one operation may declare.
   static const int maxPorts = 8;

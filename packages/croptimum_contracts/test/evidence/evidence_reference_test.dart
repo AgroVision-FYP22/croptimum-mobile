@@ -65,4 +65,39 @@ void main() {
       expect(() => EvidenceReference.fromJson(json), throwsDecodeAt('\$.$key'));
     }
   });
+
+  group('timestamps', () {
+    EvidenceReference build({
+      DateTime? retrievedAt,
+      DateTime? issuedAt,
+      DateTime? validUntil,
+    }) => EvidenceReference(
+      id: 'e',
+      sourceId: 's',
+      sourceVersion: '1',
+      kind: EvidenceKind.document,
+      locator: 'l',
+      retrievedAt: retrievedAt ?? DateTime.utc(2026),
+      issuedAt: issuedAt,
+      validUntil: validUntil,
+      freshness: Freshness.dated,
+    );
+
+    test('round trip at both ends of the year range', () {
+      for (final time in boundaryTimestamps) {
+        final json = wire(
+          build(retrievedAt: time, issuedAt: time, validUntil: time).toJson(),
+        );
+        expect(wire(EvidenceReference.fromJson(json).toJson()), json);
+      }
+    });
+
+    test('reject years outside 0000 to 9999', () {
+      for (final time in outOfRangeTimestamps) {
+        expect(() => build(retrievedAt: time), throwsArgumentError);
+        expect(() => build(issuedAt: time), throwsArgumentError);
+        expect(() => build(validUntil: time), throwsArgumentError);
+      }
+    });
+  });
 }
