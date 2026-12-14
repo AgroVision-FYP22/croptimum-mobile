@@ -95,5 +95,4 @@ Weights, datasets and converted models go in a folder outside git (passed with `
 - **For M08:** resize matters. On the 20 check images the original model scores 20/20 with antialiased bilinear and 18/20 with bicubic. The manifest means Pillow's `BILINEAR`, which differs from four-neighbour bilinear when shrinking large photos; the effect on phone photos has not been measured.
 - **int8:** agreement is 98.33% against a 98% threshold. Most of the loss seen per class is tomato spider mites (100% to 92.5%, masked).
 - **Desktop:** `TF_ENABLE_ONEDNN_OPTS=0` is set by the scripts; with oneDNN, one image through Keras took seconds.
-- **Not done here:** the status table in the plan README is unchanged, and there is no `m07-done` tag until review.
 
