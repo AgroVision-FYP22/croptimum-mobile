@@ -14,7 +14,7 @@ Start here for types that cross package boundaries. It is plain Dart with no dep
 | `agents/` | `AgentWorker`, `AgentCapabilities`, `ExecutionLane`, `Availability`, `ValidationResult`, `ValidationIssue`, `ExecutionContext` |
 | `ports/` | `PortException`, `PortErrorCode` |
 
-The fields are deliberately minimal: only what the components being built now need. Input digests and read versions from the [runtime contracts](../../docs/contracts/runtime.md) are added when the Workflow Executor needs them. No payload types exist yet.
+The fields follow decision D7 of the [implementation plan](../../docs/plans/placement-and-disease-agent/README.md#2-settled-decisions): contracts start minimal, with only what the components being built now need. Input digests and read versions from the [runtime contracts](../../docs/contracts/runtime.md) are added when the Workflow Executor needs them. No payload types exist yet.
 
 The team has not yet reviewed these contracts.
 
