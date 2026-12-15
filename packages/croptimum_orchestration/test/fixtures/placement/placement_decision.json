@@ -1,0 +1,55 @@
+{
+  "type": "placement_decision",
+  "v": 1,
+  "at": "2026-12-15T09:30:15.250Z",
+  "runId": "5b1f6c64-0d3a-4e0f-9a56-3a8c5f2a7c10",
+  "turnId": "turn-1",
+  "epoch": 3,
+  "trigger": "link_change",
+  "mode": "hybrid",
+  "policy": "static_rules",
+  "configVersion": 1,
+  "snapshot": {
+    "takenAt": "2026-12-15T09:00:00.000Z",
+    "batteryLevel": 0.8,
+    "charging": false,
+    "thermal": "none",
+    "availableMemoryBytes": 4000000000,
+    "link": "down",
+    "rttMsEwma": 100.0,
+    "failureRateEwma": 0.01
+  },
+  "budgets": {
+    "energyMj": 38000,
+    "dataBytes": 420000,
+    "deadlineMs": 22500,
+    "elapsedMs": 3000
+  },
+  "plansEvaluated": 1,
+  "searchUs": 1200,
+  "commitNow": [
+    {
+      "taskId": "t1",
+      "implId": "disease.identify-local",
+      "site": "local",
+      "escalationPlanned": false
+    },
+    {
+      "taskId": "t2",
+      "implId": "soil.profile-local",
+      "site": "local",
+      "escalationPlanned": false
+    }
+  ],
+  "tentative": [
+    {
+      "taskId": "t3",
+      "implId": "synthesis.compose-local",
+      "site": "local",
+      "escalationPlanned": false
+    }
+  ],
+  "blocked": [],
+  "bindingConstraint": "gate:link_down",
+  "relaxed": []
+}

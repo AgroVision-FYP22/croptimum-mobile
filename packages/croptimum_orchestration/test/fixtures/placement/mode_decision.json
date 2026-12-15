@@ -1,0 +1,41 @@
+{
+  "type": "mode_decision",
+  "v": 1,
+  "at": "2026-12-15T09:30:15.250Z",
+  "runId": "5b1f6c64-0d3a-4e0f-9a56-3a8c5f2a7c10",
+  "turnId": "turn-1",
+  "preference": "mobile",
+  "mode": "mobile",
+  "needsConsent": false,
+  "reasonCodes": [
+    "pref_feasible"
+  ],
+  "warnings": [
+    "cached_data.weather.forecast"
+  ],
+  "snapshot": {
+    "takenAt": "2026-12-15T09:00:00.000Z",
+    "batteryLevel": 0.8,
+    "charging": false,
+    "thermal": "none",
+    "availableMemoryBytes": 4000000000,
+    "link": "up",
+    "rttMsEwma": 100.0,
+    "failureRateEwma": 0.01
+  },
+  "requestProfile": {
+    "hasImage": true,
+    "imageBytes": 200000,
+    "likelyOps": [
+      "disease.identify"
+    ],
+    "liveDataNeeds": [],
+    "cachedDataOps": [],
+    "contextComplete": true,
+    "localCoverage": 1.0,
+    "fastPathEligible": false,
+    "historyRequested": false,
+    "hasPoint": false
+  },
+  "configVersion": 1
+}
