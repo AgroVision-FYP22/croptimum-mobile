@@ -1,2 +1,5 @@
 /// Planning, validation and deterministic workflow execution.
 library;
+
+export 'src/planner/planner.dart';
+export 'src/plan_validation/plan_validator.dart';

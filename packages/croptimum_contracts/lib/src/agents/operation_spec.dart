@@ -1,4 +1,5 @@
 import '../execution/resolved_turn.dart';
+import '../execution/execution_mode.dart';
 
 /// Stable logical type name used to connect operation ports.
 extension type const ValueType(String value) {}
@@ -24,6 +25,7 @@ class InputPortSpec {
 class OperationSpec {
   OperationSpec({
     required this.id,
+    required this.summary,
     required List<InputPortSpec> inputs,
     required this.outputType,
     required this.contractVersion,
@@ -44,6 +46,7 @@ class OperationSpec {
   }
 
   final OperationId id;
+  final String summary;
   final List<InputPortSpec> inputs;
   final ValueType outputType;
   final int contractVersion;

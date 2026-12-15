@@ -1,0 +1,3 @@
+const plannerSchemaVersion = 1;
+const defaultPlannerMaxOutputTokens = 512;
+const defaultPlannerMaxResponseBytes = 8192;
