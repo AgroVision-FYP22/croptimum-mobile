@@ -54,6 +54,6 @@ final class RequestProfile {
   /// Whether the request refers to earlier analyses.
   final bool historyRequested;
 
-  /// Whether a field location is part of the request.
+  /// Whether a field location is known and a likely operation would send it.
   final bool hasPoint;
 }

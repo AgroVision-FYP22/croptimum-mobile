@@ -59,7 +59,7 @@ final class RequestProfileBuilder {
       localCoverage: _coverage(likelyOps),
       fastPathEligible: planning.fastPathEligible,
       historyRequested: facts.historyRequested,
-      hasPoint: facts.hasPoint,
+      hasPoint: facts.hasPoint && likelyOps.any(_config.locationOps.contains),
     );
   }
 

@@ -79,6 +79,7 @@ void main() {
       expect(config.coverageMin, 0.8);
       expect(config.gatewayConfigured, isFalse);
       expect(config.datedLiveDataOps, {'weather.forecast'});
+      expect(config.locationOps, {'weather.forecast'});
     });
 
     test('rejects out-of-range limits', () {
@@ -98,6 +99,14 @@ void main() {
       ops.add('market.price');
       expect(config.datedLiveDataOps, {'weather.forecast'});
       expect(() => config.datedLiveDataOps.add('x'), throwsUnsupportedError);
+    });
+
+    test('the location set cannot be changed afterwards', () {
+      final ops = {'weather.forecast'};
+      final config = ModeConfig(locationOps: ops);
+      ops.add('disease.lookup');
+      expect(config.locationOps, {'weather.forecast'});
+      expect(() => config.locationOps.add('x'), throwsUnsupportedError);
     });
   });
 
@@ -161,6 +170,11 @@ void main() {
         ReasonCodes.gatewayNotConfigured,
         ReasonCodes.sharingForbids,
         ReasonCodes.cannotPlan,
+        ReasonCodes.cannotPlanSlmMissing,
+        ReasonCodes.cannotPlanSlmSizeUnknown,
+        ReasonCodes.cannotPlanMemory,
+        ReasonCodes.cannotPlanThermal,
+        ReasonCodes.cannotPlanBattery,
         ReasonCodes.lowCoverage,
         ReasonCodes.liveDataUnavailable,
         ReasonCodes.planningTooCostly,

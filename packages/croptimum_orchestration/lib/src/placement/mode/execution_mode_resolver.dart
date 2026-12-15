@@ -132,46 +132,55 @@ final class ExecutionModeResolver {
   ) {
     if (profile.fastPathEligible) return const _Check(ok: true);
     if (!planning.slmInstalled) {
-      return const _Check(ok: false, causes: [ReasonCodes.cannotPlan]);
+      return const _Check(
+        ok: false,
+        causes: [ReasonCodes.cannotPlan, ReasonCodes.cannotPlanSlmMissing],
+      );
     }
-    final unknown = <String>[];
-    var ok = true;
+    // Each failed check adds its detail code, then any unknown reading.
+    final details = <String>[];
 
     final peak = planning.slmPeakBytes;
     final memory = snapshot.availableMemoryBytes;
     if (peak == null) {
-      ok = false;
+      details.add(ReasonCodes.cannotPlanSlmSizeUnknown);
     } else if (memory == null) {
-      ok = false;
-      unknown.add(ReasonCodes.snapshotUnknown('memory'));
+      details
+        ..add(ReasonCodes.cannotPlanMemory)
+        ..add(ReasonCodes.snapshotUnknown('memory'));
     } else if (memory < _requiredBytes(peak)) {
-      ok = false;
+      details.add(ReasonCodes.cannotPlanMemory);
     }
 
     final thermal = snapshot.thermal;
     if (thermal == null) {
-      ok = false;
-      unknown.add(ReasonCodes.snapshotUnknown('thermal'));
+      details
+        ..add(ReasonCodes.cannotPlanThermal)
+        ..add(ReasonCodes.snapshotUnknown('thermal'));
     } else if (thermal.atLeast(config.thermalGate)) {
-      ok = false;
+      details.add(ReasonCodes.cannotPlanThermal);
     }
 
     if (snapshot.charging != true) {
       final battery = snapshot.batteryLevel;
       if (battery == null) {
-        ok = false;
-        unknown.add(ReasonCodes.snapshotUnknown('battery'));
-      } else if (battery <= config.batteryCritical) {
-        ok = false;
+        details
+          ..add(ReasonCodes.cannotPlanBattery)
+          ..add(ReasonCodes.snapshotUnknown('battery'));
         if (snapshot.charging == null) {
-          unknown.add(ReasonCodes.snapshotUnknown('charging'));
+          details.add(ReasonCodes.snapshotUnknown('charging'));
+        }
+      } else if (battery <= config.batteryCritical) {
+        details.add(ReasonCodes.cannotPlanBattery);
+        if (snapshot.charging == null) {
+          details.add(ReasonCodes.snapshotUnknown('charging'));
         }
       }
     }
 
-    return ok
+    return details.isEmpty
         ? const _Check(ok: true)
-        : _Check(ok: false, causes: [ReasonCodes.cannotPlan, ...unknown]);
+        : _Check(ok: false, causes: [ReasonCodes.cannotPlan, ...details]);
   }
 
   // Rounding guards against floating-point noise in peak * (1 + margin).

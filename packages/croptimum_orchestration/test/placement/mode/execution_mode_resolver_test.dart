@@ -79,7 +79,72 @@ void main() {
           plan: planning(slmInstalled: false),
         ),
         mode: null,
-        reasons: ['cannot_plan', 'pref_infeasible', 'no_mode'],
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.slm_missing',
+          'pref_infeasible',
+          'no_mode',
+        ],
+      );
+    });
+
+    test('each failed planning check adds its own detail code', () {
+      final rows = <(ResourceSnapshot, PlanningCapability?, String)>[
+        (snap(memory: 1199), null, 'cannot_plan.memory'),
+        (snap(thermal: ThermalLevel.severe), null, 'cannot_plan.thermal'),
+        (snap(battery: 0.10), null, 'cannot_plan.battery'),
+        (snap(), planning(slmInstalled: false), 'cannot_plan.slm_missing'),
+        (snap(), planning(peak: null), 'cannot_plan.slm_size_unknown'),
+      ];
+      for (final (snapshot, plan, detail) in rows) {
+        expectDecision(
+          resolve(
+            settings: prefer(ModePreference.mobile),
+            snapshot: snapshot,
+            plan: plan,
+          ),
+          mode: null,
+          reasons: ['cannot_plan', detail, 'pref_infeasible', 'no_mode'],
+        );
+      }
+    });
+
+    test('several failed planning checks add several detail codes', () {
+      expectDecision(
+        resolve(
+          settings: prefer(ModePreference.mobile),
+          snapshot: snap(
+            memory: 10,
+            thermal: ThermalLevel.critical,
+            battery: 0.02,
+          ),
+        ),
+        mode: null,
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.memory',
+          'cannot_plan.thermal',
+          'cannot_plan.battery',
+          'pref_infeasible',
+          'no_mode',
+        ],
+      );
+    });
+
+    test('a missing model has one detail code, whatever the readings', () {
+      expectDecision(
+        resolve(
+          settings: prefer(ModePreference.mobile),
+          snapshot: snap(memory: null, thermal: null, battery: null),
+          plan: planning(slmInstalled: false),
+        ),
+        mode: null,
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.slm_missing',
+          'pref_infeasible',
+          'no_mode',
+        ],
       );
     });
 
@@ -236,6 +301,71 @@ void main() {
     });
   });
 
+  group('a known location', () {
+    RequestProfile built(RequestFacts facts) => RequestProfileBuilder(
+      registry: registryWith([]),
+      config: phase2(),
+    ).build(facts, planning());
+
+    RequestFacts forecast() => RequestFacts(
+      hasImage: false,
+      structuredOp: 'weather.forecast',
+      hasPoint: true,
+    );
+
+    test('is not shared by an operation that does not use it', () {
+      final request = built(
+        RequestFacts(
+          hasImage: false,
+          structuredOp: 'disease.lookup',
+          crop: Crop.potato,
+          hasPoint: true,
+        ),
+      );
+      expect(request.hasPoint, isFalse);
+      expectDecision(
+        resolve(
+          request: request,
+          settings: prefer(
+            ModePreference.cloud,
+            sharing: const SharingPolicy(),
+          ),
+        ),
+        mode: ExecutionMode.cloud,
+        reasons: ['pref_feasible'],
+      );
+    });
+
+    test('is forbidden for a forecast when sharing location is off', () {
+      final request = built(forecast());
+      expect(request.hasPoint, isTrue);
+      expectDecision(
+        resolve(
+          request: request,
+          settings: prefer(
+            ModePreference.cloud,
+            sharing: const SharingPolicy(),
+          ),
+        ),
+        mode: null,
+        reasons: ['sharing_forbids', 'pref_infeasible', 'no_mode'],
+      );
+    });
+
+    test('is allowed for a forecast when sharing location is on', () {
+      expect(
+        resolve(
+          request: built(forecast()),
+          settings: prefer(
+            ModePreference.cloud,
+            sharing: const SharingPolicy(allowLocation: true),
+          ),
+        ).mode,
+        ExecutionMode.cloud,
+      );
+    });
+  });
+
   group('gateway not configured', () {
     final phase1 = ModeConfig();
 
@@ -299,7 +429,7 @@ void main() {
           snapshot: snap(thermal: ThermalLevel.severe),
         ),
         mode: ExecutionMode.cloud,
-        reasons: ['cannot_plan', 'auto_cloud'],
+        reasons: ['cannot_plan', 'cannot_plan.thermal', 'auto_cloud'],
       );
     });
 
@@ -340,6 +470,21 @@ void main() {
       );
     });
 
+    test(
+      'keeps Hybrid on a fast path while the phone is only moderately hot',
+      () {
+        expectDecision(
+          resolve(
+            request: profile(fastPathEligible: true),
+            settings: auto,
+            snapshot: snap(thermal: ThermalLevel.moderate),
+          ),
+          mode: ExecutionMode.hybrid,
+          reasons: ['auto_hybrid'],
+        );
+      },
+    );
+
     test('chooses Mobile when the cloud is not usable', () {
       expectDecision(
         resolve(
@@ -359,7 +504,13 @@ void main() {
           snapshot: snap(link: LinkState.down, battery: 0.05),
         ),
         mode: null,
-        reasons: ['cannot_plan', 'link_down', 'low_coverage', 'no_mode'],
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.battery',
+          'link_down',
+          'low_coverage',
+          'no_mode',
+        ],
       );
     });
 
@@ -465,7 +616,12 @@ void main() {
       expectDecision(
         resolve(settings: prefer(ModePreference.hybrid), snapshot: cannotPlan),
         mode: ExecutionMode.cloud,
-        reasons: ['cannot_plan', 'pref_infeasible', 'hybrid_cannot_plan_cloud'],
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.battery',
+          'pref_infeasible',
+          'hybrid_cannot_plan_cloud',
+        ],
       );
     });
 
@@ -479,8 +635,47 @@ void main() {
           snapshot: cannotPlan,
         ),
         mode: ExecutionMode.cloud,
-        reasons: ['cannot_plan', 'pref_infeasible', 'hybrid_cannot_plan_cloud'],
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.battery',
+          'pref_infeasible',
+          'hybrid_cannot_plan_cloud',
+        ],
       );
+    });
+
+    test('never reaches Cloud through the fallback list', () {
+      // Cloud is feasible whenever Hybrid fails only on planning, so this rule
+      // always takes the move first. Hybrid to Cloud by fallback, which would
+      // be non-material, cannot happen; Cloud to Hybrid cannot either, since
+      // Hybrid is feasible only if Cloud is.
+      for (final automatic in [false, true]) {
+        final decision = resolve(
+          settings: prefer(
+            ModePreference.hybrid,
+            fallback: [ExecutionMode.cloud, ExecutionMode.mobile],
+            automatic: automatic,
+          ),
+          snapshot: cannotPlan,
+        );
+        expect(decision.mode, ExecutionMode.cloud);
+        expect(decision.reasonCodes, contains('hybrid_cannot_plan_cloud'));
+        expect(decision.reasonCodes, isNot(contains('fallback_used')));
+        expect(decision.needsConsent, isFalse);
+      }
+    });
+
+    test('has no fallback path from Cloud to Hybrid', () {
+      for (final snapshot in [snap(link: LinkState.down), snap(rtt: 5000.0)]) {
+        final decision = resolve(
+          settings: prefer(
+            ModePreference.cloud,
+            fallback: [ExecutionMode.hybrid, ExecutionMode.mobile],
+          ),
+          snapshot: snapshot,
+        );
+        expect(decision.mode, ExecutionMode.mobile);
+      }
     });
 
     test(
@@ -506,7 +701,13 @@ void main() {
           snapshot: snap(battery: 0.05, link: LinkState.down),
         ),
         mode: null,
-        reasons: ['cannot_plan', 'link_down', 'pref_infeasible', 'no_mode'],
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.battery',
+          'link_down',
+          'pref_infeasible',
+          'no_mode',
+        ],
       );
     });
 
@@ -542,6 +743,7 @@ void main() {
         mode: null,
         reasons: [
           'cannot_plan',
+          'cannot_plan.battery',
           'sharing_forbids',
           'pref_infeasible',
           'no_mode',
@@ -553,7 +755,12 @@ void main() {
       expectDecision(
         resolve(settings: prefer(ModePreference.mobile), snapshot: cannotPlan),
         mode: null,
-        reasons: ['cannot_plan', 'pref_infeasible', 'no_mode'],
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.battery',
+          'pref_infeasible',
+          'no_mode',
+        ],
       );
       expectDecision(
         resolve(
@@ -644,22 +851,22 @@ void main() {
       (
         'battery',
         snap(battery: null),
-        ['cannot_plan', 'snapshot_unknown_battery'],
+        ['cannot_plan', 'cannot_plan.battery', 'snapshot_unknown_battery'],
       ),
       (
         'thermal',
         snap(thermal: null),
-        ['cannot_plan', 'snapshot_unknown_thermal'],
+        ['cannot_plan', 'cannot_plan.thermal', 'snapshot_unknown_thermal'],
       ),
       (
         'memory',
         snap(memory: null),
-        ['cannot_plan', 'snapshot_unknown_memory'],
+        ['cannot_plan', 'cannot_plan.memory', 'snapshot_unknown_memory'],
       ),
       (
         'charging when the battery is low',
         snap(battery: 0.05, charging: null),
-        ['cannot_plan', 'snapshot_unknown_charging'],
+        ['cannot_plan', 'cannot_plan.battery', 'snapshot_unknown_charging'],
       ),
     ];
     for (final (name, snapshot, causes) in planningRows) {
@@ -671,6 +878,24 @@ void main() {
         );
       });
     }
+
+    test('an unknown battery and unknown charging are both reported', () {
+      expectDecision(
+        resolve(
+          settings: mobile,
+          snapshot: snap(battery: null, charging: null),
+        ),
+        mode: null,
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.battery',
+          'snapshot_unknown_battery',
+          'snapshot_unknown_charging',
+          'pref_infeasible',
+          'no_mode',
+        ],
+      );
+    });
 
     test('unknown charging is harmless while the battery is high', () {
       expect(
@@ -698,8 +923,11 @@ void main() {
         mode: null,
         reasons: [
           'cannot_plan',
+          'cannot_plan.memory',
           'snapshot_unknown_memory',
+          'cannot_plan.thermal',
           'snapshot_unknown_thermal',
+          'cannot_plan.battery',
           'snapshot_unknown_battery',
           'pref_infeasible',
           'no_mode',
@@ -711,7 +939,12 @@ void main() {
       expectDecision(
         resolve(settings: mobile, plan: planning(peak: null)),
         mode: null,
-        reasons: ['cannot_plan', 'pref_infeasible', 'no_mode'],
+        reasons: [
+          'cannot_plan',
+          'cannot_plan.slm_size_unknown',
+          'pref_infeasible',
+          'no_mode',
+        ],
       );
     });
 
@@ -845,7 +1078,7 @@ void main() {
             snapshot: snap(thermal: ThermalLevel.severe),
           ),
           mode: ExecutionMode.cloud,
-          reasons: ['cannot_plan', 'auto_cloud'],
+          reasons: ['cannot_plan', 'cannot_plan.thermal', 'auto_cloud'],
         );
       },
     );

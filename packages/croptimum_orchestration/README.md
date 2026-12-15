@@ -16,7 +16,7 @@ Keep policy and execution independent of Flutter UI. Depend on shared contracts 
 
 | Module | What exists |
 |---|---|
-| `placement/mode/` | `ExecutionModeResolver`, `RequestProfileBuilder`, `RequestProfile`, `RequestFacts`, `PlanningCapability`, `ModeConfig`, `ReasonCodes`. The resolver is a pure function of a request profile, the user's settings and a resource snapshot. It makes no model call and reads no clock. It returns Mobile in phase 1 because `ModeConfig.gatewayConfigured` is false |
+| `placement/mode/` | `ExecutionModeResolver`, `RequestProfileBuilder`, `RequestProfile`, `RequestFacts`, `PlanningCapability`, `ModeConfig`, `ReasonCodes`. The resolver is a pure function of a request profile, the user's settings and a resource snapshot. It makes no model call and reads no clock. In phase 1 `ModeConfig.gatewayConfigured` is false, so Cloud and Hybrid are infeasible: the resolver returns Mobile when Mobile is feasible, and otherwise no mode with reason codes, for example `live_data_unavailable` for market prices, `low_coverage` or `cannot_plan` |
 
 The request profile's keyword lexicon is English only. Sinhala and Tamil terms are a later addition.
 

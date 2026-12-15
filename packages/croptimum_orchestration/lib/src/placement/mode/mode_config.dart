@@ -12,7 +12,9 @@ final class ModeConfig {
     this.coverageMin = 0.8,
     this.gatewayConfigured = false,
     Set<String> datedLiveDataOps = const {'weather.forecast'},
-  }) : datedLiveDataOps = Set.unmodifiable(datedLiveDataOps) {
+    Set<String> locationOps = const {'weather.forecast'},
+  }) : datedLiveDataOps = Set.unmodifiable(datedLiveDataOps),
+       locationOps = Set.unmodifiable(locationOps) {
     _checkUnit(batteryCritical, 'batteryCritical');
     _checkUnit(failureLimit, 'failureLimit');
     _checkUnit(coverageMin, 'coverageMin');
@@ -55,4 +57,10 @@ final class ModeConfig {
   /// data. M11 should derive this from the placement config's
   /// `freshness.cachedAllowedWithFlag`, so there is one source.
   final Set<String> datedLiveDataOps;
+
+  /// Operations that send the field location when they run in the cloud. A
+  /// known location counts as shared only if a likely operation is in this
+  /// set. M11 should derive this and [datedLiveDataOps] from the placement
+  /// config, so the two sets and the registry metadata have one source.
+  final Set<String> locationOps;
 }

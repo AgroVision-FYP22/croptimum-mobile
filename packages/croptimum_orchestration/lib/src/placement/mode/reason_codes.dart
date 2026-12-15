@@ -43,6 +43,23 @@ abstract final class ReasonCodes {
   /// The phone cannot plan the turn.
   static const String cannotPlan = 'cannot_plan';
 
+  /// Detail of [cannotPlan]: the planning model is not installed.
+  static const String cannotPlanSlmMissing = 'cannot_plan.slm_missing';
+
+  /// Detail of [cannotPlan]: the model's memory need is unknown.
+  static const String cannotPlanSlmSizeUnknown = 'cannot_plan.slm_size_unknown';
+
+  /// Detail of [cannotPlan]: free memory is short of, or unknown against, the
+  /// model's need.
+  static const String cannotPlanMemory = 'cannot_plan.memory';
+
+  /// Detail of [cannotPlan]: the phone is too hot, or its heat is unknown.
+  static const String cannotPlanThermal = 'cannot_plan.thermal';
+
+  /// Detail of [cannotPlan]: the battery is too low, or unknown, and the phone
+  /// is not known to be charging.
+  static const String cannotPlanBattery = 'cannot_plan.battery';
+
   /// Too few likely operations have a ready local implementation.
   static const String lowCoverage = 'low_coverage';
 

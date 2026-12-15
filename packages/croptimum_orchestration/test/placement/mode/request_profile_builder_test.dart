@@ -279,15 +279,67 @@ void main() {
     });
   });
 
+  group('location', () {
+    RequestFacts facts({String? op, String? text, bool point = true}) =>
+        RequestFacts(
+          hasImage: false,
+          structuredOp: op,
+          text: text,
+          crop: Crop.tomato,
+          hasPoint: point,
+        );
+
+    test('counts as shared only when a likely operation uses it', () {
+      expect(build(facts(op: 'weather.forecast')).hasPoint, isTrue);
+      expect(build(facts(text: 'will it rain')).hasPoint, isTrue);
+      expect(build(facts(op: 'disease.lookup')).hasPoint, isFalse);
+      expect(build(facts(text: 'what is late blight')).hasPoint, isFalse);
+      expect(build(facts(text: 'hello')).hasPoint, isFalse);
+    });
+
+    test('is false when no point is known', () {
+      expect(
+        build(facts(op: 'weather.forecast', point: false)).hasPoint,
+        isFalse,
+      );
+    });
+
+    test('follows the configured location operations', () {
+      expect(
+        build(
+          facts(op: 'disease.lookup'),
+          config: ModeConfig(locationOps: {'disease.lookup'}),
+        ).hasPoint,
+        isTrue,
+      );
+      expect(
+        build(
+          facts(op: 'weather.forecast'),
+          config: ModeConfig(locationOps: {}),
+        ).hasPoint,
+        isFalse,
+      );
+    });
+
+    test('still counts toward context for a forecast', () {
+      expect(
+        build(
+          facts(op: 'weather.forecast'),
+          config: ModeConfig(locationOps: {}),
+        ).contextComplete,
+        isTrue,
+      );
+    });
+  });
+
   group('copied facts', () {
-    test('carries planning, history and location through', () {
+    test('carries planning and history through', () {
       final result = build(
-        RequestFacts(hasImage: false, historyRequested: true, hasPoint: true),
+        RequestFacts(hasImage: false, historyRequested: true),
         plan: planning(fastPathEligible: true),
       );
       expect(result.fastPathEligible, isTrue);
       expect(result.historyRequested, isTrue);
-      expect(result.hasPoint, isTrue);
       expect(build(RequestFacts(hasImage: false)).fastPathEligible, isFalse);
     });
 
