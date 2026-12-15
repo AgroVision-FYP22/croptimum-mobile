@@ -21,6 +21,8 @@ class PlanningRequest {
     required this.catalog,
     required List<PlanningInput> inputs,
     required this.locale,
+    required this.deadline,
+    required this.cancellation,
   }) : inputs = List.unmodifiable(inputs) {
     _requireMatchingTurn(turn, catalog);
   }
@@ -30,6 +32,8 @@ class PlanningRequest {
   final OperationCatalog catalog;
   final List<PlanningInput> inputs;
   final String locale;
+  final DateTime deadline;
+  final Future<void> cancellation;
 }
 
 enum PlannerAction { dispatch, clarify }
@@ -123,6 +127,8 @@ enum ValidationIssueCode {
   invalidReference,
   dependencyCycle,
   graphLimitExceeded,
+  invalidActionShape,
+  duplicateEquivalentTask,
   malformedProposal,
 }
 
@@ -196,8 +202,9 @@ class PlanValidationResult {
       PlanValidationStatus.invalid =>
         plan == null && issues.isNotEmpty && missingInputs.isEmpty,
     };
-    if (!consistent)
+    if (!consistent) {
       throw ArgumentError('Validation result fields do not match status.');
+    }
   }
 
   final PlanValidationStatus status;

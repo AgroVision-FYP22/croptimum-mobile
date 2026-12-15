@@ -7,3 +7,7 @@ environment:
   sdk: ^3.13.5
 
 resolution: workspace
+
+dependencies:
+  croptimum_contracts:
+    path: ../croptimum_contracts
