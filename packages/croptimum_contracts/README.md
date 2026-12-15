@@ -1,6 +1,6 @@
 # Croptimum contracts
 
-Start here for types that cross package boundaries. This package currently defines `ExecutionMode` and `JudgeDecision`. It is plain Dart.
+Start here for plain Dart values and messages shared across runtime packages. Contracts cover turn mode, operation descriptions, planning and validation messages, task execution and result messages, and workflow snapshots and progress. Concrete service interfaces live with the package that owns their behavior. No storage, inference, worker, placement, or UI implementation belongs here.
 
 | Add under `lib/src/` | Shared concepts |
 |---|---|
@@ -8,11 +8,14 @@ Start here for types that cross package boundaries. This package currently defin
 | `workflow/` | Plan, task identity, turn state and Judge verdict |
 | `tasks/` | Typed requests and results, references, correlation and failure |
 | `agents/` | Operation signatures and capability declarations |
+| `planning/` | Planner proposals, validated plans and validation outcomes |
 | `evidence/` | Source identifiers, versions, freshness and uncertainty |
 | `resources/` | Resource observations and device capabilities |
 
+The Registry creates a mode-filtered `OperationCatalog` bound to a turn and catalog version. The Planner and Validator use the same catalog snapshot. It lists logical operations, while `ImplementationDescriptor` records concrete implementations. Placement rechecks live availability and resources before dispatch. A valid plan is for a mobile-coordinated Mobile or Hybrid turn; Cloud-owned turns go through the cloud coordinator.
+
 ## Task requests and results
 
-Each registered operation declares its input and result types. Workers receive only the typed inputs their operation declares and return a typed result for the runtime to validate. Decide the request and result structure, fields, and compatibility rules with their consumers during development.
+Each registered operation declares its input and result types. Workers receive only the typed inputs their operation declares and return a correlated typed result for the runtime to validate. Correlation includes the turn revision, task invocation, attempt, operation, implementation, site, contract version, policy version, and input digest. Results also carry consumed input versions and evidence references so stale or duplicate replies can be rejected.
 
-Keep structured domain types independent of the compact Planner notation and the cloud wire format. Add an interface here when packages need a shared boundary. Test serializers with valid data, unknown versions, missing values and invalid references.
+Keep structured domain types independent of compact Planner notation and cloud wire formats. Test serializers with valid data, unknown versions, missing values and invalid references. The Chat Repository owns the UI-facing conversation and session API. The Blackboard owns versioned workflow state. Neither owns planning or scheduling policy. Result messages keep evidence provenance and consumed versions; resource messages contain observations and cost estimates, not cache handles. The Executor owns admission, while the Local SLM Host and KV controller apply inference/cache actions.
