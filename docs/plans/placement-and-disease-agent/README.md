@@ -54,7 +54,7 @@ Milestone M00 records these in `docs/decisions/0002-…` for team review.
 | D2 | JSON field names are `camelCase`. Enum values on the wire are `snake_case` strings (`out_of_scope`, `rate_limited`), as in [runtime.md](../../contracts/runtime.md). |
 | D3 | `toJson` / `fromJson` are hand-written, no code generation. Decoders are strict (see conventions.md). Absent optional fields are omitted, never written as `null`. |
 | D4 | Logs are JSON Lines: one object per line, one file per run, behind an interface so SQLite can replace the writer later. |
-| D5 | Log units are whole numbers: milliseconds, bytes, millijoules. The simulator converts to s, KB, J. |
+| D5 | Log units are whole numbers: milliseconds, bytes, millijoules; rates are bytes per second. The simulator converts to s, KB, J. Ratios from 0 to 1 (`batteryLevel`, `failureRate`) stay decimals, the one exception. |
 | D6 | Turn, attempt and request IDs are random UUID v4 strings. Task IDs are `t1`, `t2`… Timestamps are UTC RFC 3339 with milliseconds. Durations use a monotonic clock. |
 | D7 | Contracts start minimal: only fields the components in this plan need. Input digests and read versions from runtime.md are added when the Executor needs them. |
 | D8 | The owner of this plan drafts the shared contracts; the team reviews them before other packages depend on them. |
@@ -137,7 +137,7 @@ Specs marked **detailed** are ready to implement. Specs marked **outline** must 
 | M08 | Vision runtime | local_ai | M03, M07 | [detailed](milestones/M08-vision-runtime.md) | done |
 | M09 | `disease.identify` worker | agents | M06, M08 (fakes allow starting after M06) | [detailed](milestones/M09-disease-identify.md) | done |
 | M10 | Resource types and Mode Resolver | contracts, orchestration | M01 | [detailed](milestones/M10-mode-resolver.md) | done |
-| M11 | Placement foundations and logging | orchestration | M02, M10 | [detailed](milestones/M11-placement-foundations.md) | not started |
+| M11 | Placement foundations and logging | orchestration | M02, M10 | [detailed](milestones/M11-placement-foundations.md) | done |
 | M12 | Cost estimates and profile store | orchestration | M11 | [outline](milestones/M12-M16-outlines.md#m12) | not started |
 | M13 | Lookahead search | orchestration, evaluation | M12 | [outline](milestones/M12-M16-outlines.md#m13) | not started |
 | M14 | Budget manager | orchestration | M11 | [outline](milestones/M12-M16-outlines.md#m14) | not started |
