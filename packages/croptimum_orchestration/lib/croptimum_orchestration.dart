@@ -28,6 +28,7 @@ export 'src/placement/policies/always_cloud.dart';
 export 'src/placement/policies/always_local.dart';
 export 'src/placement/policies/gated_policy.dart';
 export 'src/placement/policies/static_rules.dart';
+export 'src/placement/recording_placement_policy.dart';
 export 'src/placement/replan_trigger.dart';
 export 'src/placement/runner_up.dart';
 export 'src/placement/sensitive_data.dart';

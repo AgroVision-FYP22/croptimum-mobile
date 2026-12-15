@@ -7,28 +7,7 @@ import '../fakes/recording_log_sink.dart';
 import '../support/log_samples.dart';
 import '../support/mode_samples.dart' as mode;
 import '../support/placement_samples.dart';
-
-const _placementKeys = {
-  'type',
-  'v',
-  'at',
-  'runId',
-  'turnId',
-  'epoch',
-  'trigger',
-  'mode',
-  'policy',
-  'configVersion',
-  'snapshot',
-  'budgets',
-  'plansEvaluated',
-  'searchUs',
-  'commitNow',
-  'tentative',
-  'blocked',
-  'bindingConstraint',
-  'relaxed',
-};
+import '../support/plan_rig.dart';
 
 void main() {
   late RecordingLogSink sink;
@@ -162,21 +141,19 @@ void main() {
               );
               for (final policy in policies) {
                 final before = sink.records.length;
-                final plan = policy.plan(context);
-                telemetry.recordPlacement(
-                  policy: policy,
-                  context: context,
-                  plan: plan,
-                  searchUs: 7,
-                );
+                RecordingPlacementPolicy(policy, telemetry).plan(context);
                 plans++;
                 expect(sink.records.length, before + 1);
                 final record = sink.records.last;
-                expect(record.keys.toSet(), _placementKeys);
+                expect(record.keys.toSet(), placementRecordKeys);
                 expect(record['policy'], policy.name);
                 expect(record['epoch'], context.epoch);
                 expect(record['mode'], executionMode.wireName);
-                expect(record['searchUs'], 7);
+                expect(
+                  record['searchUs'],
+                  0,
+                  reason: 'the fake clock never moves',
+                );
                 // Every remaining task is committed, tentative or blocked.
                 final accounted = [
                   for (final d in record['commitNow']! as List)
@@ -212,4 +189,100 @@ void main() {
     expect((record['snapshot']! as Map)['link'], 'down');
     expect(record['bindingConstraint'], 'gate:link_down');
   });
+
+  group('planAndRecord', () {
+    test('writes one record for the plan it returns, timed by the clock', () {
+      final (:policy, :context, :plan) = samplePlacement();
+      final slow = _SlowPolicy(
+        policy,
+        clock,
+        const Duration(microseconds: 1500),
+      );
+      final returned = telemetry.planAndRecord(slow, context);
+      expect(returned.planId, 'turn-1#3');
+      expect(sink.records, hasLength(1));
+      expect(sink.records.single['searchUs'], 1500);
+      expect(sink.records.single['policy'], 'static_rules');
+    });
+
+    test('writes nothing when the policy throws', () {
+      final (:policy, :context, plan: _) = samplePlacement();
+      expect(
+        () => telemetry.planAndRecord(_ThrowingPolicy(policy.name), context),
+        throwsStateError,
+      );
+      expect(sink.records, isEmpty);
+    });
+
+    test('refuses a plan that belongs to another turn or epoch', () {
+      final (:policy, :context, :plan) = samplePlacement();
+      final other = contextOf(
+        graph: context.graph,
+        options: context.options,
+        epoch: context.epoch + 1,
+      );
+      expect(
+        () => telemetry.recordPlacement(
+          policy: policy,
+          context: other,
+          plan: plan,
+          searchUs: 1,
+        ),
+        throwsStateError,
+      );
+      expect(
+        () => telemetry.planAndRecord(_FixedPlanPolicy(plan), other),
+        throwsStateError,
+      );
+      expect(sink.records, isEmpty);
+    });
+  });
+
+  test('RecordingPlacementPolicy keeps the name and logs each call once', () {
+    final (:policy, :context, plan: _) = samplePlacement();
+    final recording = RecordingPlacementPolicy(policy, telemetry);
+    expect(recording.name, policy.name);
+    recording.plan(context);
+    recording.plan(context);
+    expect(sink.records, hasLength(2));
+  });
+}
+
+final class _SlowPolicy implements PlacementPolicy {
+  _SlowPolicy(this._inner, this._clock, this._takes);
+
+  final PlacementPolicy _inner;
+  final FakeClock _clock;
+  final Duration _takes;
+
+  @override
+  String get name => _inner.name;
+
+  @override
+  PlacementPlan plan(PlacementContext context) {
+    _clock.advance(_takes);
+    return _inner.plan(context);
+  }
+}
+
+final class _ThrowingPolicy implements PlacementPolicy {
+  _ThrowingPolicy(this.name);
+
+  @override
+  final String name;
+
+  @override
+  PlacementPlan plan(PlacementContext context) => throw StateError('boom');
+}
+
+final class _FixedPlanPolicy implements PlacementPolicy {
+  _FixedPlanPolicy(this._plan);
+
+  final PlacementPlan _plan;
+
+  @override
+  String get name => 'fixed';
+
+  @override
+  PlacementPlan plan(PlacementContext context) => _plan;
 }

@@ -5,6 +5,7 @@ import 'package:croptimum_orchestration/croptimum_orchestration.dart';
 import 'package:test/test.dart';
 
 import '../../support/placement_samples.dart';
+import '../../support/plan_rig.dart';
 
 PlacementConfig _config({required bool gateway}) {
   final json = placementConfigJson();
@@ -61,26 +62,24 @@ Map<String, Object?> _summary(PlacementPlan plan) => {
   'binding': plan.bindingConstraint,
 };
 
-List<PlacementPolicy> _policies(PlacementConfig config) => [
-  AlwaysLocal(config),
-  AlwaysCloud(config),
-  StaticRules(config),
-];
-
 void main() {
   final hybridConfig = _config(gateway: true);
+  late PlanRig rig;
+
+  setUp(() => rig = PlanRig());
+  tearDown(() => rig.verify());
 
   group('every baseline', () {
     test('has a stable name', () {
       expect(
-        [for (final p in _policies(hybridConfig)) p.name],
+        [for (final p in rig.policies(hybridConfig)) p.name],
         ['always_local', 'always_cloud', 'static_rules'],
       );
     });
 
     test('commits only ready tasks and keeps the rest tentative', () {
       final context = _context(sites: _Sites.localOnly, config: hybridConfig);
-      for (final policy in _policies(hybridConfig)) {
+      for (final policy in rig.policies(hybridConfig)) {
         final plan = policy.plan(context);
         if (policy.name == 'always_cloud') continue;
         expect(
@@ -93,13 +92,15 @@ void main() {
     });
 
     test('uses only the remaining tasks, and a running dependency keeps its consumer tentative', () {
-      final plan = AlwaysLocal(hybridConfig).plan(
-        _context(
-          sites: _Sites.localOnly,
-          config: hybridConfig,
-          running: {'t1'},
-        ),
-      );
+      final plan = rig
+          .wrap(AlwaysLocal(hybridConfig))
+          .plan(
+            _context(
+              sites: _Sites.localOnly,
+              config: hybridConfig,
+              running: {'t1'},
+            ),
+          );
       expect(_summary(plan), {
         'commit': ['t2:local'],
         'tentative': ['t3:local'],
@@ -109,19 +110,22 @@ void main() {
     });
 
     test('a completed dependency makes its consumer committable', () {
-      final plan = AlwaysLocal(hybridConfig).plan(
-        _context(
-          sites: _Sites.localOnly,
-          config: hybridConfig,
-          completed: {'t1'},
-        ),
-      );
+      final plan = rig
+          .wrap(AlwaysLocal(hybridConfig))
+          .plan(
+            _context(
+              sites: _Sites.localOnly,
+              config: hybridConfig,
+              completed: {'t1'},
+            ),
+          );
       expect(_summary(plan)['commit'], ['t2:local', 't3:local']);
       expect(plan.tentative, isEmpty);
     });
 
     test('names the plan after the turn and the epoch', () {
-      final plan = AlwaysLocal(hybridConfig)
+      final plan = rig
+          .wrap(AlwaysLocal(hybridConfig))
           .plan(_context(sites: _Sites.localOnly, config: hybridConfig));
       expect(plan.planId, 'turn-1#0');
       expect(plan.estimate, isNull);
@@ -132,7 +136,7 @@ void main() {
 
     test('gives the same plan for the same context', () {
       final context = _context(sites: _Sites.both, config: hybridConfig);
-      for (final policy in _policies(hybridConfig)) {
+      for (final policy in rig.policies(hybridConfig)) {
         expect(_summary(policy.plan(context)), _summary(policy.plan(context)));
       }
     });
@@ -140,7 +144,7 @@ void main() {
     test('a task with no implementation is blocked with no_options', () {
       final graph = threeTaskGraph();
       final context = contextOf(graph: graph);
-      for (final policy in _policies(hybridConfig)) {
+      for (final policy in rig.policies(hybridConfig)) {
         final plan = policy.plan(context);
         expect(plan.blockedTaskIds, ['t1', 't2', 't3'], reason: policy.name);
         expect(plan.commitNow, isEmpty);
@@ -211,7 +215,8 @@ void main() {
     for (final MapEntry(key: (name, sites), value: summary)
         in expected.entries) {
       test('$name with ${sites.name} registrations', () {
-        final policy = _policies(hybridConfig)
+        final policy = rig
+            .policies(hybridConfig)
             .firstWhere((p) => p.name == name);
         final plan = policy.plan(_context(sites: sites, config: hybridConfig));
         expect(_summary(plan), summary);
@@ -233,7 +238,7 @@ void main() {
           config: hybridConfig,
           mode: ExecutionMode.mobile,
         );
-        for (final policy in _policies(hybridConfig)) {
+        for (final policy in rig.policies(hybridConfig)) {
           final plan = policy.plan(mobile);
           final sitesChosen = [
             ...plan.commitNow.map((d) => d.site),
@@ -249,7 +254,7 @@ void main() {
     });
 
     test('AlwaysCloud blocks everything and says the mode forbids it', () {
-      final plan = AlwaysCloud(hybridConfig).plan(context);
+      final plan = rig.wrap(AlwaysCloud(hybridConfig)).plan(context);
       expect(plan.blockedTaskIds, ['t1', 't2', 't3']);
       expect(plan.bindingConstraint, 'gate:mode_forbids');
       expect(
@@ -261,7 +266,7 @@ void main() {
     test(
       'StaticRules falls back to local when its cloud choice is forbidden',
       () {
-        final plan = StaticRules(hybridConfig).plan(context);
+        final plan = rig.wrap(StaticRules(hybridConfig)).plan(context);
         expect(_summary(plan), {
           'commit': ['t1:local', 't2:local'],
           'tentative': ['t3:local'],
@@ -276,7 +281,8 @@ void main() {
     final phase1 = _config(gateway: false);
 
     test('AlwaysCloud blocks everything on gateway_not_configured', () {
-      final plan = AlwaysCloud(phase1)
+      final plan = rig
+          .wrap(AlwaysCloud(phase1))
           .plan(_context(sites: _Sites.both, config: phase1));
       expect(plan.blockedTaskIds, ['t1', 't2', 't3']);
       expect(plan.bindingConstraint, 'gate:gateway_not_configured');
@@ -284,7 +290,8 @@ void main() {
     });
 
     test('StaticRules runs everything locally and explains why', () {
-      final plan = StaticRules(phase1)
+      final plan = rig
+          .wrap(StaticRules(phase1))
           .plan(_context(sites: _Sites.both, config: phase1));
       expect(_summary(plan), {
         'commit': ['t1:local', 't2:local'],
@@ -317,13 +324,13 @@ void main() {
               carriedData: const {},
             );
         final context = contextOf(graph: graph, options: options);
-        for (final policy in _policies(hybridConfig)) {
+        for (final policy in rig.policies(hybridConfig)) {
           final plan = policy.plan(context);
           expect(plan.blockedTaskIds, ['t1'], reason: policy.name);
           expect(plan.rejections['t1']!.single.gate, GateCode.modelMissing);
         }
         expect(
-          AlwaysLocal(hybridConfig).plan(context).bindingConstraint,
+          rig.wrap(AlwaysLocal(hybridConfig)).plan(context).bindingConstraint,
           'gate:model_missing',
         );
       },
@@ -338,7 +345,8 @@ void main() {
         ]),
         config: hybridConfig,
       ).build(graph: graph, mode: ExecutionMode.hybrid, carriedData: const {});
-      final plan = AlwaysLocal(hybridConfig)
+      final plan = rig
+          .wrap(AlwaysLocal(hybridConfig))
           .plan(contextOf(graph: graph, options: options));
       expect(plan.blockedTaskIds, ['t1']);
       expect([for (final d in plan.commitNow) d.taskId], ['t2']);
@@ -349,7 +357,8 @@ void main() {
     PlacementPlan run({
       ResourceSnapshot? snapshot,
       _Sites sites = _Sites.both,
-    }) => StaticRules(hybridConfig)
+    }) => rig
+        .wrap(StaticRules(hybridConfig))
         .plan(_context(sites: sites, config: hybridConfig, snapshot: snapshot));
 
     List<String> chosen(PlacementPlan plan) => [
@@ -488,7 +497,7 @@ void main() {
         sharing: SharingPolicy(allowLocation: random.nextBool()),
       );
 
-      for (final policy in _policies(hybridConfig)) {
+      for (final policy in rig.policies(hybridConfig)) {
         final plan = policy.plan(context);
         final placed = [...plan.commitNow, ...plan.tentative.values];
         for (final decision in placed) {
