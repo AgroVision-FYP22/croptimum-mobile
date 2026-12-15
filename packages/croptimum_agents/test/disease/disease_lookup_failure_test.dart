@@ -226,6 +226,25 @@ void main() {
       expect(result.error?.code, TaskErrorCode.cancelled);
     });
 
+    test('wins over a port error raised after it was requested', () async {
+      for (final error in <Object>[
+        PortException(PortErrorCode.unavailable),
+        PortException(PortErrorCode.invalidArgument),
+        StateError('boom'),
+      ]) {
+        final context = TestContext();
+        knowledge.onResolve = context.cancel;
+        knowledge.resolveError = error;
+        final result = await run(context);
+
+        expect(result.status, TaskStatus.cancelled, reason: '$error');
+        expect(result.error?.code, TaskErrorCode.cancelled);
+        expect(knowledge.calls.last, 'resolve');
+        knowledge.calls.clear();
+      }
+      expect(sink.entries, isEmpty, reason: 'a cancelled run is not a bug');
+    });
+
     test('is not reported to the sink', () async {
       final context = TestContext()..cancel();
       await run(context);

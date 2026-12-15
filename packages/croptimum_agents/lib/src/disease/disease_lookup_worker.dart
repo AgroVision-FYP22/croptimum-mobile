@@ -9,6 +9,11 @@ import 'evidence_builder.dart';
 /// A fixed pipeline with no language model: validate the request, resolve the
 /// name, retrieve passages through the [DiseaseKnowledge] port and cite each
 /// one. Every failure is a failed or cancelled [TaskResult]; nothing is thrown.
+///
+/// The deadline and cancellation are checked only between port calls, never
+/// during one, because [DiseaseKnowledge] takes no timeout and no token. A slow
+/// call therefore runs to its end before a timeout or cancellation shows. That
+/// is acceptable for the local SQLite reader, which answers in milliseconds.
 final class DiseaseLookupWorker implements AgentWorker {
   /// Creates a worker that reads guidance through [knowledge] and reports
   /// unexpected failures to [diagnostics].
@@ -95,7 +100,11 @@ final class DiseaseLookupWorker implements AgentWorker {
       issues.add(_Issue('unknown_port', 'inputs.$port', field: port));
     }
 
-    final topic = _text(request, 'topic', issues);
+    var topic = _text(request, 'topic', issues);
+    if (topic != null && topic.trim().isEmpty) {
+      issues.add(_Issue('invalid_value', 'inputs.topic', field: 'topic'));
+      topic = null;
+    }
     final cropName = _text(request, 'crop', issues);
     final aspectName = _text(request, 'aspect', issues, required: false);
 
@@ -167,17 +176,24 @@ final class _Execution {
     } on _Stop catch (stop) {
       return _stopped(stop);
     } on PortException catch (error, stack) {
+      if (_context.cancellation.isCancelled) return _cancelled();
       if (error.code == PortErrorCode.invalidArgument) {
         _report('port_invalid_argument', error, stack);
       }
       return _stopped(_Stop(TaskError(_codeFor(error.code))));
     } catch (error, stack) {
+      if (_context.cancellation.isCancelled) return _cancelled();
       _report('unexpected_exception', error, stack);
       return _stopped(_Stop(TaskError(TaskErrorCode.interrupted)));
     }
   }
 
   Future<TaskResult> _pipeline() async {
+    if (_request.correlation.op != DiseaseLookupWorker.operation) {
+      throw _Stop(
+        TaskError(TaskErrorCode.unsupported, field: 'correlation.op'),
+      );
+    }
     final parsed = _worker._parse(_request);
     final inputs = parsed.inputs;
     if (inputs == null) {
@@ -188,6 +204,7 @@ final class _Execution {
     final knowledge = _worker._knowledge;
 
     final pack = await _call(knowledge.packInfo);
+    if (pack.packId != DiseaseLookupWorker.packId) throw _badResult();
     _version = '${DiseaseLookupWorker.implId}+${pack.packVersion}';
 
     final resolution = await _call(
@@ -318,6 +335,10 @@ final class _Execution {
     PortErrorCode.timeout => TaskErrorCode.timeout,
     PortErrorCode.invalidArgument => TaskErrorCode.interrupted,
   };
+
+  /// A caller that cancelled wants no error from a port that failed meanwhile.
+  TaskResult _cancelled() =>
+      _stopped(_Stop(TaskError(TaskErrorCode.cancelled)));
 
   TaskResult _stopped(_Stop stop) {
     final correlation = _request.correlation;

@@ -50,6 +50,16 @@ void main() {
     });
   });
 
+  test('rejects a topic that is blank after trimming', () async {
+    expect(await issuesOf(lookupRequest(topic: '  \n\t ')), {
+      'inputs.topic': 'invalid_value',
+    });
+  });
+
+  test('accepts a topic with surrounding whitespace', () async {
+    expect(await issuesOf(lookupRequest(topic: '  early blight ')), isEmpty);
+  });
+
   test('rejects a missing crop', () async {
     expect(await issuesOf(lookupRequest(crop: null)), {
       'inputs.crop': 'missing_input',
@@ -147,9 +157,28 @@ void main() {
       expect(result.error?.field, 'topic');
     });
 
-    test('names the path when the problem is not on a port', () async {
+    test('fails another operation as unsupported, naming the path', () async {
       final result = await run(lookupRequest(op: 'disease.identify'));
+      expect(result.status, TaskStatus.failed);
+      expect(result.error?.code, TaskErrorCode.unsupported);
       expect(result.error?.field, 'correlation.op');
+    });
+
+    test(
+      'fails another operation as unsupported even with bad inputs',
+      () async {
+        final result = await run(
+          lookupRequest(op: 'disease.identify', topic: null, crop: 'maize'),
+        );
+        expect(result.error?.code, TaskErrorCode.unsupported);
+      },
+    );
+
+    test('fails a blank topic with the topic as the field', () async {
+      final result = await run(lookupRequest(topic: ' \t\n '));
+      expect(result.error?.code, TaskErrorCode.invalidInput);
+      expect(result.error?.field, 'topic');
+      expect(result.gaps, isEmpty);
     });
 
     test('rejects an unknown port', () async {

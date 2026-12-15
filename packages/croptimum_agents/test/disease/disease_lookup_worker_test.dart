@@ -254,6 +254,23 @@ void main() {
     });
   });
 
+  group('a pack that is not the disease pack', () {
+    test('gives bad_result before any lookup', () async {
+      knowledge.pack = PackInfo(
+        packId: 'croptimum.soil',
+        packVersion: '0.1.0',
+        kbVersion: 'kb-2025-06',
+        reviewStatus: ReviewStatus.reviewed,
+      );
+      final result = await run();
+      expect(result.status, TaskStatus.failed);
+      expect(result.error?.code, TaskErrorCode.badResult);
+      expect(knowledge.calls, ['packInfo']);
+      expect(result.implementationVersion, 'disease.lookup.local.v1');
+      expect(sink.entries, isEmpty);
+    });
+  });
+
   group('a known disease without passages', () {
     test('is a partial result with an empty payload and a gap', () async {
       final result = await run();
