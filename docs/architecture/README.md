@@ -58,7 +58,7 @@ The mode resolver and placement policy answer different questions. The former co
 
 The December 8 consolidated report (physical pp. 3–6, 14–21, 28–31) expands the December 7 offline KV proposal (pp. 2–11). The offline design is the controlled setting for isolating cache effects. The broader study adds connected execution and human corrections. Croptimum supplies realistic photo, environmental and knowledge workloads for a systems paper targeting *Sensors*.
 
-1. **Primary** — can retention informed by expected compatible prefix length after revisions reduce whole-app peak RAM at acceptable energy, latency and accuracy?
+1. **Primary.** Can adaptive loading and retention of fixed local role checkpoints reduce whole-app peak RAM relative to keeping them all resident, while avoiding restore latency when resources permit? Compare with fixed on-demand restore and full prefill as well. See the [adaptive loading decision](../decisions/0002-adaptive-role-kv-loading.md).
 2. **Placement** — under changing connectivity and resource limits, which feasible site should perform each task?
 3. **Correction** — can the system reproduce a fresh answer with less work after a person corrects an input or finding?
 

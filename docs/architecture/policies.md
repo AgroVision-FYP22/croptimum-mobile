@@ -1,6 +1,6 @@
 # Resource policies and inference state
 
-**Earlier proposal.** The greedy placement score and numerical defaults below are reference candidates. The [mode and placement guide](../../packages/croptimum_orchestration/lib/src/placement/README.md) describes constrained lookahead from the subsequent edge-cloud methodology. The [local AI guide](../../packages/croptimum_local_ai/README.md) covers inference and KV cache ownership.
+The greedy placement score and numerical defaults below are pilot candidates. The [mode and placement guide](../../packages/croptimum_orchestration/lib/src/placement/README.md) describes constrained lookahead. The KV section follows the [adaptive loading decision](../decisions/0002-adaptive-role-kv-loading.md). The [local AI guide](../../packages/croptimum_local_ai/README.md) covers host integration.
 
 The policies use the same immutable observation and budget snapshot. The monitor owns observations. An admission ledger inside the Executor owns reservations. Placement owns the site decision. Only the Local SLM Host owns native memory and applies KV decisions. Keep all three research mechanisms independently switchable.
 
@@ -45,35 +45,35 @@ In battery-saving mode shift 0.15 from time to energy when calibrated. Renormali
 
 ## KV Cache Controller
 
-**Hard validity before cost.** A semantic artifact can remain usable when a corresponding transformer suffix cannot. Render and tokenize the actual new prompt. Match the model weights and quantization, adapter, tokenizer and special tokens, template, role prefix, runtime build and state format, backend, KV precision/layout, context and positional settings, attention mask and token positions. Partition private state by account and session. Compare exact token IDs through the proposed boundary. A digest only locates candidates. Use the longest *supported and verified* matching checkpoint at or before the first difference. No arbitrary suffix reuse.
+The controller loads the fixed prompt checkpoint of a role when that role actually executes locally. It dynamically decides how many completed roles' checkpoints to keep in RAM. This can range from zero inactive checkpoints under pressure to several when the phone has headroom. The model weights remain resident under the host's chat and turn lifecycle.
 
-For `[system | tomato | forecast] → [system | capsicum | forecast]`, the forecast artifact can remain valid while the synthesis KV after the first changed token is discarded. Retokenize the full rendered prompt because a boundary can change tokenization. If the runtime cannot safely trim, use a shorter saved checkpoint or cold prefill. Rebuild the final prompt token when needed for next-token logits. Never assume that restoring state restores sampler state. Use fresh deterministic decoding settings for controlled comparisons.
+### Static checkpoint lifecycle
 
-| Class | Creation, residency and disposal |
-|---|---|
-| Static role prefix | Build once on device after installation for actual SLM roles only. Save versioned, checksummed, user-free files atomically in private storage when supported and useful. Rebuild on identity changes or corruption. Skip static persistence if unavailable. |
-| Active context | Pin the single running sequence. At safe task boundaries admit eligible inactive checkpoints subject to logical slots and physical leases. Never evict a live generation. |
-| Prior answer or revision | RAM only, same account and session. Allow exact compatible prefix reuse across edits. Drop affected suffixes immediately. Clear on account lock, deletion, expiry, pressure or process death. Keep transcript and evidence independently. |
+1. **Build once per compatible configuration.** Identify the stable, user-free prefix for each actual SLM role. Place inputs that can change per invocation after the checkpoint boundary. Prefill the fixed prefix and publish its state atomically as a versioned, checksummed file in private app storage. Build during qualified provisioning or at the first eligible call, subject to storage and peak memory admission. Rebuild if the identity changes or the file is corrupt.
+2. **Choose a path when the role is dispatched.** After validation, reuse a matching resident prefix if it fits. Otherwise compare disk restore plus remaining prefill with full prefill using measured costs and the current budget. Include verification, read and deserialization time, and temporary allocations. Use full prefill if restore is unavailable, slower under the active cost policy, or cannot fit. If neither path fits, report infeasibility to the executor.
+3. **Keep or release after execution.** Pin the live sequence through inference and cleanup. At a safe boundary a supported backend may keep only the verified static prefix as an inactive entry. Release its native handle or slot when it falls outside the allowance. Its existing disk file stays available, so releasing a resident copy requires no new disk write. Reset or release the sequence if the backend cannot safely separate its variable suffix.
 
-### Reproducible candidate algorithm
+Limit the first implementation to loading at actual dispatch and retaining prefixes already used. Speculative preloading and persistence of user-specific KV are outside this policy. The Transcript and Blackboard hold workflow data separately. KV stays on the phone.
 
-Re-evaluate at task completion, upcoming role selection, edit, expiry, pressure and foreground return. Use measured cost tables by device, thermal bucket, prefix length, storage warmth and runtime. `C(action)` combines normalized latency, energy and persistent writes with pilot weights 0.55, 0.35 and 0.10. Shift 0.20 from time to energy under low battery if calibrated. Match normalization references across actions. Use feasible actions only.
+### Adaptive residency and admission
 
-1. Check compatibility, remove expired candidates, reserve active growth and scratch. For a demanded prefix compare warm continuation, restore plus remaining prefill and full prefill. Include staging peak, verification, deserialization and any suffix rebuild. Use the cheapest measured feasible path. Default to cold prefill for unqualified restore.
-2. For each inactive checkpoint `i` estimate next-use probability within 120 s from role transitions, pending graph nodes and recent edit categories. Partition outcomes `e` into unchanged follow-up, edit by input kind, retry and no reuse. Use development counts with one pseudo-count per category. Do not consume future test events. For each outcome estimate the distribution of compatible checkpoint lengths `L` from observed token boundaries, not graph distance alone.
-3. Compute a marginal benefit against the best feasible path without that checkpoint.
+Reconsider residency before a local inference starts, after it completes, and on material memory or thermal changes. Read the latest Resource Monitor snapshot and the executor's reservation ledger. Reserve space for mandatory work first, including the active context and its growth, scratch memory, any concurrent allocation, and staging for the selected restore path. Reuse fresh observations and coalesce routine changes. A pressure event can reduce the inactive allowance to zero.
+
+Rank eligible inactive prefixes by expected avoided work per additional unit of capacity. For the first policy, use a short-horizon estimate of the next local SLM use and measured per-role costs.
 
 ```text
-gain(i) = Σ_e P(e | observed state) × E_L[
-            C(best without i, e, L) - C(best with i, e, L)]
-          - C(keep i)
-priority(i) = gain(i) / max(1, marginal resident bytes)
+saving = max(0, best feasible nonresident cost - resident reuse cost)
+priority = estimated probability of near-term use × saving / max(1, marginal bytes)
 ```
 
-For no reuse the difference is zero. Charge keep overhead including measured maintenance costs. Count shared pages once. Recompute marginal benefits after each admission so overlapping checkpoints cannot claim the same saving twice. Use logical occupied bytes for a fixed pool, and label that distinction in traces.
+Start with latency as the cost. Include phone energy once it can be estimated consistently for both paths. Use pending graph roles for known upcoming calls and recent role use for follow-up estimates. An unstarted remote or deterministic operation creates no demand for local KV. A new free-text turn may call the Planner, while a structured correction may bypass it. Calibrate the prediction horizon and estimates on development runs. Use a stable tie-break, such as nearest known use and then role ID. If safe headroom or relative costs are unknown, use the qualified on-demand path until the pilot supplies those estimates.
 
-4. Greedily admit positive benefits in descending priority until neither byte nor slot constraints permit another entry. Break ties by nearer known use then stable ID. Replace an incumbent only for >10% higher priority except on expiry, invalidity or pressure. No speculative prefetch or dynamic disk serialization in v1. Eviction drops RAM handles while a valid static file may remain.
-5. For eligible dynamic state choose TTL in seconds as `round(120 × pReuse × headroom)`, capped at 120. `headroom` is the remaining fraction of the inactive cache allowance before selection, in [0,1], zero under pressure or no allowance. A zero TTL discards immediately. Expiry runs from last actual use. Never extend on inspection. TTL cannot make stale state valid.
-6. Update per-action measurements and log decision overhead. During held-out comparisons freeze probability tables and calibration or explicitly run a separately declared online-learning condition. A native restore error discards the handle, clears contaminated context and falls back to prefill once if feasible. Never send KV to cloud.
+Keep the highest-value entries that fit the remaining allowance and release the rest. Account for shared capacity once. Distinguish physical bytes from occupied slots when the backend uses a preallocated arena. The executor's current memory readings already include resident allocations, so charge additional bytes only when they are absent from the reading. Credit memory reclaimed by eviction only after the allocator can provide it. Dropping an inactive slot inside a fixed arena may free capacity for inference while the app footprint stays the same. Record what the controller kept or released, the chosen inference path, the estimated and observed costs, and the reason for each action without logging prompt content.
+
+### Compatibility and fallback
+
+Render and tokenize the actual prompt, including template and role markers. Match exact token IDs through the supported boundary and verify the model, quantization, adapter, tokenizer, template and catalog versions, runtime and backend format, KV layout, mask and positions. A hash locates a candidate. Verify the candidate before reuse. If a boundary or runtime configuration differs, use an earlier verified checkpoint where supported or full prefill. Rebuild the final token's logits if required by the backend. Initialize decoding state for each request.
+
+On failed restore, drop the unusable handle, clear partial state, and recheck whether full prefill fits. For example, a crop edit can preserve a committed forecast while changing earlier synthesis tokens. The executor can still pass the forecast to synthesis. The host must verify the newly rendered prompt before reusing any KV. Predicting how much of an edited session prefix survives is a separate extension.
 
 **Runtime gate.** Probe a pinned [llama.cpp sequence-state implementation](https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h) for save/load, compatible positions, truncation, cancellation, corrupt-file behavior, physical reclamation and output parity on the actual phone. If erasing merely frees slots, report that separately. A fixed pool cannot substantiate a peak-RAM reduction from slot reuse alone. Test smaller arenas or context teardown as distinct interventions.
