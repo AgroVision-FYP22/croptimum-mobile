@@ -183,9 +183,8 @@ final class ExecutionModeResolver {
         : _Check(ok: false, causes: [ReasonCodes.cannotPlan, ...details]);
   }
 
-  // Rounding guards against floating-point noise in peak * (1 + margin).
   int _requiredBytes(int peak) =>
-      (peak * (1 + config.memoryMargin) - 1e-6).ceil();
+      ModeConfig.requiredMemoryBytes(peak, config.memoryMargin);
 
   _Check _cloud(
     RequestProfile profile,

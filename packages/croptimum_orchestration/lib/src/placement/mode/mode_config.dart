@@ -54,13 +54,20 @@ final class ModeConfig {
   final bool gatewayConfigured;
 
   /// Live-data operations whose local implementation may answer from cached
-  /// data. M11 should derive this from the placement config's
-  /// `freshness.cachedAllowedWithFlag`, so there is one source.
+  /// data. The app gets this from `PlacementConfig.modeConfig`, which derives
+  /// it from `freshness.cachedAllowedWithFlag`, so there is one source.
   final Set<String> datedLiveDataOps;
 
   /// Operations that send the field location when they run in the cloud. A
   /// known location counts as shared only if a likely operation is in this
-  /// set. M11 should derive this and [datedLiveDataOps] from the placement
-  /// config, so the two sets and the registry metadata have one source.
+  /// set. `PlacementConfig.modeConfig` derives it from each operation's
+  /// sensitive inputs.
   final Set<String> locationOps;
+
+  /// Memory a model with [peakBytes] needs free: the peak plus [margin] of it,
+  /// rounded up. Shared by the resolver and the placement memory gate so that
+  /// both round the same way.
+  static int requiredMemoryBytes(int peakBytes, double margin) =>
+      // Rounding guards against floating-point noise in peak * (1 + margin).
+      (peakBytes * (1 + margin) - 1e-6).ceil();
 }

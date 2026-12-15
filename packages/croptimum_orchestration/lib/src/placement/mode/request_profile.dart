@@ -56,4 +56,18 @@ final class RequestProfile {
 
   /// Whether a field location is known and a likely operation would send it.
   final bool hasPoint;
+
+  /// JSON form for the decision log. It holds no text and no coordinates.
+  Map<String, Object?> toJson() => {
+    'hasImage': hasImage,
+    'imageBytes': imageBytes,
+    'likelyOps': (likelyOps.toList()..sort()),
+    'liveDataNeeds': (liveDataNeeds.toList()..sort()),
+    'cachedDataOps': (cachedDataOps.toList()..sort()),
+    'contextComplete': contextComplete,
+    'localCoverage': localCoverage,
+    'fastPathEligible': fastPathEligible,
+    'historyRequested': historyRequested,
+    'hasPoint': hasPoint,
+  };
 }
