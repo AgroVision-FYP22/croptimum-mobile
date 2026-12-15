@@ -1,0 +1,33 @@
+/// Stable codes for what a disease result leaves missing.
+///
+/// Namespaced by agent so a result can be checked against the gap pattern in
+/// `croptimum_contracts`. Synthesis and the Judge match on these strings.
+abstract final class DiseaseGaps {
+  /// The topic matches no known disease, or only a healthy class.
+  static const String unknownTopic = 'disease.unknown_topic';
+
+  /// The topic could mean several diseases.
+  static const String ambiguousTopic = 'disease.ambiguous_topic';
+
+  /// The disease is known but the pack has no passage for the request.
+  static const String noGuidance = 'disease.no_guidance';
+
+  /// The cited text comes from a pack no expert has checked.
+  static const String unreviewedSource = 'disease.unreviewed_source';
+
+  /// The crop is outside the classifier's coverage. Used by `disease.identify`.
+  static const String unsupportedCrop = 'disease.unsupported_crop';
+
+  /// A usable photo is needed. Used by `disease.identify`.
+  static const String photoNeeded = 'disease.photo_needed';
+
+  /// The classifier is not confident enough. Used by `disease.identify`.
+  static const String lowConfidence = 'disease.low_confidence';
+
+  /// The top class is a pest, not a disease. Used by `disease.identify`.
+  static const String pestSuspected = 'disease.pest_suspected';
+
+  /// An accepted disease has no guidance in the pack. Used by
+  /// `disease.identify`.
+  static const String guidanceMissing = 'disease.guidance_missing';
+}
