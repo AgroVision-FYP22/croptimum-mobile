@@ -90,3 +90,26 @@ Table-driven, one row per case:
 
 - `feat(contracts): add resource snapshot and execution settings types`
 - `feat(orchestration): add request profile builder and mode resolver`
+
+## Notes from implementation (15 December 2026)
+
+Settled with the plan owner, for points the spec left open:
+
+- **C17 (new conflict):** Algorithm 1 sends a Hybrid preference that can't be met to `fallbackOrder`, but the placement README says the resolver can pick Cloud before the turn when the phone can't plan, with no extra consent. The README wins, as with D9. If the preference is Hybrid, Hybrid is infeasible *only* because the phone can't plan, and Cloud is feasible (sharing included), the resolver chooses Cloud before reading `fallbackOrder`, with `needsConsent` false and reasons ending `pref_infeasible`, `hybrid_cannot_plan_cloud`. Every other case follows Algorithm 1. Tested on both sides.
+- **Auto and consent:** choosing Auto is the user's opt-in, so an Auto decision never needs consent. Consent applies only when a fixed preference falls back.
+- **Dated live data:** `ModeConfig.datedLiveDataOps` defaults to `{weather.forecast}`. A live need is met locally only when its operation is in that set and a ready local implementation exists; the builder records those needs in `RequestProfile.cachedDataOps`. Mobile is then feasible and the decision carries the warning `cached_data.<op>`. A need with no operation (market prices, `market.price`) or no ready implementation gives `live_data_unavailable`. **M11:** derive this set from the placement config's `freshness.cachedAllowedWithFlag` so there is one source.
+
+Implementation choices:
+
+- **Extra reason codes:** `hybrid_cannot_plan_cloud`, `planning_too_costly` and `snapshot_unknown_charging` (a low battery with unknown charging state). Codes and warnings match `^[a-z][a-z0-9_.]*$`.
+- **Reason order:** causes first, in the order checked, then outcome codes; repeats are dropped. A fixed preference gives the preferred mode's causes, those of each fallback tried, `pref_infeasible`, then `fallback_used` or `no_mode`. Auto gives the rejected modes' causes, then `auto_hybrid`, `auto_cloud` or `auto_mobile`, or `no_mode`.
+- **Link codes:** any link state but `up` gives `link_down`. With no gateway configured only `gateway_not_configured` is reported for the cloud side.
+- **Unknown readings:** never satisfy a check that needs them. A fast path needs none. An unknown `slmPeakBytes` counts as "doesn't fit". Charging overrides a low or unknown battery. Unknown heat does not make planning "too costly".
+- **`fastPathEligible`** is on `RequestProfile` and copied from `PlanningCapability` by the builder. `RequestProfile` also has `hasPoint` and `cachedDataOps`, which the sharing and live-data checks need.
+- **Sharing:** a photo needs `allowPhotoUpload`, a location `allowLocation`, history `allowHistory`. The default `SharingPolicy` shares nothing.
+- **Planning too costly:** follows the spec literally, so very hot phones go to Cloud even on a fast path.
+- **Lexicon:** English, matched at word starts with common endings (`rain\w*`, `spot\w*`, `leaf|leaves`). Weather terms add `weather.forecast`. Disease terms add `disease.lookup` only without an image. Market terms add the live need `market.price` and no operation. A structured operation replaces text and image inference.
+- **Memory fit:** required bytes are `ceil(peak × (1 + margin))`, with a tiny allowance for floating-point noise.
+- **Not read:** `takenAt` and `lowMemory`; Algorithm 1 doesn't use them.
+- **Contracts additions:** `ExecutionMode` gained `wireName`/`fromWire`; `JsonReader` gained `optionalDouble` and `optionalEnum`; `ThermalLevel.atLeast` compares severity. A `ModeDecision` needs at least one reason code, and consent needs a mode. `UserExecutionSettings.fallbackOrder` holds at most 3 distinct modes.
+- **Config:** `ModeConfig` is a plain Dart class. The shared versioned config file of B6 comes with M11.
