@@ -1,17 +1,17 @@
 # Croptimum device runtime
 
-The Resource Monitor shares timestamped device and network observations. Use Android events, samples before expensive work, and measurements from existing cloud requests. Represent unknown and stale readings explicitly.
+The Resource Monitor shares timestamped device and network observations. The Dart package owns snapshot state, coalescing, and passive gateway measurements. The Android app supplies a platform-channel adapter and creates one monitor at its composition root.
 
 ## Signals and sampling
 
 | Signal | How and when to observe it |
 |---|---|
 | Memory pressure and available memory | Listen for supported pressure events. Refresh stale memory readings before heavy local work, especially model loads and KV restores. The Workflow Executor accounts for outstanding allocations and reservations. |
-| Thermal state | Use thermal status events. Require sustained recovery before the runtime restores capacity for heavy local work. |
+| Thermal state | Use thermal status readings and events where Android exposes them. Admission policies decide when recovery is sufficient to restore capacity. |
 | Battery, charging, and Battery Saver | Update the snapshot from OS events. Notify when charging or Battery Saver changes, or battery level crosses a boundary used by policy. |
 | Connectivity and gateway quality | Track Android connectivity and metering separately from gateway reachability. Use real requests to update gateway latency, failures, and transfer estimates for the active network. |
 
-Use a small permitted gateway probe during active use only when a pending Cloud or Hybrid decision needs fresher reachability, or a waiting task needs to detect recovery. Require sustained success before readmitting a recovering link. Strict Mobile mode stays offline.
+Gateway reachability stays unknown until the Cloud Bridge reports an authorized request outcome. Capture the snapshot's network generation before dispatch and pass it with the outcome to the monitor. A route change clears measurements from the previous route. Report transport reachability separately from task success. Any future gateway probe belongs to the Cloud Bridge with its existing permission checks.
 
 ## Notifications and decisions
 
@@ -27,6 +27,14 @@ Keep one shared snapshot in memory. Consumers read it before making a decision a
 
 ## Keep monitoring overhead low
 
-Reuse Android callbacks and measurements from Cloud Bridge requests. Serve ordinary reads from the shared snapshot, coalesce requests to refresh the same signal, and notify only interested consumers of material changes. Deliver pressure and link-loss events promptly. Avoid continuous polling and suspend any routine sampling when the app is inactive. Keep high-frequency profiling in the evaluation tools.
+The app samples once at launch and on foreground return. Reads of the latest snapshot do no platform work. Targeted refreshes merge concurrent requests, reuse recent readings, and time out if the platform is unresponsive. A newer event can supersede an in-flight sample. An event with only a pressure flag or a network handover triggers an on-demand refresh of the missing details at the next decision.
 
-The monitor reports conditions. Placement and cache decisions stay with their respective policies. Leave sampling intervals, freshness limits, notification thresholds, and recovery timing for Android measurement. Check idle energy, extra network traffic, dispatch overhead, and reaction time before tuning them.
+Use Android callbacks and existing Cloud Bridge request measurements. Batch routine notifications and deliver pressure, link loss, and severe thermal events as they arrive. There is no recurring polling loop. Keep high-frequency profiling in the evaluation tools. On newer Android versions, system memory samples before heavy work are especially important because legacy pressure callbacks are limited.
+
+## Integration points
+
+- Read `ResourceMonitor.latest` for a snapshot or call `refresh` with only the signals needed for a decision. Each observation has a monotonic timestamp. Sampled unknown readings stay explicit for the freshness interval.
+- Subscribe to `changes` during relevant work and inspect the changed signals. Recheck the current snapshot before acting and dispose the subscription when finished.
+- The Cloud Bridge can feed measured outcomes to `DeviceResourceMonitor.recordGatewayRequest`. It can supply round-trip time and measured directional rates when available. Connection recovery and retry limits remain policy decisions.
+
+The 15 s freshness window, 200 ms notification batching, and 2 s sample timeout are pilot defaults. Battery boundary notifications default to 20% and 25%. Verify idle overhead and reaction time on physical Android hardware before tuning them. The monitor exposes process RSS where Android supports it. App-wide memory budgets, high-rate PSS profiling, and native allocation reservations are separate measurements.

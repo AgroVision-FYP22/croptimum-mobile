@@ -1,5 +1,7 @@
 # Croptimum contracts
 
+The Resource Monitor contract defines immutable device and gateway snapshots, sample freshness, and material change notifications. The device runtime implements the monitor, and Android APIs remain behind the app's platform adapter.
+
 Start here for types that cross package boundaries. This package currently defines `ExecutionMode` and `JudgeDecision`. It is plain Dart.
 
 | Add under `lib/src/` | Shared concepts |
