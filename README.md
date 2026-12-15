@@ -694,27 +694,23 @@ evaluated.
 
 ### 10.3 KV Cache Controller
 
-The KV Cache Controller manages reuse and lifecycle of local SLM
-key-value caches. It is separate from the Placement Policy because its
-objective is different.
+Precompute versioned, user-free KV checkpoints for the fixed prefixes
+of local SLM roles. The controller restores the relevant checkpoint
+when a role executes if restore is compatible and worthwhile. It can
+keep frequently needed prefixes in RAM when capacity permits and
+release inactive copies when headroom drops. The original checkpoint
+file stays available on disk.
 
-Its responsibilities may include:
+One shared model stays loaded for active turns and while the chat is
+open. The controller manages the KV state separately. It reserves room
+for active work before retaining inactive prefixes based on upcoming
+local roles and the cost of restoring or recomputing their prompts.
 
--   Tracking cache availability and ownership.
--   Reusing compatible cached prefixes or sessions where supported by
-    the inference runtime.
--   Evicting cache entries under memory pressure.
--   Coordinating cache lifecycle with model sessions and task
-    completion.
--   Using Resource Monitor observations when deciding whether to retain
-    or release cache resources.
-
-The Resource Monitor provides observations; the KV Cache Controller
-decides cache actions. The Placement Policy decides where tasks execute.
-
-The actual KV-cache reuse strategy depends on the selected inference
-engine and model runtime and must be verified against those
-capabilities.
+The Resource Monitor supplies observations. The Workflow Executor
+owns admission and reservations. The KV Cache Controller selects cache
+actions, and the Local SLM Host applies them. Measure runtime support
+and memory reclamation on Android. See the
+[KV implementation policy](docs/architecture/policies.md#kv-cache-controller).
 
 ``` mermaid
 flowchart LR
@@ -1194,8 +1190,8 @@ document:
     [proposed lookahead method](packages/croptimum_orchestration/lib/src/placement/README.md).
 10. **Resource-monitoring policy:** signals, sampling, thresholds, and
     event handling.
-11. **KV-cache strategy:** runtime support, compatibility, cache keys,
-    eviction, and memory-pressure behaviour.
+11. **Adaptive KV loading:** qualify runtime support, then calibrate
+    checkpoint costs and retention budgets on Android.
 12. **Synchronization policy:** conflict resolution, offline changes,
     deduplication, and data-sharing permissions.
 13. **Evaluation plan:** latency, SLM-call count, resource consumption,
