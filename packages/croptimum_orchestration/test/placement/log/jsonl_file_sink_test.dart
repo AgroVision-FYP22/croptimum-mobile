@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:croptimum_orchestration/croptimum_orchestration.dart';
+import 'package:croptimum_orchestration/jsonl_log_sink.dart';
 import 'package:test/test.dart';
 
 import '../../support/log_samples.dart';
@@ -121,48 +122,100 @@ void main() {
       },
     );
 
-    test('reports a write failure on errors, and flush still completes', () async {
+    File unwritable() {
       // The parent of the log file is a regular file, so it cannot be created.
       final blocker = fileIn('blocker')..writeAsStringSync('x');
-      final sink = JsonlFileSink(
-        File(
-          '${blocker.path}${Platform.pathSeparator}sub${Platform.pathSeparator}run.jsonl',
-        ),
+      return File(
+        '${blocker.path}${Platform.pathSeparator}sub${Platform.pathSeparator}run.jsonl',
       );
+    }
+
+    test('reports a write failure to a listener and counts it; flush still completes', () async {
+      final sink = JsonlFileSink(unwritable());
+      final seen = <Object>[];
+      sink.errors.listen(seen.add);
       sink.write(outcome(1));
       await sink.flush();
-      expect(await sink.errors.first, isA<FileSystemException>());
+      await pumpEventQueue();
+      expect(seen, hasLength(1));
+      expect(seen.single, isA<FileSystemException>());
+      expect(sink.errorCount, 1);
       await sink.close();
     });
 
     test(
+      'with no listener a failure is dropped from the stream but still counted',
+      () async {
+        final sink = JsonlFileSink(unwritable());
+        sink.write(outcome(1));
+        await sink.flush();
+        expect(sink.errorCount, 1);
+        final late = <Object>[];
+        sink.errors.listen(late.add);
+        await pumpEventQueue();
+        expect(late, isEmpty);
+        await sink.close();
+      },
+    );
+
+    test(
       'a failed batch does not stop later batches from being reported',
       () async {
-        final blocker = fileIn('blocker')..writeAsStringSync('x');
-        final sink = JsonlFileSink(
-          File('${blocker.path}${Platform.pathSeparator}run.jsonl'),
-        );
+        final sink = JsonlFileSink(unwritable());
+        final seen = <Object>[];
+        sink.errors.listen(seen.add);
         sink.write(outcome(1));
         await sink.flush();
         sink.write(outcome(2));
         await sink.flush();
+        await pumpEventQueue();
+        expect(seen, hasLength(2));
+        expect(sink.errorCount, 2);
         await sink.close();
-        expect(await sink.errors.toList(), hasLength(2));
       },
     );
+
+    test('a healthy sink has no errors', () async {
+      final sink = JsonlFileSink(fileIn('a.jsonl'))..write(outcome(1));
+      await sink.close();
+      expect(sink.errorCount, 0);
+    });
 
     test(
       'close flushes, ends the error stream and refuses later records',
       () async {
         final file = fileIn('a.jsonl');
-        final sink = JsonlFileSink(file)..write(outcome(1));
+        final sink = JsonlFileSink(file);
+        final done = sink.errors.toList();
+        sink.write(outcome(1));
         await sink.close();
         expect(linesOf(file), hasLength(1));
-        expect(await sink.errors.toList(), isEmpty);
+        expect(await done, isEmpty);
         expect(() => sink.write(outcome(2)), throwsStateError);
         await sink.close();
       },
     );
+
+    test(
+      'a second close, even at the same time, returns the same future',
+      () async {
+        final file = fileIn('a.jsonl');
+        final sink = JsonlFileSink(file)..write(outcome(1));
+        final first = sink.close();
+        final second = sink.close();
+        expect(identical(first, second), isTrue);
+        await Future.wait([first, second]);
+        expect(linesOf(file), hasLength(1));
+        expect(identical(sink.close(), first), isTrue);
+      },
+    );
+
+    test('write is refused as soon as close has been called', () async {
+      final sink = JsonlFileSink(fileIn('a.jsonl'));
+      final closing = sink.close();
+      expect(() => sink.write(outcome(1)), throwsStateError);
+      await closing;
+    });
 
     test('rejects a buffer size below 1', () {
       expect(

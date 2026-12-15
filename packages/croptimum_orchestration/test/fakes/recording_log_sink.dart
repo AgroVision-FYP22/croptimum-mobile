@@ -12,6 +12,9 @@ final class RecordingLogSink implements PlacementLogSink {
   bool closed = false;
 
   @override
+  Stream<Object> get errors => const Stream.empty();
+
+  @override
   void write(LogRecord record) => records.add(record.toJson());
 
   @override

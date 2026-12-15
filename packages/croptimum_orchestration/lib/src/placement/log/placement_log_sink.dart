@@ -10,6 +10,11 @@ abstract interface class PlacementLogSink {
   /// The Executor calls it at the end of each turn.
   Future<void> flush();
 
+  /// Write failures, in order. A failure is reported only to listeners present
+  /// when it happens, so the app listens from the start; implementations also
+  /// count failures themselves.
+  Stream<Object> get errors;
+
   /// Flushes and releases the sink. No record is accepted afterwards.
   Future<void> close();
 }

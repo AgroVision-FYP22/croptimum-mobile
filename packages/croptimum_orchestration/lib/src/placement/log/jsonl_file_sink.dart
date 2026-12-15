@@ -14,8 +14,11 @@ import 'placement_log_sink.dart';
 /// [flush] at the end of every turn, so a crash loses at most the turn in
 /// progress.
 ///
-/// A write failure is reported on [errors], never swallowed. The failed batch
-/// is dropped, and [flush] still completes, so a full disk cannot stop a turn.
+/// A write failure is never swallowed: it is counted in [errorCount] and sent
+/// to every listener of [errors]. [errors] is a broadcast stream, so a failure
+/// with no listener is dropped, and the count is then the only trace. The
+/// failed batch is dropped, and [flush] still completes, so a full disk cannot
+/// stop a turn.
 final class JsonlFileSink implements PlacementLogSink {
   /// Creates a sink that appends to [file], creating its folder if needed.
   JsonlFileSink(this._file, {this.bufferSize = defaultBufferSize}) {
@@ -39,15 +42,18 @@ final class JsonlFileSink implements PlacementLogSink {
   final int bufferSize;
 
   final List<String> _buffer = [];
-  // A single-subscription stream holds events until the app listens, so a
-  // failure that happens before then is not lost.
-  final StreamController<Object> _errors = StreamController<Object>();
+  final StreamController<Object> _errors = StreamController<Object>.broadcast();
   // Writes are chained so batches reach the file in the order they were made.
   Future<void> _lastWrite = Future<void>.value();
+  int _errorCount = 0;
   bool _closed = false;
+  Future<void>? _closing;
 
-  /// Write failures, in order. Listen to it from the app.
+  @override
   Stream<Object> get errors => _errors.stream;
+
+  /// How many batches failed to write, whether or not anyone was listening.
+  int get errorCount => _errorCount;
 
   @override
   void write(LogRecord record) {
@@ -74,16 +80,19 @@ final class JsonlFileSink implements PlacementLogSink {
       await _file.parent.create(recursive: true);
       await _file.writeAsString(text, mode: FileMode.append, flush: true);
     } on Object catch (error) {
+      _errorCount++;
       _errors.add(error);
     }
   }
 
+  /// Flushes and closes; calling it again, even at the same time, returns the
+  /// same future.
   @override
-  Future<void> close() async {
-    if (_closed) return;
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
     _closed = true;
     await flush();
-    // Not awaited: with no listener the future would wait for one.
-    unawaited(_errors.close());
+    await _errors.close();
   }
 }
