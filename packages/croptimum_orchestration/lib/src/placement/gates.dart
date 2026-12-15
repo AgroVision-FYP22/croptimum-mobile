@@ -128,7 +128,9 @@ abstract final class Gates {
   }
 
   /// A live-data operation whose evidence is older than its limit and may not
-  /// be answered from flagged cached data, or whose evidence age is unknown.
+  /// be answered from flagged cached data. An unknown evidence age is treated
+  /// as stale, so it rejects unless the operation allows flagged cached data;
+  /// then it passes, and [usesCachedEvidence] reports the concession.
   static GateRejection? staleEvidence(
     ImplementationOption option,
     PlacementContext context,
@@ -137,15 +139,33 @@ abstract final class Gates {
     final freshness = config
         .operation(context.graph.op(option.taskId))
         .freshness;
-    if (freshness == null) return null;
+    if (freshness == null || freshness.cachedAllowedWithFlag) return null;
     final age = context.evidenceAge[option.taskId];
     if (age == null) {
       return _reject(option, GateCode.staleEvidence, unknownReading);
     }
-    if (age > freshness.maxAge && !freshness.cachedAllowedWithFlag) {
+    if (age > freshness.maxAge) {
       return _reject(option, GateCode.staleEvidence, 'older_than_limit');
     }
     return null;
+  }
+
+  /// Whether running [option] answers from cached evidence that is not known
+  /// to be fresh: a local option whose operation allows flagged cached data
+  /// and whose evidence is older than its limit or of unknown age. The plan
+  /// records this as a `cached_evidence` concession (methodology A6.4, A6.9).
+  static bool usesCachedEvidence(
+    ImplementationOption option,
+    PlacementContext context,
+    PlacementConfig config,
+  ) {
+    if (option.site != ExecutionSite.local) return false;
+    final freshness = config
+        .operation(context.graph.op(option.taskId))
+        .freshness;
+    if (freshness == null || !freshness.cachedAllowedWithFlag) return false;
+    final age = context.evidenceAge[option.taskId];
+    return age == null || age > freshness.maxAge;
   }
 
   /// A cloud option while no Cloud Gateway is configured.

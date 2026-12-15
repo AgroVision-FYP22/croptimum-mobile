@@ -23,6 +23,11 @@ abstract class GatedPolicy implements PlacementPolicy {
   /// Binding constraint when a task has no implementation at all.
   static const String noOptions = 'no_options';
 
+  /// The concession recorded for [taskId] when its local option answers from
+  /// cached evidence that is not known to be fresh.
+  static String cachedEvidenceConcession(String taskId) =>
+      'cached_evidence:$taskId';
+
   /// Binding constraint when a gate removed the policy's first choice.
   static String gateConstraint(GateCode gate) => 'gate:${gate.wireName}';
 
@@ -45,6 +50,7 @@ abstract class GatedPolicy implements PlacementPolicy {
     final tentative = <String, PlacementDecision>{};
     final blocked = <String>[];
     final rejections = <String, List<GateRejection>>{};
+    final relaxed = <String>[];
     var binding = policyRule;
 
     for (final taskId in context.graph.remainingTaskIds.toList()..sort()) {
@@ -75,6 +81,9 @@ abstract class GatedPolicy implements PlacementPolicy {
         blocked.add(taskId);
         continue;
       }
+      if (Gates.usesCachedEvidence(chosen, context, config)) {
+        relaxed.add(cachedEvidenceConcession(taskId));
+      }
       final decision = PlacementDecision(
         taskId: taskId,
         implId: chosen.implId,
@@ -91,6 +100,7 @@ abstract class GatedPolicy implements PlacementPolicy {
       planId: '${context.turnId}#${context.epoch}',
       commitNow: commitNow,
       tentative: tentative,
+      relaxedConstraints: relaxed,
       bindingConstraint: binding,
       blockedTaskIds: blocked,
       rejections: rejections,

@@ -353,6 +353,86 @@ void main() {
     });
   });
 
+  group('cached evidence', () {
+    // Two weather tasks, the second needing the first, so one is committed and
+    // one is tentative.
+    final graph = graphOf(
+      {'t1': 'weather.forecast', 't2': 'weather.forecast'},
+      dependencies: {
+        't2': {'t1'},
+      },
+    );
+
+    PlacementPlan run({
+      PlacementConfig? config,
+      Map<String, Duration> age = const {},
+      List<ExecutionSite> sites = const [ExecutionSite.local],
+      PlacementPolicy Function(PlacementConfig)? policy,
+    }) {
+      final used = config ?? hybridConfig;
+      final options = PlacementOptionsBuilder(
+        registry: placementRegistry([
+          for (final site in sites) impl('weather.forecast', site),
+        ]),
+        config: used,
+      ).build(graph: graph, mode: ExecutionMode.hybrid, carriedData: const {});
+      return rig
+          .wrap(policy?.call(used) ?? AlwaysLocal(used))
+          .plan(contextOf(graph: graph, options: options, evidenceAge: age));
+    }
+
+    test(
+      'an unknown age is a recorded concession for each task that uses it',
+      () {
+        final plan = run();
+        expect([for (final d in plan.commitNow) d.taskId], ['t1']);
+        expect(plan.tentative.keys, ['t2']);
+        expect(plan.relaxedConstraints, [
+          'cached_evidence:t1',
+          'cached_evidence:t2',
+        ]);
+        expect(rig.sink.records.last['relaxed'], [
+          'cached_evidence:t1',
+          'cached_evidence:t2',
+        ]);
+      },
+    );
+
+    test('evidence known to be fresh needs no concession', () {
+      final plan = run(
+        age: {'t1': const Duration(hours: 1), 't2': const Duration(hours: 6)},
+      );
+      expect(plan.relaxedConstraints, isEmpty);
+      expect(rig.sink.records.last['relaxed'], isEmpty);
+    });
+
+    test('stale evidence is a concession only for the stale task', () {
+      final plan = run(
+        age: {'t1': const Duration(hours: 9), 't2': Duration.zero},
+      );
+      expect(plan.relaxedConstraints, ['cached_evidence:t1']);
+    });
+
+    test('without permission for cached data the task is blocked, with no concession', () {
+      final json = placementConfigJson();
+      final weather = (json['operations']! as Map)['weather.forecast']! as Map;
+      (weather['freshness']! as Map)['cachedAllowedWithFlag'] = false;
+      final plan = run(config: PlacementConfig.fromJson(json));
+      expect(plan.blockedTaskIds, ['t1', 't2']);
+      expect(plan.relaxedConstraints, isEmpty);
+      expect(plan.rejections['t1']!.single.gate, GateCode.staleEvidence);
+    });
+
+    test('a task placed in the cloud needs no concession', () {
+      final plan = run(
+        sites: [ExecutionSite.local, ExecutionSite.cloud],
+        policy: AlwaysCloud.new,
+      );
+      expect([for (final d in plan.commitNow) d.site], [ExecutionSite.cloud]);
+      expect(plan.relaxedConstraints, isEmpty);
+    });
+  });
+
   group('StaticRules', () {
     PlacementPlan run({
       ResourceSnapshot? snapshot,

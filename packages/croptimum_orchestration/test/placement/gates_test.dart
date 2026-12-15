@@ -250,14 +250,62 @@ void main() {
       );
     });
 
-    test('an unknown evidence age never passes', () {
-      for (final config in [strict, _config()]) {
-        expect(
-          _gate(option(), op: op, config: config),
-          _rejectedBy(GateCode.staleEvidence, Gates.unknownReading),
-        );
-      }
+    test('an unknown evidence age is stale unless cached data is allowed', () {
+      expect(
+        _gate(option(), op: op, config: strict),
+        _rejectedBy(GateCode.staleEvidence, Gates.unknownReading),
+      );
+      expect(_gate(option(), op: op, config: _config()), isNull);
     });
+
+    test(
+      'cached evidence is a concession only when it is not known to be fresh',
+      () {
+        final cached = _config();
+        final context = contextOf(
+          graph: graphOf({'t1': op}),
+          options: {
+            't1': [option()],
+          },
+          evidenceAge: const {},
+        );
+        bool uses(
+          Map<String, Duration> age, {
+          ImplementationOption? candidate,
+          PlacementConfig? config,
+        }) {
+          final c = contextOf(
+            graph: context.graph,
+            options: context.options,
+            evidenceAge: age,
+          );
+          return Gates.usesCachedEvidence(
+            candidate ?? option(),
+            c,
+            config ?? cached,
+          );
+        }
+
+        expect(uses({}), isTrue, reason: 'unknown age');
+        expect(
+          uses({'t1': const Duration(days: 3)}),
+          isTrue,
+          reason: 'older than the limit',
+        );
+        expect(uses({'t1': limit}), isFalse, reason: 'at the limit is fresh');
+        expect(uses({'t1': Duration.zero}), isFalse);
+        expect(
+          uses({}, config: strict),
+          isFalse,
+          reason: 'not allowed, so a rejection instead',
+        );
+        expect(
+          uses({}, candidate: option(site: ExecutionSite.cloud)),
+          isFalse,
+          reason: 'a cloud option has fresh data',
+        );
+      },
+    );
 
     test('an operation with no freshness limit needs no evidence age', () {
       expect(_gate(option(), op: 'disease.lookup'), isNull);
