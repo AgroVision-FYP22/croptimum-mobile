@@ -8,6 +8,16 @@ The mobile orchestrator manages the lifecycle of phone-owned Mobile and Hybrid t
 | [plan_validation](lib/src/plan_validation/README.md) | Expand and validate inputs, operations and graph shape before dispatch |
 | [workflow_executor](lib/src/workflow_executor/README.md) | Turn lifecycle, scheduling, dispatch, result handling, retries and finalization |
 | [dependency_engine](lib/src/dependency_engine/README.md) | Readiness, version tracking and selective recomputation |
-| [placement](lib/src/placement/README.md) | Initial mode resolution and constrained lookahead over the remaining task graph |
+| [placement](lib/src/placement/README.md) | Initial mode resolution and constrained lookahead over the remaining task graph. The Mode Resolver is implemented; Placement Policy is in progress |
 
-Keep policy and execution independent of Flutter UI. Depend on shared contracts or the agent runtime for boundaries. Test orchestration with fake workers, a fake Planner and controllable device and network observations. The starter library is ready for these modules and has no workflow logic yet.
+Keep policy and execution independent of Flutter UI. Depend on shared contracts or the agent runtime for boundaries. Test orchestration with fake workers, a fake Planner and controllable device and network observations.
+
+## Implemented
+
+| Module | What exists |
+|---|---|
+| `placement/mode/` | `ExecutionModeResolver`, `RequestProfileBuilder`, `RequestProfile`, `RequestFacts`, `PlanningCapability`, `ModeConfig`, `ReasonCodes`. The resolver is a pure function of a request profile, the user's settings and a resource snapshot. It makes no model call and reads no clock. It returns Mobile in phase 1 because `ModeConfig.gatewayConfigured` is false |
+
+The request profile's keyword lexicon is English only. Sinhala and Tamil terms are a later addition.
+
+Planner, plan validation, Dependency Engine, Workflow Executor and Placement Policy are still planned.
