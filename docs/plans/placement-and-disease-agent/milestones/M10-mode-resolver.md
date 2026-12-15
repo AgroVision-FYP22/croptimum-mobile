@@ -101,7 +101,7 @@ Settled with the plan owner, for points the spec left open:
 
 Implementation choices:
 
-- **Extra reason codes:** `hybrid_cannot_plan_cloud`, `planning_too_costly` and `snapshot_unknown_charging` (a low battery with unknown charging state). Codes and warnings match `^[a-z][a-z0-9_.]*$`.
+- **Extra reason codes:** `hybrid_cannot_plan_cloud`, `planning_too_costly` and `snapshot_unknown_charging` (charging state unknown while the battery is low or unknown). Codes and warnings match `^[a-z][a-z0-9_.]*$`.
 - **Reason order:** causes first, in the order checked, then outcome codes; repeats are dropped. A fixed preference gives the preferred mode's causes, those of each fallback tried, `pref_infeasible`, then `fallback_used` or `no_mode`. Auto gives the rejected modes' causes, then `auto_hybrid`, `auto_cloud` or `auto_mobile`, or `no_mode`.
 - **Link codes:** any link state but `up` gives `link_down`. With no gateway configured only `gateway_not_configured` is reported for the cloud side.
 - **Unknown readings:** never satisfy a check that needs them. A fast path needs none. An unknown `slmPeakBytes` counts as "doesn't fit". Charging overrides a low or unknown battery. Unknown heat does not make planning "too costly".
@@ -113,3 +113,12 @@ Implementation choices:
 - **Not read:** `takenAt` and `lowMemory`; Algorithm 1 doesn't use them.
 - **Contracts additions:** `ExecutionMode` gained `wireName`/`fromWire`; `JsonReader` gained `optionalDouble` and `optionalEnum`; `ThermalLevel.atLeast` compares severity. A `ModeDecision` needs at least one reason code, and consent needs a mode. `UserExecutionSettings.fallbackOrder` holds at most 3 distinct modes.
 - **Config:** `ModeConfig` is a plain Dart class. The shared versioned config file of B6 comes with M11.
+
+## Review fixes (15 December 2026)
+
+- **Location sharing:** `ModeConfig.locationOps` (default `{weather.forecast}`) lists the operations that send the field location. `RequestProfile.hasPoint` is true only if a point is known and a likely operation is in that set, so a known point with only `disease.lookup` doesn't trip `allowLocation`. `contextComplete` still uses the known point.
+- **Unknown battery:** when both battery and charging are unknown, the resolver reports `snapshot_unknown_battery` and `snapshot_unknown_charging`.
+- **Detail codes:** `cannot_plan` is followed by one detail code for each failed check: `cannot_plan.slm_missing` (the only code when the model is not installed), `cannot_plan.slm_size_unknown`, `cannot_plan.memory`, `cannot_plan.thermal`, `cannot_plan.battery`. An unknown reading adds its `snapshot_unknown_*` code right after the detail code.
+- **Hybrid to Cloud by fallback:** this can't happen. Hybrid is feasible only if Cloud is, so Hybrid failing while Cloud works means only planning failed, and C17 takes that move first. Cloud to Hybrid can't happen for the same reason. A test pins this down.
+- **README:** the orchestration README now says what phase 1 returns: Mobile when feasible, otherwise no mode with reasons.
+- **For M11:** `locationOps`, `datedLiveDataOps` and the registry metadata are separate sources of the same placement facts. Derive both sets from the placement config (`freshness.cachedAllowedWithFlag` and the operation's privacy tags) so there is one config.
