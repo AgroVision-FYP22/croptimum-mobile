@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_local_ai/croptimum_local_ai.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'summary.dart';
@@ -21,6 +22,7 @@ const _crop = String.fromEnvironment('CROP');
 const _topic = String.fromEnvironment('TOPIC');
 const _aspect = String.fromEnvironment('ASPECT');
 const _dataset = String.fromEnvironment('DATASET');
+const _parityDir = String.fromEnvironment('PARITY_DIR');
 
 const _modelManifest = '../../ml/disease_classifier/manifest.json';
 const _checkList =
@@ -132,46 +134,122 @@ void main() {
       reason: 'a topic that is unknown or ambiguous is the only failure',
     );
     await _show(
-      'lookup-${_slug(_topic)}',
+      'lookup-${_slug(_topic)}-${_aspect.isEmpty ? 'all' : _slug(_aspect)}',
       result,
       await describeLookup(wiring, _topic, result),
     );
     expect(wiring.diagnostics.entries, isEmpty);
   });
 
-  test('the PlantVillage check images give their folder\'s class', () async {
+  test(
+    'every visual label of the model maps to a subject in the pack',
+    () async {
+      final wiring = need({});
+      if (wiring == null) return;
+
+      final visualLabels = wiring.manifest.labelToVisualLabel.values.toList();
+      final crops = await cropsForVisualLabels(wiring.knowledge, visualLabels);
+      expect(visualLabels, hasLength(15));
+      expect(crops, hasLength(15));
+      expect(crops.values.toSet(), Crop.values.toSet());
+      final coverage = await wiring.analyzer.coverage();
+      expect(
+        coverage.labelsByCrop.values.expand((labels) => labels).toSet(),
+        visualLabels.toSet(),
+      );
+    },
+  );
+
+  test('the PlantVillage check images give the expected class', () async {
     final wiring = need({'DATASET': _dataset});
     if (wiring == null) return;
 
-    final labels = {
-      for (final label in wiring.manifest.labels) label.toLowerCase(): label,
-    };
+    final manifest = wiring.manifest;
+    final cropOf = await cropsForVisualLabels(
+      wiring.knowledge,
+      manifest.labelToVisualLabel.values,
+    );
+    final references = _parityReferences();
+    stdout.writeln(
+      references == null
+          ? 'reference: the class folder, taken as the visual label, as the '
+                'M07 check does (PARITY_DIR not set)'
+          : 'reference: the Python int8 answer for each image, crop-masked, '
+                'from the M08 parity references',
+    );
+
     final lines = File(_checkList)
         .readAsLinesSync()
-        .where((l) => l.trim().isNotEmpty && !l.startsWith('#'));
-    var checked = 0;
+        .where((line) => line.trim().isNotEmpty && !line.startsWith('#'))
+        .toList();
+    var found = 0;
+    var differsFromFolder = 0;
     for (final line in lines) {
       final path = '$_dataset${Platform.pathSeparator}$line';
       if (!File(path).existsSync()) continue;
+      found++;
       final folder = line.split('/').first;
-      final label = labels[folder.toLowerCase()];
-      final expected = wiring.manifest.labelToVisualLabel[label];
-      expect(expected, isNotNull, reason: 'no label for $folder');
-      final subject = await wiring.knowledge.subjectForVisualLabel(expected!);
-      expect(subject, isNotNull, reason: 'no subject for $expected');
+      final crop = cropOf[folder];
+      expect(crop, isNotNull, reason: '$folder is not a visual label');
+
+      final String expected;
+      if (references == null) {
+        expected = folder;
+      } else {
+        final logits = references[line];
+        expect(logits, isNotNull, reason: 'no parity reference for $line');
+        expected = _topVisualLabel(logits!, crop!, manifest, cropOf);
+        if (expected != folder) differsFromFolder++;
+      }
 
       final result = await wiring.run('disease.identify', {
         'photo': ArtifactInput(await artifactForFile(path)),
-        'crop': TextInput(subject!.crop.wireName),
+        'crop': TextInput(crop!.wireName),
       });
       _expectValid(result);
       final payload = result.payload! as DiseasePayload;
       expect(payload.candidates.first.visualLabel, expected, reason: line);
-      checked++;
     }
-    stdout.writeln('check images matching their folder: $checked');
-    expect(checked, greaterThan(0), reason: 'no check image was found');
+    final missing = lines.length - found;
+    stdout.writeln(
+      'check images: ${lines.length} listed, $found found, $missing missing'
+      '${references == null ? '' : ', $differsFromFolder where Python differs from the folder'}',
+    );
+    expect(found, greaterThan(0), reason: 'no listed image is under DATASET');
   });
+}
+
+/// The Python int8 logits for each check image by path, or null when
+/// `PARITY_DIR` is not set.
+Map<String, List<int>>? _parityReferences() {
+  if (_parityDir.isEmpty) return null;
+  final json = jsonDecode(
+    File('$_parityDir/real.json').readAsStringSync(),
+  ) as Map<String, Object?>;
+  final result = <String, List<int>>{};
+  for (final item in json['check']! as List<Object?>) {
+    final entry = item! as Map<String, Object?>;
+    result[entry['path']! as String] = (entry['logits']! as List<Object?>)
+        .cast<int>();
+  }
+  return result;
+}
+
+/// The visual label with the highest logit among the labels of [crop]. The
+/// dequantisation is a rising line, so the raw int8 order is the same.
+String _topVisualLabel(
+  List<int> logits,
+  Crop crop,
+  VisionManifest manifest,
+  Map<String, Crop> cropOf,
+) {
+  int? best;
+  for (final (index, label) in manifest.labels.indexed) {
+    final visual = manifest.labelToVisualLabel[label];
+    if (visual == null || cropOf[visual] != crop) continue;
+    if (best == null || logits[index] > logits[best]) best = index;
+  }
+  return manifest.labelToVisualLabel[manifest.labels[best!]]!;
 }
 
 Crop _cropOrFail() => Crop.values.firstWhere(

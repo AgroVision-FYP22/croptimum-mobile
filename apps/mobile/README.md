@@ -28,7 +28,8 @@ Inputs are given with `--dart-define`:
 | `PACK_DIR` | Folder with the built pack and its `manifest.json`. Default `../../knowledge_packs/build/disease` (relative to `apps/mobile`) |
 | `PHOTO`, `CROP` | Identify: a `.jpg`, `.png` or `.webp` file, or a folder of them, and `tomato`, `potato` or `capsicum` |
 | `TOPIC`, `CROP`, `ASPECT` | Lookup: a disease name or alias, the crop and, optionally, `symptoms`, `cause`, `control`, `prevention` or `all` |
-| `DATASET` | Optional. The PlantVillage folder; the 20 images in `ml/disease_classifier/file_lists/preprocess_check.txt` must then give their folder's class |
+| `DATASET` | Optional. The PlantVillage folder, e.g. `E:\croptimum-disease-agent\data\images\PlantVillage`. The 20 images in `ml/disease_classifier/file_lists/preprocess_check.txt` are then identified and compared with the expected class. The run prints how many are listed, found and missing, and fails if none is found |
+| `PARITY_DIR` | Optional, with `DATASET`. The M08 parity references, e.g. `D:\Projects\croptimum-artifacts\m08\parity` (made as the `croptimum_local_ai` README says). The expected class is then Python's int8 answer for each image, crop-masked, so the check shows the phone pipeline matches Python. Without it the expected class is the image's folder name taken as the visual label, as `ml/disease_classifier/verify.py` does. The output says which reference was used |
 
 On Windows the LiteRT plugin does not find its library in a pub workspace, so first point `TFLITE_LIB_PATH` at it (the `flutter_litert` version is the one in `pubspec.lock`):
 
@@ -48,7 +49,13 @@ Look up a topic:
 flutter test test/disease_check --run-skipped --tags disease_check --dart-define=MODEL_DIR=D:\Projects\croptimum-artifacts\m07\converted --dart-define=TOPIC="early blight" --dart-define=CROP=tomato --dart-define=ASPECT=symptoms
 ```
 
-Each run prints a summary and writes it, with the full `TaskResult` JSON, to `apps/mobile/build/disease_check/` (ignored by git). The summary shows the gate, the top three candidates with scores and display names, each guidance claim with its source and page, and the gaps. Scores are rankings from an uncalibrated public model, so every identify result is `partial` with the gap `disease.uncalibrated_scores`. Don't commit photos, models, packs or output.
+Check the 20 PlantVillage images against Python's answers:
+
+```powershell
+flutter test test/disease_check --run-skipped --tags disease_check --dart-define=MODEL_DIR=D:\Projects\croptimum-artifacts\m07\converted --dart-define=DATASET=E:\croptimum-disease-agent\data\images\PlantVillage --dart-define=PARITY_DIR=D:\Projects\croptimum-artifacts\m08\parity
+```
+
+Each identify or lookup run prints a summary and writes it, with the full `TaskResult` JSON, to `apps/mobile/build/disease_check/` (ignored by git). The file name holds the photo name, or the topic and the aspect (`all` when none is given). The summary shows the gate, the top three candidates with scores and display names, each guidance claim with its source and page, and the gaps. Scores are rankings from an uncalibrated public model, so every identify result is `partial` with the gap `disease.uncalibrated_scores`. Don't commit photos, models, packs or output.
 
 ## Running the app
 

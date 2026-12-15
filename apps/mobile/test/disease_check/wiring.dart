@@ -77,11 +77,10 @@ final class DiseaseWiring {
     );
     try {
       final knowledge = SqliteDiseaseKnowledge(pack);
-      final crops = <String, Crop>{};
-      for (final label in manifest.labelToVisualLabel.values) {
-        final subject = await knowledge.subjectForVisualLabel(label);
-        if (subject != null) crops[label] = subject.crop;
-      }
+      final crops = await cropsForVisualLabels(
+        knowledge,
+        manifest.labelToVisualLabel.values,
+      );
       final analyzer = TfliteLeafImageAnalyzer(
         manifest: manifest,
         cropByVisualLabel: crops,
@@ -171,6 +170,33 @@ final class DiseaseWiring {
     await _engine.close();
     _pack.close();
   }
+}
+
+/// The crop of each of [visualLabels], from the pack.
+///
+/// Throws [StateError] naming every label the pack has no subject for. A model
+/// that scores a class the pack can't explain must not start silently with
+/// that class left out of its crop.
+Future<Map<String, Crop>> cropsForVisualLabels(
+  DiseaseKnowledge knowledge,
+  Iterable<String> visualLabels,
+) async {
+  final crops = <String, Crop>{};
+  final unmapped = <String>[];
+  for (final label in visualLabels) {
+    final subject = await knowledge.subjectForVisualLabel(label);
+    if (subject == null) {
+      unmapped.add(label);
+    } else {
+      crops[label] = subject.crop;
+    }
+  }
+  if (unmapped.isNotEmpty) {
+    throw StateError(
+      'the pack has no subject for the visual labels: ${unmapped.join(', ')}',
+    );
+  }
+  return crops;
 }
 
 /// Photos by path: an artifact's `id` is the file's path.
