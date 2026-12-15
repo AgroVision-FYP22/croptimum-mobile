@@ -2,6 +2,7 @@ import 'package:croptimum_agent_runtime/croptimum_agent_runtime.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'disease_gaps.dart';
+import 'disease_port_rules.dart';
 import 'evidence_builder.dart';
 
 /// Answers "tell me about disease X on crop Y" from the disease knowledge pack.
@@ -180,7 +181,7 @@ final class _Execution {
       if (error.code == PortErrorCode.invalidArgument) {
         _report('port_invalid_argument', error, stack);
       }
-      return _stopped(_Stop(TaskError(_codeFor(error.code))));
+      return _stopped(_Stop(TaskError(taskErrorCodeFor(error.code))));
     } catch (error, stack) {
       if (_context.cancellation.isCancelled) return _cancelled();
       _report('unexpected_exception', error, stack);
@@ -221,7 +222,14 @@ final class _Execution {
         limit: DiseaseLookupWorker.passageLimit,
       ),
     );
-    _checkPassages(passages, subject, inputs.crop, sections);
+    final valid = passagesAreValid(
+      passages,
+      subjectId: subject.subjectId,
+      crop: inputs.crop,
+      sections: sections,
+      limit: DiseaseLookupWorker.passageLimit,
+    );
+    if (!valid) throw _badResult();
     _checkLimits();
 
     if (passages.isEmpty) {
@@ -299,42 +307,10 @@ final class _Execution {
     }
   }
 
-  /// Rejects data the port should never return, since the pack is untrusted
-  /// input like any other.
-  void _checkPassages(
-    List<Passage> passages,
-    Subject subject,
-    Crop crop,
-    List<GuidanceSection> sections,
-  ) {
-    if (passages.length > DiseaseLookupWorker.passageLimit) throw _badResult();
-    final seen = <String>{};
-    var lastSection = -1;
-    for (final passage in passages) {
-      final section = sections.indexOf(passage.section);
-      final valid =
-          passage.subjectId == subject.subjectId &&
-          passage.crop == crop &&
-          section >= lastSection &&
-          section >= 0 &&
-          passage.body.trim().isNotEmpty &&
-          seen.add(passage.passageId);
-      if (!valid) throw _badResult();
-      lastSection = section;
-    }
-  }
-
   _Stop _topicRejected(String gap) =>
       _Stop(TaskError(TaskErrorCode.invalidInput, field: 'topic'), gaps: [gap]);
 
   _Stop _badResult() => _Stop(TaskError(TaskErrorCode.badResult));
-
-  static TaskErrorCode _codeFor(PortErrorCode code) => switch (code) {
-    PortErrorCode.unavailable => TaskErrorCode.unavailable,
-    PortErrorCode.corrupt => TaskErrorCode.badResult,
-    PortErrorCode.timeout => TaskErrorCode.timeout,
-    PortErrorCode.invalidArgument => TaskErrorCode.interrupted,
-  };
 
   /// A caller that cancelled wants no error from a port that failed meanwhile.
   TaskResult _cancelled() =>
