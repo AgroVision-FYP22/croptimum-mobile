@@ -179,3 +179,15 @@ What the real pack holds limits identify: it has only a few passages per disease
 
 - `apps/mobile/test/disease_check/wiring.dart` is the composition to move into `lib/app/`: it checks the model file against its manifest hash, builds `cropByVisualLabel` by asking the pack for each manifest label, registers both workers and seals the registry.
 - The scores are rankings; do not show them to the user as percentages.
+
+## Review fixes (15 December 2026)
+
+Where these differ from the notes above, these apply.
+
+- **Unmapped labels:** the app wiring now fails with a `StateError` naming every visual label the pack has no subject for, instead of leaving it out. `wiring_test.dart` covers it, and the check test asserts that all 15 visual labels map and cover the three crops.
+- **Check-image reference:** with `PARITY_DIR` (the M08 parity references), the expected class is Python's int8 answer for each image, crop-masked, so the check shows that the phone pipeline matches Python. Without it the expected class is the folder name taken as the visual label, as `verify.py` does, and the check fails for a folder that is not a visual label. The output says which reference was used and how many listed images were found and missing; the check fails if `DATASET` is set and none is found. On the host both references give 20 of 20, and Python differs from the folder on none.
+- **Registration:** the doc comment of `registerDiseaseWorkers` says that a refusal of identify leaves lookup registered, and that registration runs once at startup, where a failure aborts setup.
+- **Lookup output:** the file name now holds the aspect (`all` when none is given).
+- **Poor photos:** a degraded photo adds the gap `disease.photo_quality_low` after `disease.low_confidence`, whatever the gate. A rejected photo has no such gap, since nothing was classified.
+- **Unsure pest:** an `uncertain` answer whose top candidate is a pest adds `disease.pest_suspected`. The `pestSuspected` flag stays for accepted answers. An out-of-scope answer adds neither.
+- **Cancellation:** the worker's doc comment says that a cancellation during `assess` or `classify` takes effect after the call returns, because the analyzer port takes no cancellation token; the scores are then discarded.
