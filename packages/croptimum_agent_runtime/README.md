@@ -2,7 +2,9 @@
 
 Own shared worker integration, capability resolution and the Tool Host.
 
-**Implemented:** the Agent Registry. **Planned:** the Tool Host.
+**Implemented:** the Agent Registry and the `DiagnosticSink` interface. **Planned:** the Tool Host.
+
+`DiagnosticSink` (in `lib/src/diagnostics/`) is where workers report unexpected failures. A `DiagnosticEntry` names the component, an event code and the error's type, never its message, so it holds no user content. Workers receive a sink through their constructor and the app supplies the implementation.
 
 ## Agent Registry
 
