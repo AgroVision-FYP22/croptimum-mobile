@@ -9,10 +9,16 @@ environment:
 resolution: workspace
 
 dependencies:
+  croptimum_agent_runtime: ^0.1.0
+  croptimum_agents: ^0.1.0
+  croptimum_contracts: ^0.1.0
+  croptimum_knowledge: ^0.1.0
+  croptimum_local_ai: ^0.1.0
   flutter:
     sdk: flutter
 
 dev_dependencies:
+  crypto: ^3.0.8
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
