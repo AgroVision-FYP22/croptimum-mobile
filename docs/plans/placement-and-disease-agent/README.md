@@ -136,7 +136,7 @@ Specs marked **detailed** are ready to implement. Specs marked **outline** must 
 | M07 | Public model selection and conversion | ml (Python) | M00 | [detailed](milestones/M07-public-model.md) | done |
 | M08 | Vision runtime | local_ai | M03, M07 | [detailed](milestones/M08-vision-runtime.md) | done |
 | M09 | `disease.identify` worker | agents | M06, M08 (fakes allow starting after M06) | [detailed](milestones/M09-disease-identify.md) | not started |
-| M10 | Resource types and Mode Resolver | contracts, orchestration | M01 | [detailed](milestones/M10-mode-resolver.md) | not started |
+| M10 | Resource types and Mode Resolver | contracts, orchestration | M01 | [detailed](milestones/M10-mode-resolver.md) | done |
 | M11 | Placement foundations and logging | orchestration | M02, M10 | [detailed](milestones/M11-placement-foundations.md) | not started |
 | M12 | Cost estimates and profile store | orchestration | M11 | [outline](milestones/M12-M16-outlines.md#m12) | not started |
 | M13 | Lookahead search | orchestration, evaluation | M12 | [outline](milestones/M12-M16-outlines.md#m13) | not started |
