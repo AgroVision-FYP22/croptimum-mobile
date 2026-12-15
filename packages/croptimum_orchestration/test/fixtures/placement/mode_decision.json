@@ -20,8 +20,8 @@
     "thermal": "none",
     "availableMemoryBytes": 4000000000,
     "link": "up",
-    "rttMsEwma": 100.0,
-    "failureRateEwma": 0.01
+    "rttMs": 100,
+    "failureRate": 0.01
   },
   "requestProfile": {
     "hasImage": true,

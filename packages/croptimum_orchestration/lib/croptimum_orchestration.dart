@@ -7,6 +7,7 @@ export 'src/placement/gates.dart';
 export 'src/placement/implementation_option.dart';
 export 'src/placement/log/jsonl_file_sink.dart';
 export 'src/placement/log/log_records.dart';
+export 'src/placement/log/log_snapshot.dart';
 export 'src/placement/log/placement_log_sink.dart';
 export 'src/placement/mode/execution_mode_resolver.dart';
 export 'src/placement/mode/mode_config.dart';

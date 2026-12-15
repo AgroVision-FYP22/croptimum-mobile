@@ -6,12 +6,14 @@ import '../mode/request_profile.dart';
 import '../placement_decision.dart';
 import '../placement_plan.dart';
 import '../replan_trigger.dart';
+import 'log_snapshot.dart';
 
 /// One line of the run log (decisions D4 to D6).
 ///
 /// Every record has `type`, `v`, `at` and `runId`. Durations are whole
-/// milliseconds (microseconds for search time), energy is millijoules and
-/// sizes are bytes. A value that is not known is left out, never written as
+/// milliseconds (microseconds for search time), energy is millijoules, sizes
+/// are bytes and rates are bytes per second. The ratios `batteryLevel` and
+/// `failureRate` stay 0 to 1 decimals (see [LogSnapshot]). A value that is not known is left out, never written as
 /// zero. Records hold no user text, photos, exact locations or tokens.
 sealed class LogRecord {
   /// Stamps a record made at [at] in the run [runId].
@@ -88,7 +90,7 @@ final class ModeDecisionRecord extends LogRecord {
     'needsConsent': decision.needsConsent,
     'reasonCodes': decision.reasonCodes,
     'warnings': decision.capabilityWarnings,
-    'snapshot': snapshot.toJson(),
+    'snapshot': LogSnapshot.toJson(snapshot),
     'requestProfile': requestProfile.toJson(),
     'configVersion': configVersion,
   };
@@ -155,7 +157,7 @@ final class PlacementDecisionRecord extends LogRecord {
     'mode': mode.wireName,
     'policy': policy,
     'configVersion': configVersion,
-    'snapshot': snapshot.toJson(),
+    'snapshot': LogSnapshot.toJson(snapshot),
     'budgets': budgets.toJson(),
     'plansEvaluated': plan.plansEvaluated,
     'searchUs': searchUs,

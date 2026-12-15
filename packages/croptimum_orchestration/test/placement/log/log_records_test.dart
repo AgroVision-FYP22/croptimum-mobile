@@ -89,6 +89,87 @@ void main() {
     });
   });
 
+  group('the logged snapshot', () {
+    final full = ResourceSnapshot(
+      takenAt: DateTime.utc(2026, 12, 15, 9),
+      batteryLevel: 0.42,
+      charging: false,
+      batterySaver: true,
+      thermal: ThermalLevel.moderate,
+      thermalHeadroom: 0.7,
+      availableMemoryBytes: 1500000000,
+      lowMemory: false,
+      link: LinkState.degraded,
+      metered: true,
+      rttMsEwma: 123.6,
+      failureRateEwma: 0.25,
+      upKbpsEstimate: 800,
+      downKbpsEstimate: 4000.4,
+    );
+
+    test('has whole-number units, with ratios kept as 0 to 1 decimals', () {
+      final json = LogSnapshot.toJson(full);
+      expect(json.keys.toSet(), {
+        'takenAt',
+        'batteryLevel',
+        'charging',
+        'batterySaver',
+        'thermal',
+        'thermalHeadroom',
+        'availableMemoryBytes',
+        'lowMemory',
+        'link',
+        'metered',
+        'rttMs',
+        'failureRate',
+        'upBps',
+        'downBps',
+      });
+      expect(json['rttMs'], 124);
+      expect(json['upBps'], 100000);
+      expect(json['downBps'], 500050);
+      expect(json['availableMemoryBytes'], 1500000000);
+      for (final key in ['rttMs', 'upBps', 'downBps', 'availableMemoryBytes']) {
+        expect(json[key], isA<int>(), reason: key);
+      }
+      expect(json['batteryLevel'], 0.42);
+      expect(json['failureRate'], 0.25);
+      expect(json['thermalHeadroom'], 0.7);
+      expect(json['takenAt'], '2026-12-15T09:00:00.000Z');
+    });
+
+    test('does not use the contract field names for rates', () {
+      final json = LogSnapshot.toJson(full);
+      for (final key in [
+        'rttMsEwma',
+        'failureRateEwma',
+        'upKbpsEstimate',
+        'downKbpsEstimate',
+      ]) {
+        expect(json.containsKey(key), isFalse, reason: key);
+      }
+    });
+
+    test(
+      'omits unknown readings and writes only takenAt when nothing is known',
+      () {
+        expect(
+          LogSnapshot.toJson(
+            ResourceSnapshot(takenAt: DateTime.utc(2026, 12, 15)),
+          ).keys,
+          ['takenAt'],
+        );
+      },
+    );
+
+    test('both records that carry a snapshot use it', () {
+      final json = _blockedRecord().toJson()['snapshot']! as Map;
+      expect(json.containsKey('rttMs'), isTrue);
+      expect(json.containsKey('rttMsEwma'), isFalse);
+      expect((sampleModeRecord().toJson()['snapshot']! as Map)['rttMs'], 100);
+    });
+  });
+
   group('mode_decision', () {
     test('omits the mode when none is feasible, and keeps the reasons', () {
       final record = ModeDecisionRecord(
