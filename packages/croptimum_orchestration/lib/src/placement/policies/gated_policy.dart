@@ -28,8 +28,13 @@ abstract class GatedPolicy implements PlacementPolicy {
   static String cachedEvidenceConcession(String taskId) =>
       'cached_evidence:$taskId';
 
+  /// Binding constraint when the turn's Mobile mode removed the policy's first
+  /// choice, which was a cloud option. The mode decided it, not a resource.
+  static const String modeMobile = 'mode_mobile';
+
   /// Binding constraint when a gate removed the policy's first choice.
-  static String gateConstraint(GateCode gate) => 'gate:${gate.wireName}';
+  static String gateConstraint(GateCode gate) =>
+      gate == GateCode.modeForbids ? modeMobile : 'gate:${gate.wireName}';
 
   /// Limits and thresholds applied.
   final PlacementConfig config;

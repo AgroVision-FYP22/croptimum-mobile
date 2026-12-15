@@ -197,6 +197,7 @@ void main() {
   group('battery_critical', () {
     final cases = <(double?, bool?, bool)>[
       (0.11, false, true),
+      (0.11, null, true),
       (0.10, false, false),
       (0.05, false, false),
       (0.05, true, true),

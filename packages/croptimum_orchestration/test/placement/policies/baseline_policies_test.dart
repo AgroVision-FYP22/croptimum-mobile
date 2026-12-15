@@ -256,7 +256,7 @@ void main() {
     test('AlwaysCloud blocks everything and says the mode forbids it', () {
       final plan = rig.wrap(AlwaysCloud(hybridConfig)).plan(context);
       expect(plan.blockedTaskIds, ['t1', 't2', 't3']);
-      expect(plan.bindingConstraint, 'gate:mode_forbids');
+      expect(plan.bindingConstraint, 'mode_mobile');
       expect(
         [for (final r in plan.rejections['t1']!) r.gate],
         [GateCode.modeForbids],
@@ -271,7 +271,7 @@ void main() {
           'commit': ['t1:local', 't2:local'],
           'tentative': ['t3:local'],
           'blocked': <String>[],
-          'binding': 'gate:mode_forbids',
+          'binding': 'mode_mobile',
         });
       },
     );

@@ -14,7 +14,21 @@ import 'task_graph_view.dart';
 /// are unknown until M12.
 final class PlacementOptionsBuilder {
   /// Creates a builder that reads candidates from [registry].
-  PlacementOptionsBuilder({required this._registry, required this._config});
+  ///
+  /// Throws [ArgumentError] if [config] lacks an operation the registry holds,
+  /// so a missing entry fails at startup and not in the middle of a turn.
+  /// Construct it after the registry is sealed.
+  PlacementOptionsBuilder({required this._registry, required this._config}) {
+    final missing = [
+      for (final signature in _registry.operationCatalog())
+        if (!_config.operations.containsKey(signature.op)) signature.op,
+    ];
+    if (missing.isNotEmpty) {
+      throw ArgumentError(
+        'the placement config has no entry for: ${missing.join(', ')}',
+      );
+    }
+  }
 
   final AgentRegistry _registry;
   final PlacementConfig _config;

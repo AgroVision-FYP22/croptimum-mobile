@@ -160,17 +160,43 @@ void main() {
       );
     });
 
-    test('an operation the config does not know is an error', () {
-      final builder = builderFor([impl('crop.rotate', ExecutionSite.local)]);
-      expect(
-        () => builder.build(
-          graph: graphOf({'t1': 'crop.rotate'}),
-          mode: ExecutionMode.hybrid,
-          carriedData: const {},
-        ),
-        throwsArgumentError,
-      );
-    });
+    test(
+      'fails at construction when the config lacks a registered operation',
+      () {
+        final registry = placementRegistry([
+          impl('crop.rotate', ExecutionSite.local),
+          impl('disease.lookup', ExecutionSite.local),
+          impl('crop.yield', ExecutionSite.cloud),
+        ]);
+        expect(
+          () => PlacementOptionsBuilder(registry: registry, config: config),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains('crop.rotate'),
+                contains('crop.yield'),
+                isNot(contains('disease.lookup')),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'an operation in the graph that the registry lacks yields no options',
+      () {
+        final options =
+            builderFor([impl('disease.lookup', ExecutionSite.local)]).build(
+              graph: graphOf({'t1': 'soil.profile'}),
+              mode: ExecutionMode.hybrid,
+              carriedData: const {},
+            );
+        expect(options, {'t1': isEmpty});
+      },
+    );
 
     test('the same inputs give the same options', () {
       final builder = builderFor([
