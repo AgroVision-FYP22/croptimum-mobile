@@ -18,7 +18,7 @@ One contributor owns five components: the Disease agent (with its image classifi
 | D2 | JSON field names are `camelCase`. Enum values on the wire are `snake_case` strings (`out_of_scope`, `rate_limited`), as in [runtime.md](../contracts/runtime.md). |
 | D3 | `toJson` / `fromJson` are hand-written, no code generation. Decoders are strict (see the plan's [conventions](../plans/placement-and-disease-agent/conventions.md)). Absent optional fields are omitted, never written as `null`. |
 | D4 | Logs are JSON Lines: one object per line, one file per run, behind an interface so SQLite can replace the writer later. |
-| D5 | Log units are whole numbers: milliseconds, bytes, millijoules. The simulator converts to s, KB, J. |
+| D5 | Log units are whole numbers: milliseconds, bytes, millijoules; rates are bytes per second (`rttMs`, `upBps`, `downBps`). The simulator converts to s, KB, J. Ratios from 0 to 1 (`batteryLevel`, `failureRate`) stay decimals, because a whole number would lose them. This is the only exception. |
 | D6 | Turn, attempt and request IDs are random UUID v4 strings. Task IDs are `t1`, `t2`… Timestamps are UTC RFC 3339 with milliseconds. Durations use a monotonic clock. |
 | D7 | Contracts start minimal: only fields the components in the plan need. Input digests and read versions from runtime.md are added when the Executor needs them. |
 | D8 | The owner of the plan drafts the shared contracts; the team reviews them before other packages depend on them. |
