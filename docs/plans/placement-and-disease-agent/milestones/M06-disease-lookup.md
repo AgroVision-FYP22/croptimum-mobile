@@ -108,6 +108,16 @@ Where the spec left something open:
 - **Excerpts:** lengths count UTF-16 units, as the contracts do, and the `…` counts inside the 512. A cut falls at the last sentence end (`.`, `!` or `?` followed by whitespace) or line break that fits, so `2.5` is not a sentence end. A single long sentence is cut where the limit falls, never inside a surrogate pair.
 - **Evidence IDs:** `e1`, `e2`… and claims `c1`, `c2`… in the order the passages arrive. `GuidancePayload.sections` lists the sections of the returned passages, in first-seen order.
 
+## Review fixes (15 December 2026)
+
+Where these differ from the notes above, these apply.
+
+- **Another operation:** a request whose `correlation.op` is not `disease.lookup` fails as `unsupported` (conventions.md section 4), with `field: correlation.op`, whatever else is wrong with it. `validateRequest` still lists it as the issue `wrong_operation`. M09 follows the same rule for its own operation.
+- **Cancellation first:** when a port throws, or any other exception escapes, after cancellation was requested, the result is `cancelled`. Nothing is reported to the sink, since the caller no longer wants the outcome.
+- **Limits only between calls:** the deadline and cancellation are checked before and after each port call, never during one, because `DiseaseKnowledge` takes no timeout and no token. A slow call runs to its end first. That is acceptable for the local SQLite reader. The worker's doc comment says so. M09's analyzer does take a timeout, so M09 passes the remaining time to it.
+- **Blank topic:** a topic that is empty after trimming whitespace is the issue `invalid_value` on `inputs.topic`, and `invalid_input` with `field: topic` when executed. A topic with surrounding whitespace is accepted as given.
+- **Pack identity:** `packInfo().packId` must be `croptimum.disease`. Any other value is `bad_result`, returned before any lookup, with the plain version string, since the pack's version is not trusted either.
+
 ### For M09
 
 - `EvidenceBuilder(PackInfo)` assigns evidence and claim IDs in order. `addPassage` and `addDistinction` return the claim. The builder cannot add the model evidence, which has `kind: model`. M09 needs to add a way to place it, or give it an ID the builder will not reach, such as `m1`, so the two cannot collide.
