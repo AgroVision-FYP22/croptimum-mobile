@@ -3,3 +3,4 @@ library;
 
 export 'src/planner/planner.dart';
 export 'src/plan_validation/plan_validator.dart';
+export 'src/dependency_engine/dependency_engine.dart';
