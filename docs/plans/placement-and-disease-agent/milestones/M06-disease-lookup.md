@@ -89,3 +89,28 @@ Port exceptions map as in conventions.md section 4. `producedAt` from the contex
 
 - `feat(agents): add deterministic disease lookup worker`
 - `test(agents): cover disease lookup failure paths`
+
+## Notes from implementation (15 December 2026)
+
+Settled with the plan owner, for points the spec left open:
+
+- **Port errors:** `unavailable` is `unavailable`, `timeout` is `timeout`, `corrupt` is `bad_result` and `invalid_argument` is `interrupted`. Only `invalid_argument` is reported to the diagnostic sink, since it means the worker passed a bad value. M09 uses the same mapping.
+- **Diagnostic sink:** `DiagnosticSink` and `DiagnosticEntry` are in `croptimum_agent_runtime/lib/src/diagnostics/` and exported. Workers take the sink through their constructor; M09 and M11 use this one. An entry holds the component, an event code, the request ID, the error's type name and the stack trace, never the message, so it carries no user text. It may move to `croptimum_contracts` later.
+
+Where the spec left something open:
+
+- **Order of port calls:** `packInfo()`, then `resolve()`, then `passages()`. Cancellation and the deadline are checked before and after each call, and once more before the result is built. Cancellation wins when both hold.
+- **`field` in `invalid_input`:** the port name (`topic`, `crop`, `aspect`) when a port is at fault, otherwise the issue path (`correlation.op`). A request with several problems names the first. Issue paths are `inputs.<port>`, with codes `wrong_operation`, `unknown_port`, `missing_input`, `wrong_input_type` and `invalid_value`.
+- **Version string:** the capability's `implementationVersion` is `disease.lookup.local.v1`. A result adds `+<packVersion>` once the pack has answered, so a validation failure or a failed `packInfo()` carries the plain form.
+- **Unreviewed pack:** `disease.unreviewed_source` is added only when passages are cited, as in M09. A result with no passages has just `disease.no_guidance`.
+- **Untrusted port data:** the worker returns `bad_result` for a passage about another subject or crop, one from a section that was not requested, sections out of the requested order, a repeated passage ID, more than three passages, a blank body, or a resolved subject of another crop.
+- **Pests:** a pest subject is looked up like a disease. Only a healthy class is refused.
+- **Excerpts:** lengths count UTF-16 units, as the contracts do, and the `…` counts inside the 512. A cut falls at the last sentence end (`.`, `!` or `?` followed by whitespace) or line break that fits, so `2.5` is not a sentence end. A single long sentence is cut where the limit falls, never inside a surrogate pair.
+- **Evidence IDs:** `e1`, `e2`… and claims `c1`, `c2`… in the order the passages arrive. `GuidancePayload.sections` lists the sections of the returned passages, in first-seen order.
+
+### For M09
+
+- `EvidenceBuilder(PackInfo)` assigns evidence and claim IDs in order. `addPassage` and `addDistinction` return the claim. The builder cannot add the model evidence, which has `kind: model`. M09 needs to add a way to place it, or give it an ID the builder will not reach, such as `m1`, so the two cannot collide.
+- A distinction is cited with the locator `distinction:<subjectA>:<subjectB>`, in the order the pack returned them.
+- `DiseaseGaps` already holds all the codes M09 needs except `disease.uncalibrated_scores`, which M09 adds.
+- `registerDiseaseWorkers(registry, knowledge:, diagnostics:)` is the one place M09 extends. M09 will also need the analyzer.
