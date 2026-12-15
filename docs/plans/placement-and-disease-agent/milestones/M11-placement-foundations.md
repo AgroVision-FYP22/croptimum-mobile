@@ -97,3 +97,32 @@ Every record has `type`, `v: 1`, `at` (UTC) and `runId`. The app supplies the lo
 - `feat(orchestration): add placement types, config and feasibility gates`
 - `feat(orchestration): add baseline placement policies`
 - `feat(orchestration): log mode, placement and task outcome records`
+
+## Notes from implementation (15 December 2026)
+
+Types added beyond the file table, because the gates and the log need them:
+
+- `OptionEstimate.peakMemoryBytes` (the memory gate; unknown until M12's profile store). Estimates are whole numbers in the log units.
+- `ImplementationOption.availability` and `sensitiveData`. `exposesSensitiveData` is a getter. The privacy gate checks each kind (`photo`, `location`, `history`) against the `SharingPolicy`.
+- `PlacementContext.epoch`, `sharing` and `evidenceAge` (by task; a missing entry means unknown). Ready and fixed task IDs come from `TaskGraphView` only. A Cloud-mode context is refused (A6.8).
+- `PlacementPlan.rejections` (every option a gate removed, by task) and `plansEvaluated`; small `PlanEstimate` and `RunnerUp` types that stay null until M12 and M13.
+- `SensitiveData`, `GateCode` and `ReplanTrigger` enums with wire names.
+
+Decisions:
+
+- **Gate order:** the first failing gate wins, in the order of the spec table: `mode_forbids`, readiness, then `memory`, `thermal`, `battery_critical`, `stale_evidence` for a local option, or `gateway_not_configured`, link, `privacy` for a cloud one. `GateRejection.detail` is a short stable code (`unknown_reading`, `above_limit`, a data kind for `privacy`, the Registry reason for `not_ready`).
+- **Readiness reasons:** `model_missing` and `pack_missing` are reserved availability reasons that the caller of `AgentRegistry.setAvailability` must use for a local implementation. Anything else gives `not_ready`. Documented in the placement README.
+- **Unknown readings:** never pass, as specified, with these literal readings of the table: an unknown peak memory does not reject; unknown free memory rejects `slm` and `vision` options only; unknown thermal rejects `slm` and `vision` options; unknown battery rejects unless charging is known to be true; unknown evidence age rejects a local option whose operation has a freshness limit.
+- **Link gate:** `up` checks RTT and failure rate; `degraded` passes only if a deadline is set and the option's p90 latency fits the time left (otherwise `link_slow`); `down`, `recovering` and unknown give `link_down`.
+- **Baselines:** each returns its options in order of preference and the first one that passes the gates wins. `StaticRules` prefers the cloud for a battery below `staticRules.lowBatteryLevel` while known not to be charging, or for a task whose local option is on the `vision` lane, and otherwise local; the other site is the fallback. `bindingConstraint` is `gate:<code>`, `policy_rule` or `no_options`. A task whose only options are on a site the policy never uses (for example `AlwaysLocal` with only a cloud implementation) is blocked with no rejections and `policy_rule`.
+- **Descendants of a blocked task** are not marked blocked; the Dependency Engine tracks that.
+- **One config source (M10 note):** `PlacementConfig.modeConfig` derives `datedLiveDataOps` from `freshness.cachedAllowedWithFlag` and `locationOps` from each operation's `sensitiveInputs`. The file lists `soil.profile` as a location operation, so the derived set is `{weather.forecast, soil.profile}`; `ModeConfig`'s own defaults still hold only `weather.forecast`. `ModeConfig.requiredMemoryBytes` is shared by the resolver and the memory gate.
+- **Config file layout:** per-operation objects (`criticality`, `qualityFloor`, `sensitiveInputs`, optional `freshness`) under `operations`, gate limits under `limits`. It also holds `coverageMin` and `staticRules.lowBatteryLevel`. `maxTasks` (8) and `searchTimeLimitMs` (50) are stored and exposed, not enforced here. Quality floors other than disease's 0.6 are placeholders; nothing reads them yet.
+- **Logging:** `PlacementTelemetry.recordPlacement(policy, context, plan, searchUs)` takes the search time from the caller, because the policies read no clock. `RequestProfile.toJson` was added for the mode record. `JsonlFileSink` uses asynchronous I/O (no isolate), serialises batches on one future chain, and reports failures on a single-subscription `errors` stream, so a failure before the app listens is kept. A failed batch is dropped and `flush()` still completes. Golden fixtures for the three records are in `test/fixtures/placement/`.
+- **B7 logging check:** a test plans every policy over registrations, modes, gateway settings and snapshots and asserts one complete `placement_decision` record per call. A seeded randomized test (seed 20261215) checks that no chosen option is gated and that only ready tasks are committed.
+
+Still open (not for the review to settle, for the plan owner):
+
+- Share `TaskGraphView` with the Executor and Dependency Engine owners (README section 9).
+- Confirm `maxTasks` 8 with the plan-validation owner (C2).
+- `README.md` status table and the `m11-done` tag follow the review.
