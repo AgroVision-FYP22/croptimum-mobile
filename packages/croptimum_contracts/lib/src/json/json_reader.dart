@@ -86,13 +86,13 @@ final class JsonReader {
   }
 
   /// A required finite number.
-  double requireDouble(String key, {double? min, double? max}) {
-    final value = requireValue(key);
-    if (value is! num) fail(key, 'expected a number');
-    if (!value.isFinite) fail(key, 'must be finite');
-    if (min != null && value < min) fail(key, 'must be at least $min');
-    if (max != null && value > max) fail(key, 'must be at most $max');
-    return value.toDouble();
+  double requireDouble(String key, {double? min, double? max}) =>
+      _asDouble(requireValue(key), key, min, max);
+
+  /// A finite number that may be absent.
+  double? optionalDouble(String key, {double? min, double? max}) {
+    final value = optionalValue(key);
+    return value == null ? null : _asDouble(value, key, min, max);
   }
 
   /// A required boolean.
@@ -116,6 +116,15 @@ final class JsonReader {
   /// A required enum, decoded by its `fromWire`.
   T requireEnum<T>(String key, T Function(String wire, String path) fromWire) =>
       fromWire(requireString(key), pathOf(key));
+
+  /// An enum that may be absent, decoded by its `fromWire`.
+  T? optionalEnum<T>(
+    String key,
+    T Function(String wire, String path) fromWire,
+  ) {
+    final value = optionalString(key);
+    return value == null ? null : fromWire(value, pathOf(key));
+  }
 
   /// A required nested object.
   T requireObject<T>(String key, T Function(JsonReader r) decode) =>
@@ -198,6 +207,14 @@ final class JsonReader {
     if (min != null && value < min) fail(key, 'must be at least $min');
     if (max != null && value > max) fail(key, 'must be at most $max');
     return value;
+  }
+
+  double _asDouble(Object value, String key, double? min, double? max) {
+    if (value is! num) fail(key, 'expected a number');
+    if (!value.isFinite) fail(key, 'must be finite');
+    if (min != null && value < min) fail(key, 'must be at least $min');
+    if (max != null && value > max) fail(key, 'must be at most $max');
+    return value.toDouble();
   }
 
   DateTime _asTimestamp(Object value, String key) {

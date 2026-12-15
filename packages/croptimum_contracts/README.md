@@ -7,7 +7,8 @@ Start here for types that cross package boundaries. It is plain Dart with no dep
 | Folder under `lib/src/` | Types |
 |---|---|
 | `json/` | `JsonReader`, `JsonWrite`, `DecodeException` |
-| `execution/` | `ExecutionMode`, `ExecutionSite`, `Clock`, `SystemClock`, `Deadline`, `CancellationSource`, `CancellationToken` |
+| `execution/` | `ExecutionMode`, `ModePreference`, `ExecutionSite`, `UserExecutionSettings`, `SharingPolicy`, `ModeDecision`, `Clock`, `SystemClock`, `Deadline`, `CancellationSource`, `CancellationToken` |
+| `resources/` | `ResourceSnapshot`, `ThermalLevel`, `LinkState` |
 | `workflow/` | `JudgeDecision` |
 | `domain/` | `Crop` |
 | `domain/disease/` | `DiseasePayload`, `GuidancePayload`, `Candidate`, `DiseaseGate`, `NeedsInput`, `GuidanceSection`, `LookupAspect`, `diseasePayloadDecoders` |
@@ -27,7 +28,7 @@ The team has not yet reviewed these contracts.
 | Folder under `lib/src/` | Shared concepts |
 |---|---|
 | `domain/` | Payloads for the other specialist agents |
-| `resources/` | Resource observations and device capabilities |
+| `resources/` | Device capabilities |
 | `workflow/` | Plan, task identity and turn state |
 
 ## Rules

@@ -210,6 +210,52 @@ void main() {
     expect(() => read({}), throwsDecodeAt(r'$.s'));
   });
 
+  test('reads an optional double', () {
+    expect(reader({}).optionalDouble('a'), isNull);
+    expect(reader({'a': 2}).optionalDouble('a'), 2.0);
+    expect(reader({'a': 0.5}).optionalDouble('a', min: 0, max: 1), 0.5);
+    expect(
+      () => reader({'a': null}).optionalDouble('a'),
+      throwsDecodeAt(r'$.a'),
+    );
+    expect(
+      () => reader({'a': '1'}).optionalDouble('a'),
+      throwsDecodeAt(r'$.a'),
+    );
+    expect(
+      () => reader({'a': double.nan}).optionalDouble('a'),
+      throwsDecodeAt(r'$.a'),
+    );
+    expect(
+      () => reader({'a': double.infinity}).optionalDouble('a'),
+      throwsDecodeAt(r'$.a'),
+    );
+    expect(
+      () => reader({'a': 1.5}).optionalDouble('a', max: 1),
+      throwsDecodeAt(r'$.a'),
+    );
+    expect(
+      () => reader({'a': -1}).optionalDouble('a', min: 0),
+      throwsDecodeAt(r'$.a'),
+    );
+  });
+
+  test('reads an optional enum', () {
+    expect(reader({}).optionalEnum('s', ExecutionSite.fromWire), isNull);
+    expect(
+      reader({'s': 'local'}).optionalEnum('s', ExecutionSite.fromWire),
+      ExecutionSite.local,
+    );
+    expect(
+      () => reader({'s': 'edge'}).optionalEnum('s', ExecutionSite.fromWire),
+      throwsDecodeAt(r'$.s'),
+    );
+    expect(
+      () => reader({'s': null}).optionalEnum('s', ExecutionSite.fromWire),
+      throwsDecodeAt(r'$.s'),
+    );
+  });
+
   test('rejects an explicit null for a required field', () {
     final reads = <String, Object? Function(JsonReader r)>{
       'string': (r) => r.requireString('a'),

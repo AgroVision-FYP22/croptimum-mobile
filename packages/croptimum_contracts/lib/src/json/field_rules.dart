@@ -18,6 +18,9 @@ final RegExp operationPattern = RegExp(r'^[a-z]+\.[a-z_]+$');
 /// Stable gap codes, namespaced by agent.
 final RegExp gapPattern = RegExp(r'^[a-z]+\.[a-z_]+$');
 
+/// Stable codes explaining a decision, e.g. `link_down` or `cached_data.a.b`.
+final RegExp reasonCodePattern = RegExp(r'^[a-z][a-z0-9_.]*$');
+
 /// Input port names.
 final RegExp portPattern = RegExp(r'^[a-z][a-zA-Z]*$');
 
@@ -80,6 +83,13 @@ void checkNotEmpty(String value, String name) {
 void checkUnitInterval(double value, String name) {
   if (!(value >= 0 && value <= 1)) {
     throw ArgumentError('$name must be between 0 and 1');
+  }
+}
+
+/// Constructor check for a finite number that is not negative; rejects NaN.
+void checkNonNegative(double value, String name) {
+  if (!(value >= 0 && value.isFinite)) {
+    throw ArgumentError('$name must be a finite number, at least 0');
   }
 }
 
