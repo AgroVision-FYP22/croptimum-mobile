@@ -138,3 +138,44 @@ Don't commit photos, models, packs or output.
 - `feat(agents): add disease identification gate`
 - `feat(agents): add deterministic disease identify worker`
 - `test(mobile): add disease agent check with real model and pack`
+
+## Notes from implementation (15 December 2026)
+
+Where the spec left something open:
+
+- **Preprocessing hash:** `LeafImageAnalyzer.coverage()` carries only the model ID, version and labels, so the model evidence's `locator` can't come from the port. `DiseaseIdentifyWorker` takes `preprocessingHash` through its constructor, and the app passes `TfliteLeafImageAnalyzer.preprocessingHash`. No contract changed.
+- **Registration:** `registerDiseaseWorkers` is now `async`, because `requiredModels` comes from `coverage()`. It takes `analyzer` and `preprocessingHash` as well as `knowledge` and `diagnostics`, and an optional `gateConfig`. If `coverage()` fails nothing is registered. The worker's `coverage().modelId` must equal the one registered, else `bad_result`.
+- **Order of port calls:** `coverage()`, `packInfo()`, then (for a supported crop) `assess`, `classify`, `subjectForVisualLabel` for each of the top three, and last `passages` or `distinction`. `packInfo()` comes early so every result after validation carries the full version `disease.identify.local.v1+<modelId>@<modelVersion>+<packVersion>`; a result before that carries the plain form or the model part only. A pack other than `croptimum.disease` is `bad_result`.
+- **Model evidence:** ID `m1`, so it can't collide with the `e1…` of `EvidenceBuilder`, which is unchanged. It is present only when a classification ran, so the unsupported-crop and rejected-photo results have no evidence.
+- **Uncalibrated gap:** `disease.uncalibrated_scores` is on every `ok` or `partial` result while the gate config says `calibrated: false`, including the unsupported-crop and rejected-photo results. So no result is `ok` in phase 1.
+- **Degraded photo:** it caps the gate at `uncertain` and shows as `disease.low_confidence`. The spec has no separate gap, so none was added.
+- **Out of scope by score:** the candidates stay in the payload; only an unsupported crop or a rejected photo has none.
+- **Untrusted port data** is `bad_result`, as in lookup: no scores, scores not sorted highest first, a repeated label, a label the crop does not have, an unmapped label, a subject of another crop or without a visual class, passages that fail the same checks as lookup's, and a distinction for another pair or with blank text. A distinction stored in the other order is accepted.
+- **Port errors** use M06's mapping. Both workers now share it, and the passage checks, in `disease_port_rules.dart`.
+- **Gate arithmetic:** `p1 - p2 >= marginMin` is plain double arithmetic, so a margin exactly on the threshold in decimal can fall just under it (`0.7 - 0.5` is `0.19999999999999996`). The gate tests use values exact in binary. Placeholders are not meant to be that precise.
+
+App check (`apps/mobile/test/disease_check/`):
+
+- **Extra file and input:** `summary.dart` writes the readable summary. `DATASET` is a new optional input, because the lines of `preprocess_check.txt` are relative to the PlantVillage folder.
+- **Skipping:** the tag is skipped by default in `dart_test.yaml`, but `--run-skipped` overrides every `skip:`, so each test marks itself skipped with a message when an input is missing.
+- **Where it runs:** on the Windows host with `flutter test`, as the spec asks first. The LiteRT plugin loads its library when `TFLITE_LIB_PATH` is set (see the README). The emulator route was not needed.
+- **Lock file:** `flutter pub get` did not change `pubspec.lock`; the new dependencies are workspace packages and `crypto`, already locked.
+
+Results on the host with the converted int8 model and pack `0.1.0`:
+
+| Check | Result |
+|---|---|
+| Check images in `preprocess_check.txt` | 20 of 20 give their folder's class after crop masking |
+| Early blight, late blight, healthy and spider-mite PlantVillage photos | accepted; one symptom finding for the two blights, none for healthy, `pestSuspected` for the mites |
+| Gaps on every identify result | `disease.uncalibrated_scores`, plus `disease.unreviewed_source` when guidance is cited |
+| `disease.lookup`, `late blight` | symptoms and cause passages, with the source page |
+| `disease.lookup`, `early blight`, aspect `control` | `partial`, `disease.no_guidance` |
+
+Not measured: an Android device or emulator, and any photo outside PlantVillage.
+
+What the real pack holds limits identify: it has only a few passages per disease. Early blight has one symptoms and one cause passage and nothing under conditions, prevention or cultural control, so an accepted early blight gives one finding and `control` finds nothing. Across the pack there are 2 conditions, 3 prevention and 22 cultural-control passages. Chemical control is left out on purpose (D18). Writing more passages is a pack task, not an M09 one.
+
+### For M16
+
+- `apps/mobile/test/disease_check/wiring.dart` is the composition to move into `lib/app/`: it checks the model file against its manifest hash, builds `cropByVisualLabel` by asking the pack for each manifest label, registers both workers and seals the registry.
+- The scores are rankings; do not show them to the user as percentages.
