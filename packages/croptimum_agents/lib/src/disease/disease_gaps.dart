@@ -30,4 +30,8 @@ abstract final class DiseaseGaps {
   /// An accepted disease has no guidance in the pack. Used by
   /// `disease.identify`.
   static const String guidanceMissing = 'disease.guidance_missing';
+
+  /// The scores are rankings, not calibrated probabilities. Used by
+  /// `disease.identify` while its gate configuration is uncalibrated.
+  static const String uncalibratedScores = 'disease.uncalibrated_scores';
 }
