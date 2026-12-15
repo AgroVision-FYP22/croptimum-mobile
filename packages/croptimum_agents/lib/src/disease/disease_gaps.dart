@@ -24,12 +24,18 @@ abstract final class DiseaseGaps {
   /// The classifier is not confident enough. Used by `disease.identify`.
   static const String lowConfidence = 'disease.low_confidence';
 
-  /// The top class is a pest, not a disease. Used by `disease.identify`.
+  /// The top class is a pest, not a disease, whether or not the answer was
+  /// accepted. Used by `disease.identify`.
   static const String pestSuspected = 'disease.pest_suspected';
 
   /// An accepted disease has no guidance in the pack. Used by
   /// `disease.identify`.
   static const String guidanceMissing = 'disease.guidance_missing';
+
+  /// The photo was usable but of poor quality (blurred, dark or bright), which
+  /// lowers the answer's reliability. Used by `disease.identify`, next to
+  /// `disease.low_confidence`.
+  static const String photoQualityLow = 'disease.photo_quality_low';
 
   /// The scores are rankings, not calibrated probabilities. Used by
   /// `disease.identify` while its gate configuration is uncalibrated.

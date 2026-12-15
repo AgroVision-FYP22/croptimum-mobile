@@ -20,10 +20,13 @@ import 'evidence_builder.dart';
 /// nothing is thrown.
 ///
 /// The deadline and cancellation are checked between port calls. The analyzer
-/// is also given the time left, so a slow inference stops by itself.
-/// [DiseaseKnowledge] takes no timeout, so a slow knowledge call runs to its
-/// end before a timeout or cancellation shows; that is acceptable for the
-/// local SQLite reader.
+/// is also given the time left, so a slow inference stops by itself on a
+/// timeout. Neither port takes a cancellation token, so a cancellation during
+/// `assess` or `classify` takes effect only after that call returns: an
+/// inference that has started runs to its end, and its scores are then
+/// discarded. [DiseaseKnowledge] takes no timeout either, so a slow knowledge
+/// call runs to its end before a timeout or cancellation shows; that is
+/// acceptable for the local SQLite reader.
 final class DiseaseIdentifyWorker implements AgentWorker {
   /// Creates a worker that scores photos through [analyzer] and reads guidance
   /// through [knowledge].
@@ -299,6 +302,9 @@ final class _Execution {
         }
       case DiseaseGate.uncertain:
         gaps.add(DiseaseGaps.lowConfidence);
+        // The flag stays for accepted answers; the gap tells synthesis that a
+        // pest is the leading guess even though it is not confirmed.
+        if (subjects.first.isPest) gaps.add(DiseaseGaps.pestSuspected);
         if (subjects.length >= 2 &&
             subjects[0].subjectId != subjects[1].subjectId) {
           final a = subjects[0].subjectId;
@@ -318,6 +324,9 @@ final class _Execution {
         gaps.add(DiseaseGaps.lowConfidence);
     }
 
+    if (assessment.quality == ImageQuality.degraded) {
+      gaps.add(DiseaseGaps.photoQualityLow);
+    }
     if (builder.evidence.isNotEmpty &&
         pack.reviewStatus == ReviewStatus.unreviewed) {
       gaps.add(DiseaseGaps.unreviewedSource);

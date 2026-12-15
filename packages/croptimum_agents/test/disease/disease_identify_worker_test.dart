@@ -361,8 +361,101 @@ void main() {
       final result = await rig.run();
 
       expect(diseaseOf(result).gate, DiseaseGate.uncertain);
-      expect(result.gaps, contains(DiseaseGaps.lowConfidence));
+      expect(result.gaps, [
+        DiseaseGaps.lowConfidence,
+        DiseaseGaps.photoQualityLow,
+        DiseaseGaps.uncalibratedScores,
+      ]);
       expect(rig.knowledge.calls, isNot(contains('passages')));
+    });
+
+    test('a degraded photo adds the quality gap to a low score too', () async {
+      final rig = IdentifyRig(config: _calibrated);
+      rig.analyzer.assessment = ImageAssessment(
+        quality: ImageQuality.degraded,
+        reasons: [ImageIssue.tooDark, ImageIssue.blurred],
+      );
+      rig.analyzer.scores = labelScores([
+        (earlyBlightLabel, 0.3),
+        (lateBlightLabel, 0.2),
+      ]);
+      final result = await rig.run();
+
+      expect(diseaseOf(result).gate, DiseaseGate.outOfScope);
+      expect(result.gaps, [
+        DiseaseGaps.lowConfidence,
+        DiseaseGaps.photoQualityLow,
+      ]);
+    });
+
+    test('a photo that is ok has no quality gap, however unsure', () async {
+      final rig = uncertain();
+      final result = await rig.run();
+
+      expect(result.gaps, isNot(contains(DiseaseGaps.photoQualityLow)));
+    });
+
+    test(
+      'a rejected photo has no quality gap, only the request for another',
+      () async {
+        final rig = IdentifyRig();
+        rig.analyzer.assessment = ImageAssessment(
+          quality: ImageQuality.rejected,
+          reasons: [ImageIssue.blurred],
+        );
+        final result = await rig.run();
+
+        expect(result.gaps, isNot(contains(DiseaseGaps.photoQualityLow)));
+      },
+    );
+
+    test(
+      'a pest as the unsure top guess adds the pest gap, not the flag',
+      () async {
+        final rig = IdentifyRig();
+        rig.analyzer.scores = labelScores([
+          (mitesLabel, 0.5),
+          (earlyBlightLabel, 0.4),
+          (healthyLabel, 0.1),
+        ]);
+        final result = await rig.run();
+
+        final payload = diseaseOf(result);
+        expect(payload.gate, DiseaseGate.uncertain);
+        expect(payload.pestSuspected, isFalse);
+        expect(result.toJson()['payload'], isNot(contains('pestSuspected')));
+        expect(payload.findings, isEmpty);
+        expect(result.gaps, [
+          DiseaseGaps.lowConfidence,
+          DiseaseGaps.pestSuspected,
+          DiseaseGaps.uncalibratedScores,
+        ]);
+        expect(rig.knowledge.calls, isNot(contains('passages')));
+      },
+    );
+
+    test('a pest as the second guess adds no pest gap', () async {
+      final rig = IdentifyRig();
+      rig.analyzer.scores = labelScores([
+        (earlyBlightLabel, 0.5),
+        (mitesLabel, 0.4),
+        (healthyLabel, 0.1),
+      ]);
+      final result = await rig.run();
+
+      expect(result.gaps, isNot(contains(DiseaseGaps.pestSuspected)));
+    });
+
+    test('a pest top guess below the reject score adds no pest gap', () async {
+      final rig = IdentifyRig();
+      rig.analyzer.scores = labelScores([
+        (mitesLabel, 0.3),
+        (earlyBlightLabel, 0.25),
+      ]);
+      final result = await rig.run();
+
+      expect(diseaseOf(result).gate, DiseaseGate.outOfScope);
+      expect(result.gaps, isNot(contains(DiseaseGaps.pestSuspected)));
     });
 
     test('a single-label crop with a middling score is uncertain', () async {

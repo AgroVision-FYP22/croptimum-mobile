@@ -13,9 +13,13 @@ import 'disease_lookup_worker.dart';
 /// [preprocessingHash] identifies the model's preprocessing in the evidence
 /// record. [gateConfig] defaults to the uncalibrated placeholder.
 ///
-/// Throws [RegistryException] if the registry refuses a worker, and
-/// `PortException` if the analyzer can't describe its model. Nothing is
-/// registered in the second case.
+/// Throws `PortException` if the analyzer can't describe its model; nothing is
+/// registered then. Throws [RegistryException] if the registry refuses a
+/// worker. Lookup is registered first, so a refusal of identify leaves lookup
+/// registered; the registry has no way to undo a registration.
+///
+/// Call it once at app startup, before the registry is sealed. A failure
+/// there aborts setup, so the half-registered registry is never used.
 Future<void> registerDiseaseWorkers(
   AgentRegistry registry, {
   required DiseaseKnowledge knowledge,
