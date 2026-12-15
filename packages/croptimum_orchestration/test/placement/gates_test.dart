@@ -352,6 +352,75 @@ void main() {
         );
       });
 
+      group('also obeys the round-trip and failure-rate limits', () {
+        final fits = Budgets(deadlineMs: 20000, elapsedMs: 1000);
+        GateRejection? withReadings({
+          Object? rtt = 100.0,
+          Object? failure = 0.01,
+        }) => _gate(
+          cloud(estimate: OptionEstimate(p90LatencyMs: 100)),
+          snapshot: healthySnapshot(
+            link: LinkState.degraded,
+            rtt: rtt,
+            failure: failure,
+          ),
+          budgets: fits,
+          config: withGateway,
+        );
+
+        test(
+          'a failure rate of 0.9 is link_unreliable even if the deadline fits',
+          () {
+            expect(
+              withReadings(failure: 0.9),
+              _rejectedBy(GateCode.linkUnreliable, 'above_limit'),
+            );
+          },
+        );
+
+        test('the limits are the same as on an up link', () {
+          expect(withReadings(rtt: 1500.0), isNull);
+          expect(
+            withReadings(rtt: 1501.0),
+            _rejectedBy(GateCode.linkSlow, 'above_limit'),
+          );
+          expect(withReadings(failure: 0.30), isNull);
+          expect(
+            withReadings(failure: 0.31),
+            _rejectedBy(GateCode.linkUnreliable),
+          );
+        });
+
+        test('unknown readings do not pass', () {
+          expect(
+            withReadings(rtt: null),
+            _rejectedBy(GateCode.linkSlow, Gates.unknownReading),
+          );
+          expect(
+            withReadings(failure: null),
+            _rejectedBy(GateCode.linkUnreliable, Gates.unknownReading),
+          );
+        });
+
+        test(
+          'a slow link fails on its round trip before its deadline is checked',
+          () {
+            expect(
+              _gate(
+                cloud(estimate: OptionEstimate(p90LatencyMs: 99999)),
+                snapshot: healthySnapshot(
+                  link: LinkState.degraded,
+                  rtt: 2000.0,
+                ),
+                budgets: fits,
+                config: withGateway,
+              ),
+              _rejectedBy(GateCode.linkSlow, 'above_limit'),
+            );
+          },
+        );
+      });
+
       test('cannot be verified without a deadline or a p90 estimate', () {
         expect(
           run(100, Budgets()),

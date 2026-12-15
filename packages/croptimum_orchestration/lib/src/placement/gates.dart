@@ -158,46 +158,45 @@ abstract final class Gates {
   }
 
   /// The link cannot carry a cloud call: down, recovering or unknown; too slow;
-  /// too unreliable. A degraded link passes only if the option's p90 latency
-  /// fits the time left before the deadline.
+  /// too unreliable. The round-trip and failure-rate limits apply to an up and
+  /// to a degraded link alike. A degraded link must also have room before the
+  /// deadline for the option's p90 latency.
   static GateRejection? link(
     ImplementationOption option,
     ResourceSnapshot snapshot,
     Budgets budgets,
     PlacementConfig config,
   ) {
-    switch (snapshot.link) {
-      case null:
-        return _reject(option, GateCode.linkDown, unknownReading);
-      case LinkState.down || LinkState.recovering:
-        return _reject(option, GateCode.linkDown, 'not_up');
-      case LinkState.degraded:
-        final remaining = budgets.remainingDeadlineMs;
-        final p90 = option.estimate.p90LatencyMs;
-        if (remaining == null || p90 == null) {
-          return _reject(option, GateCode.linkSlow, 'degraded_unverified');
-        }
-        if (p90 > remaining) {
-          return _reject(option, GateCode.linkSlow, 'degraded_deadline');
-        }
-        return null;
-      case LinkState.up:
-        final rtt = snapshot.rttMsEwma;
-        if (rtt == null) {
-          return _reject(option, GateCode.linkSlow, unknownReading);
-        }
-        if (rtt > config.rttLimitMs) {
-          return _reject(option, GateCode.linkSlow, 'above_limit');
-        }
-        final failures = snapshot.failureRateEwma;
-        if (failures == null) {
-          return _reject(option, GateCode.linkUnreliable, unknownReading);
-        }
-        if (failures > config.failureLimit) {
-          return _reject(option, GateCode.linkUnreliable, 'above_limit');
-        }
-        return null;
+    final state = snapshot.link;
+    if (state == null) {
+      return _reject(option, GateCode.linkDown, unknownReading);
     }
+    if (state == LinkState.down || state == LinkState.recovering) {
+      return _reject(option, GateCode.linkDown, 'not_up');
+    }
+    final rtt = snapshot.rttMsEwma;
+    if (rtt == null) return _reject(option, GateCode.linkSlow, unknownReading);
+    if (rtt > config.rttLimitMs) {
+      return _reject(option, GateCode.linkSlow, 'above_limit');
+    }
+    final failures = snapshot.failureRateEwma;
+    if (failures == null) {
+      return _reject(option, GateCode.linkUnreliable, unknownReading);
+    }
+    if (failures > config.failureLimit) {
+      return _reject(option, GateCode.linkUnreliable, 'above_limit');
+    }
+    if (state == LinkState.degraded) {
+      final remaining = budgets.remainingDeadlineMs;
+      final p90 = option.estimate.p90LatencyMs;
+      if (remaining == null || p90 == null) {
+        return _reject(option, GateCode.linkSlow, 'degraded_unverified');
+      }
+      if (p90 > remaining) {
+        return _reject(option, GateCode.linkSlow, 'degraded_deadline');
+      }
+    }
+    return null;
   }
 
   /// A cloud option that would send data the sharing policy forbids.
