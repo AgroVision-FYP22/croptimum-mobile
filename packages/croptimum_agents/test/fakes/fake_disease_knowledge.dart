@@ -23,18 +23,34 @@ final class FakeDiseaseKnowledge implements DiseaseKnowledge {
   /// When set, `passages` returns this instead of querying [rows].
   List<Passage>? passagesOverride;
 
+  /// The subject each classifier label maps to; an unlisted label is unmapped.
+  Map<String, Subject> subjectsByLabel = {};
+
+  /// The distinctions in the fake pack, each returned for its own order only.
+  List<Distinction> distinctions = [];
+
+  /// When set, `distinction` returns this instead of querying [distinctions].
+  Distinction? distinctionOverride;
+
   /// Thrown by the matching call when set.
   Object? packInfoError;
   Object? resolveError;
   Object? passagesError;
+  Object? subjectError;
+  Object? distinctionError;
 
   /// Run at the start of the matching call, to move a clock or cancel.
   void Function()? onPackInfo;
   void Function()? onResolve;
   void Function()? onPassages;
+  void Function()? onSubject;
+  void Function()? onDistinction;
 
   /// Names of the calls made, in order.
   final List<String> calls = [];
+  final List<String> mappedLabels = [];
+  (String, String)? askedDistinction;
+  String? askedSubjectId;
   String? resolvedTopic;
   Crop? resolvedCrop;
   List<GuidanceSection>? requestedSections;
@@ -59,8 +75,13 @@ final class FakeDiseaseKnowledge implements DiseaseKnowledge {
   }
 
   @override
-  Future<Subject?> subjectForVisualLabel(String visualLabel) =>
-      throw UnimplementedError('disease.lookup never maps a visual label');
+  Future<Subject?> subjectForVisualLabel(String visualLabel) async {
+    calls.add('subjectForVisualLabel');
+    mappedLabels.add(visualLabel);
+    onSubject?.call();
+    if (subjectError case final error?) throw error;
+    return subjectsByLabel[visualLabel];
+  }
 
   @override
   Future<List<Passage>> passages({
@@ -70,6 +91,7 @@ final class FakeDiseaseKnowledge implements DiseaseKnowledge {
     required int limit,
   }) async {
     calls.add('passages');
+    askedSubjectId = subjectId;
     requestedSections = sections;
     requestedLimit = limit;
     onPassages?.call();
@@ -90,6 +112,15 @@ final class FakeDiseaseKnowledge implements DiseaseKnowledge {
   }
 
   @override
-  Future<Distinction?> distinction(String subjectA, String subjectB) =>
-      throw UnimplementedError('disease.lookup never reads a distinction');
+  Future<Distinction?> distinction(String subjectA, String subjectB) async {
+    calls.add('distinction');
+    askedDistinction = (subjectA, subjectB);
+    onDistinction?.call();
+    if (distinctionError case final error?) throw error;
+    if (distinctionOverride case final override?) return override;
+    // Like the real reader: the text stored for exactly this order, if any.
+    return distinctions
+        .where((d) => d.subjectA == subjectA && d.subjectB == subjectB)
+        .firstOrNull;
+  }
 }

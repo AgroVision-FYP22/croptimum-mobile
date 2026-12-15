@@ -1,18 +1,41 @@
 import 'package:croptimum_agent_runtime/croptimum_agent_runtime.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
+import 'disease_gate_config.dart';
+import 'disease_identify_worker.dart';
 import 'disease_lookup_worker.dart';
 
-/// Registers the disease workers in [registry] during app bootstrap.
+/// Registers `disease.lookup` and `disease.identify` in [registry] during app
+/// bootstrap.
 ///
-/// Registers `disease.lookup` only; `disease.identify` is added with its worker.
-/// Throws [RegistryException] if the registry refuses a worker.
-void registerDiseaseWorkers(
+/// Asks [analyzer] which model it runs, for the identify worker's
+/// `requiredModels`, so the call waits for that answer.
+/// [preprocessingHash] identifies the model's preprocessing in the evidence
+/// record. [gateConfig] defaults to the uncalibrated placeholder.
+///
+/// Throws [RegistryException] if the registry refuses a worker, and
+/// `PortException` if the analyzer can't describe its model. Nothing is
+/// registered in the second case.
+Future<void> registerDiseaseWorkers(
   AgentRegistry registry, {
   required DiseaseKnowledge knowledge,
+  required LeafImageAnalyzer analyzer,
+  required String preprocessingHash,
   required DiagnosticSink diagnostics,
-}) {
+  DiseaseGateConfig? gateConfig,
+}) async {
+  final coverage = await analyzer.coverage();
   registry.register(
     DiseaseLookupWorker(knowledge: knowledge, diagnostics: diagnostics),
+  );
+  registry.register(
+    DiseaseIdentifyWorker(
+      analyzer: analyzer,
+      knowledge: knowledge,
+      diagnostics: diagnostics,
+      modelId: coverage.modelId,
+      preprocessingHash: preprocessingHash,
+      gateConfig: gateConfig,
+    ),
   );
 }
