@@ -38,3 +38,26 @@ If no assignment fits the current targets, the methodology suggests trying data,
 For eligible Hybrid tasks, evaluate **local-first escalation**. Compare a calibrated local quality signal with the operation-specific acceptance threshold. Where authorization, connectivity and the remaining budget permit, try one cloud implementation. Account for the expected extra call and reserve its resources before dispatch. The runtime can retain the local finding as qualified evidence. A raw classifier score alone cannot justify escalation or acceptance.
 
 The policy returns recommendations, tentative assignments, blocked reasons and an explanation of the binding constraints. The Executor owns logging, task attempts and state changes. Keep profiles, budget accounting and diagnostic storage outside the pure decision function. Compare the policy with simpler controls using [the placement evaluation guide](../../../../../docs/research/edge-cloud-placement.md).
+
+## Status
+
+Implemented: the Mode Resolver; the placement types, shared configuration and feasibility gates; the options builder over the Agent Registry; the baseline policies `AlwaysLocal`, `AlwaysCloud` and `StaticRules`; and decision and outcome logging. Planned: cost estimates and the profile store (M12), constrained lookahead search with relaxation and plan inertia (M13), the budget manager (M14) and quality escalation (M19). Until M12 every option's estimate is unknown, so the baselines choose by rule only.
+
+### Configuration
+
+`config/placement_config.v1.json` holds the limits, the per-operation criticality, quality floor, sensitive inputs and freshness, and the Static Rules battery level. The app passes its text to `PlacementConfig.parse`. `PlacementConfig.modeConfig` builds the Mode Resolver's `ModeConfig` from the same file, so the resolver, the request-profile builder and placement share one source. The quality floors and criticalities are placeholders to be tuned (methodology A8.3); no code reads the quality floors yet.
+
+### Gates
+
+Each gate is a pure function in `Gates` that returns null or a `GateRejection`. `Gates.firstRejection` runs them in this order and stops at the first failure: `mode_forbids`, readiness, then for a local option `memory`, `thermal`, `battery_critical` and `stale_evidence`, or for a cloud option `gateway_not_configured`, the link gates and `privacy`. A reading a gate needs but the snapshot lacks never passes. The exceptions follow the methodology: an unknown peak memory does not reject by itself, and unknown free memory rejects only model lanes (`slm`, `vision`).
+
+The Registry's availability `reason` is free text. The readiness gate reads two reserved values: whoever marks a local implementation not ready because its model or pack is not installed must use `model_missing` or `pack_missing` (`Gates.reasonModelMissing`, `Gates.reasonPackMissing`). Any other reason gives `not_ready` with the reason as its detail.
+
+### Baseline policies
+
+A baseline returns its options in order of preference, and the first one that passes the gates wins. Only tasks in the graph's ready set are committed; other remaining tasks get a tentative choice; a task with no feasible option is blocked, with the rejections of its options. A task that depends on a blocked task is not marked blocked here, because the Dependency Engine tracks that. `bindingConstraint` is `gate:<code>` when a gate removed the policy's first choice, `no_options` when a task has no registered implementation, and `policy_rule` otherwise.
+
+### Logging
+
+The Executor creates one `PlacementTelemetry` per run and calls `recordMode` when the mode is resolved, `recordPlacement` after every `plan` call, and `recordOutcome` when an attempt ends. **The Executor must call `PlacementTelemetry.flush()` at the end of every turn.** `JsonlFileSink` buffers up to 64 records and writes with asynchronous I/O, so a crash can lose the turn in progress. It reports write failures on its `errors` stream; the app should listen to it. Records follow decisions D4 to D6: JSON Lines, one file per run (`run-<runId>.jsonl`), whole-number units, unknown values omitted. They hold no user text, photos, exact locations or tokens.
+
