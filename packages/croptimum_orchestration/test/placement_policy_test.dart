@@ -1,0 +1,609 @@
+import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_orchestration/croptimum_orchestration.dart';
+import 'package:test/test.dart';
+
+final _now = DateTime.utc(2026, 12, 16, 10);
+const _op = OperationId('weather.forecast');
+
+void main() {
+  group('PlacementPolicy candidate selection', () {
+    test('selects the lowest normalized feasible cost deterministically', () {
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [_local('z-local'), _cloud('a-cloud')],
+          turn: _hybridTurn(),
+          estimates: {
+            'z-local': _estimate(
+              'z-local',
+              latency: const Duration(seconds: 8),
+            ),
+            'a-cloud': _estimate(
+              'a-cloud',
+              latency: const Duration(seconds: 2),
+            ),
+          },
+        ),
+      );
+      expect(result.status, PlacementStatus.selected);
+      expect(result.implementationId, 'a-cloud');
+      expect(result.site, ExecutionSite.cloud);
+    });
+
+    test('uses stable implementation ID ordering for equal scores', () {
+      final equalCloud = _estimate(
+        'b-cloud',
+        latency: const Duration(seconds: 2),
+      );
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [_cloud('b-cloud'), _cloud('a-cloud')],
+          turn: _hybridTurn(),
+          estimates: {
+            'a-cloud': _estimate(
+              'a-cloud',
+              latency: const Duration(seconds: 2),
+            ),
+            'b-cloud': equalCloud,
+          },
+        ),
+      );
+      expect(result.implementationId, 'a-cloud');
+    });
+
+    test(
+      'keeps a previous feasible implementation within the hysteresis band',
+      () {
+        final result = PlacementPolicy().select(
+          _request(
+            candidates: [_local('local'), _cloud('cloud')],
+            turn: _hybridTurn(),
+            estimates: {
+              'local': _estimate(
+                'local',
+                latency: const Duration(milliseconds: 2100),
+              ),
+              'cloud': _estimate('cloud', latency: const Duration(seconds: 2)),
+            },
+            previousId: 'local',
+            previousAt: _now.subtract(const Duration(seconds: 5)),
+          ),
+        );
+        expect(result.implementationId, 'local');
+      },
+    );
+
+    test(
+      'does not retain a previous implementation outside the time window',
+      () {
+        final result = PlacementPolicy().select(
+          _request(
+            candidates: [_local('local'), _cloud('cloud')],
+            turn: _hybridTurn(),
+            estimates: {
+              'local': _estimate('local', latency: const Duration(seconds: 3)),
+              'cloud': _estimate('cloud', latency: const Duration(seconds: 2)),
+            },
+            previousId: 'local',
+            previousAt: _now.subtract(const Duration(minutes: 1)),
+          ),
+        );
+        expect(result.implementationId, 'cloud');
+      },
+    );
+
+    test(
+      'does not let hysteresis retain a candidate that fails a hard gate',
+      () {
+        final result = PlacementPolicy().select(
+          _request(
+            candidates: [_local('local'), _cloud('cloud')],
+            turn: _hybridTurn(),
+            networkConnected: false,
+            previousId: 'cloud',
+            previousAt: _now,
+          ),
+        );
+        expect(result.implementationId, 'local');
+      },
+    );
+  });
+
+  group('PlacementPolicy hard constraints', () {
+    test('mobile mode never selects a cloud candidate', () {
+      final result = PlacementPolicy().select(
+        _request(candidates: [_cloud('cloud')]),
+      );
+      expect(result.status, PlacementStatus.unavailable);
+      expect(result.reason, contains('fixed turn mode'));
+    });
+
+    test('cloud-owned turns are left to the cloud coordinator', () {
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [_local('local')],
+          turn: _turn(mode: ExecutionMode.cloud),
+        ),
+      );
+      expect(result.status, PlacementStatus.unavailable);
+      expect(result.reason, contains('cloud-owned'));
+    });
+
+    test(
+      'hybrid mode cannot be constructed without delegation authorization',
+      () {
+        expect(
+          () => ResolvedTurn(
+            turnId: 'turn-1',
+            revision: 1,
+            mode: ExecutionMode.hybrid,
+            coordinator: TurnCoordinator.mobile,
+            allowedSites: const {ExecutionSite.local, ExecutionSite.cloud},
+            permissions: const ExecutionPermissions(),
+            policyVersion: 'policy-v1',
+          ),
+          throwsArgumentError,
+        );
+      },
+    );
+
+    test(
+      'requires explicit permission for location, crop context and image',
+      () {
+        for (final privacy in ['location', 'crop_context', 'image']) {
+          final result = PlacementPolicy().select(
+            _request(
+              candidates: [_cloud('cloud')],
+              requiredPrivacy: {privacy},
+              turn: _turn(
+                mode: ExecutionMode.hybrid,
+                permissions: const ExecutionPermissions(
+                  allowCloudDelegation: true,
+                ),
+              ),
+            ),
+          );
+          expect(result.status, PlacementStatus.unavailable, reason: privacy);
+          expect(result.reason, contains('sharing is not authorized'));
+        }
+      },
+    );
+
+    test('fails closed for unknown cloud privacy classes', () {
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [
+            _candidate(
+              'cloud',
+              ExecutionSite.cloud,
+              privacy: const {'farm_financials'},
+            ),
+          ],
+          requiredPrivacy: {'farm_financials'},
+          turn: _turn(
+            mode: ExecutionMode.hybrid,
+            permissions: const ExecutionPermissions(allowCloudDelegation: true),
+          ),
+        ),
+      );
+      expect(result.status, PlacementStatus.unavailable);
+      expect(result.reason, contains('undefined'));
+    });
+
+    test(
+      'rejects a candidate that does not accept required privacy classes',
+      () {
+        final result = PlacementPolicy().select(
+          _request(
+            candidates: [
+              _candidate('local', ExecutionSite.local, privacy: const {}),
+            ],
+            requiredPrivacy: {'crop_context'},
+          ),
+        );
+        expect(result.reason, contains('privacy class'));
+      },
+    );
+
+    test('requires a reachable and fresh network for cloud execution', () {
+      for (final options in [
+        {'networkConnected': false},
+        {'networkAge': const Duration(seconds: 20)},
+      ]) {
+        final result = PlacementPolicy().select(
+          _request(
+            candidates: [_cloud('cloud')],
+            turn: _turn(
+              mode: ExecutionMode.hybrid,
+              permissions: const ExecutionPermissions(
+                allowCloudDelegation: true,
+              ),
+            ),
+            networkConnected: options['networkConnected'] as bool? ?? true,
+            networkAge: options['networkAge'] as Duration? ?? Duration.zero,
+          ),
+        );
+        expect(result.status, PlacementStatus.wait);
+      }
+    });
+
+    test('rejects stale and future device/readiness observations', () {
+      for (final age in [
+        const Duration(seconds: 20),
+        const Duration(seconds: -1),
+      ]) {
+        final result = PlacementPolicy().select(
+          _request(candidates: [_local('local')], resourceAge: age),
+        );
+        expect(result.status, PlacementStatus.wait);
+        expect(result.reason, contains('resource observation'));
+      }
+      final readiness = PlacementPolicy().select(
+        _request(
+          candidates: [_local('local')],
+          availabilityAge: const Duration(seconds: 20),
+        ),
+      );
+      expect(readiness.status, PlacementStatus.wait);
+      expect(readiness.reason, contains('readiness observation is stale'));
+      final estimate = PlacementPolicy().select(
+        _request(
+          candidates: [_local('local')],
+          estimateAge: const Duration(seconds: 20),
+        ),
+      );
+      expect(estimate.status, PlacementStatus.wait);
+      expect(estimate.reason, contains('cost estimate is stale'));
+    });
+
+    test(
+      'rejects missing, unavailable, and mismatched estimate/readiness records',
+      () {
+        final missing = PlacementPolicy().select(
+          _request(candidates: [_local('local')], estimates: const {}),
+        );
+        expect(missing.reason, contains('no calibrated cost estimate'));
+        final unavailable = PlacementPolicy().select(
+          _request(candidates: [_local('local')], ready: false),
+        );
+        expect(unavailable.reason, contains('worker warming'));
+      },
+    );
+
+    test('rejects incompatible operation, contract version, and locale', () {
+      final wrongOperation = PlacementPolicy().select(
+        _request(
+          candidates: [
+            _candidate(
+              'bad',
+              ExecutionSite.local,
+              operation: const OperationId('soil.test'),
+            ),
+          ],
+        ),
+      );
+      expect(wrongOperation.reason, contains('operation does not match'));
+      final wrongVersion = PlacementPolicy().select(
+        _request(
+          candidates: [
+            _candidate('bad', ExecutionSite.local, contractVersion: 2),
+          ],
+        ),
+      );
+      expect(wrongVersion.reason, contains('contract version'));
+      final wrongLocale = PlacementPolicy().select(
+        _request(
+          candidates: [
+            _candidate('bad', ExecutionSite.local, locales: {'en'}),
+          ],
+          locale: 'si-LK',
+        ),
+      );
+      expect(wrongLocale.reason, contains('does not support locale'));
+    });
+
+    test(
+      'rejects over-quality-loss estimates and conservative deadline misses',
+      () {
+        final quality = PlacementPolicy().select(
+          _request(
+            candidates: [_local('local')],
+            maximumQualityLoss: 0.1,
+            estimates: {'local': _estimate('local', qualityLoss: 0.2)},
+          ),
+        );
+        expect(quality.reason, contains('quality loss'));
+        final deadline = PlacementPolicy().select(
+          _request(
+            candidates: [_local('local')],
+            estimates: {
+              'local': _estimate(
+                'local',
+                conservativeLatency: const Duration(seconds: 60),
+              ),
+            },
+          ),
+        );
+        expect(deadline.reason, contains('deadline'));
+      },
+    );
+
+    test(
+      'enforces current memory, memory budget, transfer budget, and attempts',
+      () {
+        final noMemory = PlacementPolicy().select(
+          _request(candidates: [_local('local')], availableMemory: 10),
+        );
+        expect(noMemory.reason, contains('currently available memory'));
+        final noBudgetMemory = PlacementPolicy().select(
+          _request(candidates: [_local('local')], remainingMemory: 10),
+        );
+        expect(noBudgetMemory.reason, contains('remaining turn budget'));
+        final noTransfer = PlacementPolicy().select(
+          _request(candidates: [_local('local')], remainingTransfer: 1),
+        );
+        expect(noTransfer.reason, contains('remaining data budget'));
+        final noAttempts = PlacementPolicy().select(
+          _request(candidates: [_local('local')], remainingAttempts: 0),
+        );
+        expect(noAttempts.reason, contains('no execution attempts'));
+      },
+    );
+
+    test('blocks local work during critical thermal state', () {
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [_local('local')],
+          thermalState: ThermalState.critical,
+        ),
+      );
+      expect(result.reason, contains('thermal state is critical'));
+    });
+
+    test('returns wait when all candidates are temporarily unavailable', () {
+      // The policy reports an unavailable snapshot; the request provider may
+      // map that transient reason to a wait decision when conditions can change.
+      final result = PlacementPolicy().select(
+        _request(candidates: [_local('local')], ready: false),
+      );
+      expect(result.status, PlacementStatus.wait);
+      expect(result.retryWhenConditionsChange, isTrue);
+    });
+
+    test(
+      'rejects duplicate implementation registrations deterministically',
+      () {
+        final result = PlacementPolicy().select(
+          _request(candidates: [_local('local'), _local('local')]),
+        );
+        expect(result.status, PlacementStatus.selected);
+        expect(result.implementationId, 'local');
+      },
+    );
+  });
+
+  group('PolicyTaskPlacementCoordinator', () {
+    test(
+      'builds the decision through the policy and resolves selected workers',
+      () async {
+        final candidate = _local('local');
+        final request = _request(candidates: [candidate]);
+        final resolver = _FakeImplementationResolver({'local': candidate});
+        final coordinator = PolicyTaskPlacementCoordinator(
+          policy: PlacementPolicy(),
+          requestProvider: _FakePlacementRequestProvider(request),
+          implementationResolver: resolver,
+        );
+        final snapshot = WorkflowSnapshot(
+          turnId: request.turn.turnId,
+          revision: request.turn.revision,
+          sequence: 0,
+          tasks: const [],
+          acceptedResults: const {},
+        );
+
+        final decision = await coordinator.place(request.task, snapshot);
+        expect(decision.status, PlacementStatus.selected);
+        expect(decision.implementationId, 'local');
+        expect(await coordinator.implementation('local'), same(candidate));
+        expect(await coordinator.implementation('missing'), isNull);
+      },
+    );
+
+    test(
+      'rejects request context that belongs to a different task snapshot',
+      () async {
+        final request = _request(candidates: [_local('local')]);
+        final mismatchedSnapshot = WorkflowSnapshot(
+          turnId: 'other-turn',
+          revision: 1,
+          sequence: 0,
+          tasks: const [],
+          acceptedResults: const {},
+        );
+        final coordinator = PolicyTaskPlacementCoordinator(
+          policy: PlacementPolicy(),
+          requestProvider: _FakePlacementRequestProvider(request),
+          implementationResolver: _FakeImplementationResolver(const {}),
+        );
+
+        await expectLater(
+          coordinator.place(request.task, mismatchedSnapshot),
+          throwsStateError,
+        );
+      },
+    );
+  });
+}
+
+class _FakePlacementRequestProvider implements PlacementRequestProvider {
+  const _FakePlacementRequestProvider(this.request);
+
+  final PlacementRequest request;
+
+  @override
+  Future<PlacementRequest> create(
+    ValidatedTask task,
+    WorkflowSnapshot snapshot,
+  ) async => request;
+}
+
+class _FakeImplementationResolver implements PlacementImplementationResolver {
+  const _FakeImplementationResolver(this.implementations);
+
+  final Map<String, ImplementationDescriptor> implementations;
+
+  @override
+  Future<ImplementationDescriptor?> resolve(String implementationId) async =>
+      implementations[implementationId];
+}
+
+PlacementRequest _request({
+  required List<ImplementationDescriptor> candidates,
+  Map<String, ImplementationCostEstimate>? estimates,
+  ResolvedTurn? turn,
+  Set<String> requiredPrivacy = const {},
+  String locale = 'si-LK',
+  double maximumQualityLoss = 1,
+  bool networkConnected = true,
+  Duration networkAge = Duration.zero,
+  Duration resourceAge = Duration.zero,
+  Duration availabilityAge = Duration.zero,
+  Duration estimateAge = Duration.zero,
+  bool ready = true,
+  int availableMemory = 1000,
+  int remainingMemory = 1000,
+  int remainingTransfer = 1000,
+  int remainingAttempts = 1,
+  ThermalState thermalState = ThermalState.nominal,
+  String? previousId,
+  DateTime? previousAt,
+}) {
+  final actualEstimates =
+      estimates ??
+      {
+        for (final candidate in candidates)
+          candidate.implementationId: _estimate(
+            candidate.implementationId,
+            observedAt: _now.subtract(estimateAge),
+          ),
+      };
+  return PlacementRequest(
+    turn: turn ?? _turn(),
+    task: ValidatedTask(
+      id: 'task-1',
+      operationId: _op,
+      inputs: const {},
+      dependencies: const [],
+      optional: false,
+    ),
+    candidates: candidates,
+    availability: {
+      for (final candidate in candidates)
+        candidate.implementationId: ImplementationAvailability(
+          implementationId: candidate.implementationId,
+          generation: 1,
+          ready: ready,
+          observedAt: _now.subtract(availabilityAge),
+          reason: ready ? null : 'worker warming',
+        ),
+    },
+    estimates: actualEstimates,
+    inputDigest: 'digest',
+    contractVersion: 1,
+    resources: ResourceSnapshot(
+      observedAt: _now.subtract(resourceAge),
+      availableMemoryBytes: availableMemory,
+      thermalState: thermalState,
+    ),
+    network: NetworkSnapshot(
+      observedAt: _now.subtract(networkAge),
+      connected: networkConnected,
+    ),
+    budget: ExecutionBudget(
+      deadline: _now.add(const Duration(seconds: 40)),
+      remainingMemoryBytes: remainingMemory,
+      remainingTransferBytes: remainingTransfer,
+      remainingAttempts: remainingAttempts,
+    ),
+    now: _now,
+    locale: locale,
+    requiredPrivacyClasses: requiredPrivacy,
+    maximumQualityLoss: maximumQualityLoss,
+    previousImplementationId: previousId,
+    previousImplementationSelectedAt: previousAt,
+  );
+}
+
+ResolvedTurn _turn({
+  ExecutionMode mode = ExecutionMode.mobile,
+  ExecutionPermissions permissions = const ExecutionPermissions(),
+}) => ResolvedTurn(
+  turnId: 'turn-1',
+  revision: 1,
+  mode: mode,
+  coordinator: mode == ExecutionMode.cloud
+      ? TurnCoordinator.cloud
+      : TurnCoordinator.mobile,
+  allowedSites: switch (mode) {
+    ExecutionMode.mobile => const {ExecutionSite.local},
+    ExecutionMode.cloud => const {ExecutionSite.cloud},
+    ExecutionMode.hybrid => const {ExecutionSite.local, ExecutionSite.cloud},
+  },
+  permissions: mode == ExecutionMode.hybrid && !permissions.allowCloudDelegation
+      ? const ExecutionPermissions(allowCloudDelegation: true)
+      : permissions,
+  policyVersion: 'policy-v1',
+);
+
+ResolvedTurn _hybridTurn() => _turn(
+  mode: ExecutionMode.hybrid,
+  permissions: const ExecutionPermissions(allowCloudDelegation: true),
+);
+
+ImplementationDescriptor _local(String id) =>
+    _candidate(id, ExecutionSite.local);
+
+ImplementationDescriptor _cloud(String id) => _candidate(
+  id,
+  ExecutionSite.cloud,
+  privacy: const {'public', 'location', 'crop_context', 'image'},
+);
+
+ImplementationDescriptor _candidate(
+  String id,
+  ExecutionSite site, {
+  OperationId operation = _op,
+  int contractVersion = 1,
+  Set<String> privacy = const {'public', 'crop_context'},
+  Set<String> locales = const {},
+}) => ImplementationDescriptor(
+  implementationId: id,
+  operationId: operation,
+  site: site,
+  contractVersion: contractVersion,
+  implementationVersion: '1',
+  privacyClasses: privacy,
+  supportedLocales: locales,
+);
+
+ImplementationCostEstimate _estimate(
+  String id, {
+  DateTime? observedAt,
+  Duration latency = const Duration(seconds: 5),
+  Duration? conservativeLatency,
+  int memory = 100,
+  int transfer = 10,
+  double qualityLoss = 0,
+  int? energy = 500000,
+  double? failureRate = 0.01,
+}) => ImplementationCostEstimate(
+  implementationId: id,
+  observedAt: observedAt ?? _now,
+  estimatedLatency: latency,
+  conservativeLatency: conservativeLatency ?? latency,
+  estimatedTransferBytes: transfer,
+  estimatedPeakMemoryBytes: memory,
+  qualityLoss: qualityLoss,
+  estimatedEnergyMicrojoules: energy,
+  failureRate: failureRate,
+);

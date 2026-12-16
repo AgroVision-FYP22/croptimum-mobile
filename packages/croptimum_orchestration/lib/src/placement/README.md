@@ -2,6 +2,12 @@
 
 This guide adapts the 12 December 2026 *Croptimum Edge-Cloud Orchestration Methodology*, especially A3–A6 and B1–B6, to the mobile architecture. Mode resolution and placement are deterministic decision functions. The app calls the Mode Resolver before handing a turn to either coordinator. For phone-owned turns the [Workflow Executor](../workflow_executor/README.md) supplies task context to Placement Policy and applies its recommendations.
 
+## Implemented baseline
+
+`PlacementPolicy` currently makes a deterministic per-task decision for ready work. It filters by the fixed turn mode, cloud delegation and data-sharing permissions, operation and contract version, declared locale and privacy compatibility, fresh readiness/resource/network observations, network reachability, quality-loss bound, conservative latency, memory, transfer and attempt budgets. It scores feasible candidates with the configured normalized latency, energy, transfer and failure terms, applies a short previous-choice hysteresis window, then uses implementation ID as the stable tie-break. Transient readiness, connectivity, memory and thermal constraints return `wait`; structural or authorization failures return `unavailable`.
+
+Cost estimates are supplied as immutable request data and must be calibrated for the operation and device cohort. The pilot reference values in `constants.dart` are placeholders for evaluation, not validated production thresholds. `PolicyTaskPlacementCoordinator` connects this pure policy to the Executor. The app still supplies a request provider backed by current Registry, resource, network, evidence and budget observations, plus an implementation resolver. The initial implementation is greedy over each ready task; the documented graph lookahead, Mode Resolver and measured end-to-end estimator remain later work.
+
 ## Resolve the mode before planning
 
 Build a cheap request profile from explicit app intent, attachments, known field or crop context, installed local capabilities and runtime observations. Free-text hints may inform preflight estimates. Treat inferred coverage and live-data needs as provisional until the task graph is validated. A phone-owned free-text turn uses one local planning call. Structured app actions can supply their intent directly.
