@@ -1,6 +1,12 @@
 # Croptimum contracts
 
-Start here for types that cross package boundaries. This package currently defines `ExecutionMode` and `JudgeDecision`. It is plain Dart.
+Start here for types that cross package boundaries. This package currently defines `ExecutionMode`, `JudgeDecision`, `Decimal`, the typed IDs, `Instant`, and the `Clock` and `IdSource` interfaces. It is plain Dart. Tests can import `package:croptimum_contracts/testing.dart` for `FakeClock` and `FakeIdSource`.
+
+Decode with `JsonReader` and hash with `canonicalSha256`. The reader rejects unknown fields unless `ignoreUnknown` is set for data from another system. Both the reader and the hash reject text that is not in Unicode NFC, so code that takes in text (user input, knowledge-pack build, cloud bridge) must call `toNfc` first. None of those is written yet.
+
+`EvidenceReference` points to the source behind a fact. It stores no freshness value: call `FreshnessPolicy.assess` with the current time. Examples are in [contract-fixtures](../../contract-fixtures/README.md).
+
+`Decimal` holds measured values exactly. Use `Decimal.parse` for contract data and `Decimal.fromNum` with a chosen precision for numbers from outside JSON sources.
 
 | Add under `lib/src/` | Shared concepts |
 |---|---|

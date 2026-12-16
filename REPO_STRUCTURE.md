@@ -24,6 +24,7 @@ Import a package through `package:<name>/<name>.dart`. Keep internals under `lib
 | Directory | Contents |
 |---|---|
 | [docs](docs/README.md) | Architecture context and earlier design proposals |
+| [contract-fixtures](contract-fixtures/README.md) | Example JSON for shared contracts, to be used by both repositories |
 | [knowledge_packs](knowledge_packs/README.md) | Source inventory, manifests and offline pack build inputs |
 | [ml](ml/README.md) | Model selection, conversion and runtime profiling |
 | [evaluation](evaluation/README.md) | Reproducible scenarios, benchmark harnesses and reports |
