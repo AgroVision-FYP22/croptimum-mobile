@@ -14,6 +14,8 @@ Start here for plain Dart values and messages shared across runtime packages. Co
 
 The Registry creates a mode-filtered `OperationCatalog` bound to a turn and catalog version. The Planner and Validator use the same catalog snapshot. It lists logical operations, while `ImplementationDescriptor` records concrete implementations. Placement rechecks live availability and resources before dispatch. A valid plan is for a mobile-coordinated Mobile or Hybrid turn; Cloud-owned turns go through the cloud coordinator.
 
+`ModeResolutionRequest` carries an explicit preference, request profile, permissions and timestamped `ModeCapabilities` snapshot. The Mode Resolver returns a `ResolvedTurn`, consent-required alternatives, or infeasibility reasons. A resolved mode fixes coordinator ownership and allowed sites; both Hybrid delegation and Cloud ownership require explicit cloud authorization. The capability snapshot is only preflight evidence and does not replace live Registry checks during per-task placement.
+
 `WorkflowSnapshot` identifies the revision of each active task result separately from the current workflow revision. This preserves original attempt provenance when an unchanged result is carried forward. The Blackboard adapter owns atomic start/revision/claim/commit/failure/completion operations; orchestration supplies policy and validated state-transition requests.
 
 ## Task requests and results

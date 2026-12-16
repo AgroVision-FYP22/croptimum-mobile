@@ -549,7 +549,7 @@ ResolvedTurn _turn({
     ExecutionMode.cloud => const {ExecutionSite.cloud},
     ExecutionMode.hybrid => const {ExecutionSite.local, ExecutionSite.cloud},
   },
-  permissions: mode == ExecutionMode.hybrid && !permissions.allowCloudDelegation
+  permissions: mode != ExecutionMode.mobile && !permissions.allowCloudDelegation
       ? const ExecutionPermissions(allowCloudDelegation: true)
       : permissions,
   policyVersion: 'policy-v1',
