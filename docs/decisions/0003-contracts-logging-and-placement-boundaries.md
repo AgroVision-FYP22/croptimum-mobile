@@ -1,4 +1,4 @@
-# ADR 0002 • Contracts, logging and placement boundaries
+# ADR 0003 • Contracts, logging and placement boundaries
 
 **Proposed · 14 December 2026**
 

@@ -44,7 +44,7 @@ Rules for implementation sessions:
 
 ## 2. Settled decisions
 
-Milestone M00 records these in `docs/decisions/0002-…` for team review.
+Milestone M00 records these in `docs/decisions/0003-…` for team review.
 
 ### Contracts, data and logging
 

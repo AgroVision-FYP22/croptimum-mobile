@@ -1,6 +1,6 @@
 # Croptimum Edge-Cloud Orchestration Methodology: Mode Resolution and Task Placement
 
-Adopted with the changes recorded in ADR 0002 (operation names, task limit, Mobile-mode escalation, storage).
+Adopted with the changes recorded in ADR 0003 (operation names, task limit, Mobile-mode escalation, storage).
 
 Dec 12, 2026 · @Randeepa
 
