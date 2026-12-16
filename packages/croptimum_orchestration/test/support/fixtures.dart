@@ -193,6 +193,7 @@ TaskResult succeededResult(
     status: TaskResultStatus.succeeded,
     payload: TypedValue(type: output, value: 'result:$taskId'),
     reads: reads,
+    outputDigest: 'sha256:result:$taskId',
     producedAt: DateTime.utc(2026, 12, 16, 8),
     implementationVersion: implementationVersion,
   );

@@ -307,6 +307,7 @@ void main() {
           status: result.status,
           payload: result.payload,
           reads: result.reads,
+          outputDigest: result.outputDigest,
           producedAt: result.producedAt,
           implementationVersion: result.implementationVersion,
         );
@@ -342,6 +343,7 @@ void main() {
           reads: const [
             ConsumedInputVersion(key: 'stale', version: 9, digest: 'wrong'),
           ],
+          outputDigest: 'sha256:bad',
           producedAt: result.producedAt,
           implementationVersion: result.implementationVersion,
         );
@@ -931,6 +933,7 @@ class _FakeRunner implements TaskRunner {
       status: TaskResultStatus.succeeded,
       payload: TypedValue(type: operation.outputType, value: 'result:$taskId'),
       reads: request.reads,
+      outputDigest: 'sha256:result:$taskId',
       producedAt: DateTime.now(),
       implementationVersion: '1.0',
     );

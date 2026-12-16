@@ -9,11 +9,20 @@ class StartTurnRequest {
     required this.deadline,
     required this.locale,
     required this.initialSnapshotSequence,
-  }) {
+    Map<String, ConsumedInputVersion> initialInputVersions = const {},
+  }) : initialInputVersions = Map.unmodifiable(initialInputVersions) {
     if (initialSnapshotSequence < 0) {
       throw ArgumentError.value(
         initialSnapshotSequence,
         'initialSnapshotSequence',
+      );
+    }
+    if (initialInputVersions.entries.any(
+          (entry) => entry.key != entry.value.key,
+        ) ||
+        initialInputVersions.keys.any(isTaskOutputVersionKey)) {
+      throw ArgumentError(
+        'Initial versions must be keyed turn inputs, not task outputs.',
       );
     }
   }
@@ -22,6 +31,7 @@ class StartTurnRequest {
   final DateTime deadline;
   final String locale;
   final int initialSnapshotSequence;
+  final Map<String, ConsumedInputVersion> initialInputVersions;
 }
 
 /// Atomically opens a same-workflow revision and installs only results that
@@ -31,12 +41,14 @@ class StartRevisionRequest {
     required this.nextTurn,
     required this.expectedTurnId,
     required this.expectedPreviousRevision,
+    required Map<String, ConsumedInputVersion> currentInputVersions,
     required Set<String> affectedTaskIds,
     required Map<String, TaskResult> reusableResults,
     required Map<String, String> invalidatedResultReasons,
   }) : affectedTaskIds = Set.unmodifiable(affectedTaskIds),
        reusableResults = Map.unmodifiable(reusableResults),
-       invalidatedResultReasons = Map.unmodifiable(invalidatedResultReasons) {
+       invalidatedResultReasons = Map.unmodifiable(invalidatedResultReasons),
+       currentInputVersions = Map.unmodifiable(currentInputVersions) {
     if (nextTurn.plan.turn.revision != expectedPreviousRevision + 1 ||
         nextTurn.plan.turn.turnId != expectedTurnId) {
       throw ArgumentError('A revision must advance the same workflow by one.');
@@ -46,7 +58,10 @@ class StartRevisionRequest {
       throw ArgumentError('An affected task result cannot be reused.');
     }
     if (!taskIds.containsAll(affectedTaskIds) ||
-        !taskIds.containsAll(reusableResults.keys)) {
+        !taskIds.containsAll(reusableResults.keys) ||
+        currentInputVersions.entries.any(
+          (entry) => entry.key != entry.value.key,
+        )) {
       throw ArgumentError(
         'Revision impact references a task outside the plan.',
       );
@@ -56,6 +71,10 @@ class StartRevisionRequest {
   final StartTurnRequest nextTurn;
   final String expectedTurnId;
   final int expectedPreviousRevision;
+
+  /// Current versions read during correction analysis. Blackboard carries
+  /// output versions only for results accepted for reuse.
+  final Map<String, ConsumedInputVersion> currentInputVersions;
   final Set<String> affectedTaskIds;
   final Map<String, TaskResult> reusableResults;
   final Map<String, String> invalidatedResultReasons;
@@ -222,6 +241,7 @@ class ClaimTaskAttemptResponse {
 
 class DeferTaskRequest {
   const DeferTaskRequest({
+    required this.turnId,
     required this.expectedRevision,
     required this.expectedSnapshotSequence,
     required this.taskId,
@@ -229,6 +249,7 @@ class DeferTaskRequest {
     required this.reason,
   });
 
+  final String turnId;
   final int expectedRevision;
   final int expectedSnapshotSequence;
   final String taskId;
