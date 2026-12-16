@@ -120,6 +120,20 @@ final class JsonReader {
     (item, path) => _object(item, path, _ignoreUnknown, build),
   );
 
+  /// An object whose every field is an object, such as named task inputs.
+  Map<String, T> entries<T>(
+    String key,
+    T Function(JsonReader reader) build, {
+    int max = defaultMaxItems,
+  }) => object(key, (map) {
+    if (map._json.length > max) {
+      throw JsonReadException(map._path, 'more than $max entries');
+    }
+    return Map.unmodifiable({
+      for (final name in map._json.keys) name: map.object(name, build),
+    });
+  });
+
   /// A list of strings, each checked by [parse].
   List<T> strings<T>(
     String key,

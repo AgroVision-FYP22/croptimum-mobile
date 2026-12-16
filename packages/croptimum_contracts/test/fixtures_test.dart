@@ -13,6 +13,10 @@ RoundTrip roundTrip<T>(
     (json) => toJson(JsonReader.read(json, read));
 
 void main() {
+  final payloads = PayloadRegistry(PayloadRegistry.builtIn);
+  final requests = TaskRequestCodec(payloads);
+  final results = TaskResultCodec(payloads);
+
   // One entry for each folder under contract-fixtures/v1.
   final codecs = <String, RoundTrip>{
     'correlation': roundTrip(CorrelationCodec.read, CorrelationCodec.toJson),
@@ -22,6 +26,8 @@ void main() {
     ),
     'gap': roundTrip(GapCodec.read, GapCodec.toJson),
     'task_error': roundTrip(TaskErrorCodec.read, TaskErrorCodec.toJson),
+    'task_request': roundTrip(requests.read, requests.toJson),
+    'task_result': roundTrip(results.read, results.toJson),
   };
 
   final root = Directory('../../contract-fixtures/v1');

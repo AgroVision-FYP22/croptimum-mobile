@@ -2,6 +2,8 @@
 
 Start here for types that cross package boundaries. This package currently defines `ExecutionMode`, `JudgeDecision`, `Decimal`, the typed IDs, `Instant`, and the `Clock` and `IdSource` interfaces. It is plain Dart. Tests can import `package:croptimum_contracts/testing.dart` for `FakeClock` and `FakeIdSource`.
 
+`TaskRequest` and `TaskResult` are the messages between the workflow and a worker. A result is `TaskOk`, `TaskPartial` (with at least one `Gap`), `TaskFailed` or `TaskCancelled`. Typed values are decoded through a `PayloadRegistry`; register a codec there for each new result type. A retry is built with `TaskRequest.nextAttempt`, which keeps the deadline.
+
 `Correlation` identifies one attempt of one task. Use `checkReply` before committing a result: only the latest attempt is accepted, unless the caller lists an earlier one as still eligible during a fallback.
 
 Decode with `JsonReader` and hash with `canonicalSha256`. The reader rejects unknown fields unless `ignoreUnknown` is set for data from another system. Both the reader and the hash reject text that is not in Unicode NFC, so code that takes in text (user input, knowledge-pack build, cloud bridge) must call `toNfc` first. None of those is written yet.
