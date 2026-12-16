@@ -14,7 +14,30 @@ Each task has at most one active accepted result in a revision. When a correctio
 
 Keep earlier versions available while a previous answer still references them. An unaffected task can carry its existing result reference forward if it passes the reuse checks. If a required result stays unavailable, its consumers stay blocked and synthesis and Judge receive the settled gap.
 
-Build each SLM prompt from the inputs and active results required for that role. Include the values, units, freshness, uncertainty, and evidence references relevant to the task. Resolve supporting excerpts when needed. Repeated reruns replace the active reference, so previous versions do not accumulate in the current prompt.
+## Select inputs for the Synthesizer
+
+Keep the versioned task record for validation, selective reruns and debugging. It holds the active typed finding, task metadata such as revision, attempt and execution site, consumed input versions, and evidence references. Keep passage text and its provenance in the evidence record. The finding can retain operation-specific details, such as pest candidates and classifier scores.
+
+Build synthesis input deterministically from the user's current objective and the active results it needs. Select the findings, units, freshness, uncertainty and gaps that affect the answer. Resolve evidence references into short supporting excerpts with source identifiers. The full task record stays available to the workflow. When a rerun replaces the active result, the next prompt uses the new active version.
+
+### Pest identification example
+
+A farmer uploads a photo and asks what damage the pest causes. The Pest Agent produces a supported black cutworm finding. The planned workflow stores the following records.
+
+| Record | Stored data |
+|---|---|
+| Active pest result | `pest.identify`, task and attempt metadata, consumed `photo@2` and `pestQuestion@1`, outcome `identified`, black cutworm (IP102 ID `18`), and evidence reference `E7`. Candidate scores can also be retained for evaluation. |
+| Evidence `E7` | The damage passage, its source profile and locator, pack version and retrieval time. |
+
+The Synthesizer sees only the finding and the excerpt relevant to damage.
+
+```text
+Likely pest is black cutworm.
+[E7] Larvae can clip young seedlings near the soil surface.
+Source is the offline black cutworm profile.
+```
+
+For an uncertain photo, pass the uncertainty and any useful alternative labels. If a supported identification has no matching passage, pass the identification and the evidence gap. [Pest Agent result guidance](../croptimum_agents/README.md#blackboard-record-and-synthesis-input)
 
 ## Forecast correction example
 

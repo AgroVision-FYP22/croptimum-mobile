@@ -1,6 +1,6 @@
 # Croptimum contracts
 
-Start here for types that cross package boundaries. This package currently defines `ExecutionMode` and `JudgeDecision`. It is plain Dart.
+Start here for plain Dart types that cross package boundaries. The public library exposes execution modes, Judge decisions and offline pest requests, results and evidence.
 
 | Add under `lib/src/` | Shared concepts |
 |---|---|

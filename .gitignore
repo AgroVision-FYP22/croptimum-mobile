@@ -1,5 +1,6 @@
 # Workspace and generated build output
 .dart_tool/
+__pycache__/
 .flutter-plugins-dependencies
 .pub/
 **/build/
@@ -17,6 +18,7 @@ coverage/
 key.properties
 *.db
 *.sqlite
+!/knowledge_packs/pest/documents.sqlite
 *.sqlite3
 *.db-wal
 *.db-shm
@@ -28,3 +30,6 @@ key.properties
 *.tflite
 *.onnx
 *.safetensors
+
+# Generated Android pest assets. The checked-in pack lives in knowledge_packs/pest/.
+/apps/mobile/android/app/pest_bundle/
