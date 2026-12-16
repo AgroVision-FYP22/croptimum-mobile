@@ -122,6 +122,7 @@ void main() {
         () => TaskResult(
           correlation: correlation,
           status: TaskResultStatus.succeeded,
+          payload: const TypedValue(type: ValueType('Advice'), value: 'advice'),
           producedAt: DateTime.now(),
           implementationVersion: '1.0',
         ),
@@ -147,6 +148,7 @@ void main() {
           value: 'qualified',
         ),
         gaps: const ['Current soil moisture unavailable.'],
+        outputDigest: 'sha256:qualified',
         producedAt: DateTime.now(),
         implementationVersion: '1.0',
       );
@@ -164,6 +166,7 @@ void main() {
             type: ValueType('Advice'),
             value: 'qualified',
           ),
+          outputDigest: 'sha256:qualified',
           producedAt: DateTime.now(),
           implementationVersion: '1.0',
         ),

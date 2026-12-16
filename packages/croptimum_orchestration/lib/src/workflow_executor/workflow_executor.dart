@@ -191,6 +191,7 @@ class WorkflowExecutor {
         nextTurn: request,
         expectedTurnId: previousTurn.turnId,
         expectedPreviousRevision: previousTurn.revision,
+        currentInputVersions: currentInputVersions,
         affectedTaskIds: impact.affectedTaskIds,
         reusableResults: impact.reusableResults,
         invalidatedResultReasons: impact.rejectedResults,
@@ -292,6 +293,7 @@ class WorkflowExecutor {
             );
             await stateStore.deferTask(
               DeferTaskRequest(
+                turnId: plan.turn.turnId,
                 expectedRevision: plan.turn.revision,
                 expectedSnapshotSequence: latest.sequence,
                 taskId: taskId,
@@ -317,6 +319,7 @@ class WorkflowExecutor {
           } on Object {
             await stateStore.deferTask(
               DeferTaskRequest(
+                turnId: plan.turn.turnId,
                 expectedRevision: plan.turn.revision,
                 expectedSnapshotSequence: current.sequence,
                 taskId: taskId,
@@ -330,6 +333,7 @@ class WorkflowExecutor {
           if (decision.status != PlacementStatus.selected) {
             await stateStore.deferTask(
               DeferTaskRequest(
+                turnId: plan.turn.turnId,
                 expectedRevision: plan.turn.revision,
                 expectedSnapshotSequence: current.sequence,
                 taskId: taskId,
@@ -350,6 +354,7 @@ class WorkflowExecutor {
           } on Object {
             await stateStore.deferTask(
               DeferTaskRequest(
+                turnId: plan.turn.turnId,
                 expectedRevision: plan.turn.revision,
                 expectedSnapshotSequence: current.sequence,
                 taskId: taskId,
@@ -374,6 +379,7 @@ class WorkflowExecutor {
               !plan.turn.allowedSites.contains(implementation.site)) {
             await stateStore.deferTask(
               DeferTaskRequest(
+                turnId: plan.turn.turnId,
                 expectedRevision: plan.turn.revision,
                 expectedSnapshotSequence: current.sequence,
                 taskId: taskId,
@@ -394,6 +400,7 @@ class WorkflowExecutor {
           } on Object {
             await stateStore.deferTask(
               DeferTaskRequest(
+                turnId: plan.turn.turnId,
                 expectedRevision: plan.turn.revision,
                 expectedSnapshotSequence: current.sequence,
                 taskId: taskId,
@@ -408,6 +415,7 @@ class WorkflowExecutor {
           if (inputError != null) {
             await stateStore.deferTask(
               DeferTaskRequest(
+                turnId: plan.turn.turnId,
                 expectedRevision: plan.turn.revision,
                 expectedSnapshotSequence: current.sequence,
                 taskId: taskId,
@@ -732,6 +740,7 @@ class WorkflowExecutor {
         ),
         expectedTurnId: plan.turn.turnId,
         expectedPreviousRevision: plan.turn.revision,
+        currentInputVersions: snapshot.currentInputVersions,
         affectedTaskIds: impact.affectedTaskIds,
         reusableResults: impact.reusableResults,
         invalidatedResultReasons: impact.rejectedResults,

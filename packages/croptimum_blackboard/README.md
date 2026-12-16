@@ -2,6 +2,10 @@
 
 Share turn context, task state, structured findings, and evidence across workflow stages. Give workers read access to their declared inputs. The [Workflow Executor](../croptimum_orchestration/lib/src/workflow_executor/README.md) validates and commits accepted results.
 
+`WorkflowStateStore` is the shared port declared in `croptimum_contracts`; Blackboard owns its concrete state and persistence implementations. `InMemoryWorkflowStateStore` provides synchronous, process-local state transitions for deterministic composition and tests. It is a reference implementation and loses state when the process exits. A durable SQLite adapter is still required for restart recovery; the SQL design in `docs/architecture/blackboard.sql` is a proposal and is not yet an implemented adapter.
+
+Accepted `TaskResult`s carry an `outputDigest` so the store can assign a version to each task output. The task-runner boundary must compute this digest from a canonical typed serialization and verify it before commit; the in-memory store treats the digest as supplied metadata and does not calculate or cryptographically authenticate it.
+
 ## Store findings once
 
 Keep active state in memory and use SQLite for the state needed after a restart. Store one compact record per accepted result version, with its typed finding, consumed input versions, and evidence references. Keep large assets such as photos in private files and store their references. Keep derived state such as the ready queue in memory.

@@ -41,6 +41,14 @@ class ConsumedInputVersion {
   final String digest;
 }
 
+/// Namespaced logical key for an accepted task output in Blackboard versions.
+String taskOutputVersionKey(String taskId) {
+  if (taskId.isEmpty) throw ArgumentError.value(taskId, 'taskId');
+  return 'task-output:$taskId';
+}
+
+bool isTaskOutputVersionKey(String key) => key.startsWith('task-output:');
+
 class TaskCorrelation {
   TaskCorrelation({
     required this.turnId,
@@ -150,6 +158,7 @@ class TaskResult {
     List<EvidenceReference> evidence = const [],
     List<String> gaps = const [],
     this.failure,
+    this.outputDigest,
     required this.producedAt,
     required this.implementationVersion,
   }) : reads = List.unmodifiable(reads),
@@ -158,11 +167,19 @@ class TaskResult {
     final hasPayload = payload != null;
     final valid = switch (status) {
       TaskResultStatus.succeeded =>
-        hasPayload && failure == null && gaps.isEmpty,
+        hasPayload &&
+            failure == null &&
+            gaps.isEmpty &&
+            outputDigest != null &&
+            outputDigest!.isNotEmpty,
       TaskResultStatus.partial =>
-        hasPayload && failure == null && gaps.isNotEmpty,
-      TaskResultStatus.failed ||
-      TaskResultStatus.cancelled => !hasPayload && failure != null,
+        hasPayload &&
+            failure == null &&
+            gaps.isNotEmpty &&
+            outputDigest != null &&
+            outputDigest!.isNotEmpty,
+      TaskResultStatus.failed || TaskResultStatus.cancelled =>
+        !hasPayload && failure != null && outputDigest == null,
     };
     if (!valid) throw ArgumentError('Task result fields do not match status.');
   }
@@ -174,6 +191,10 @@ class TaskResult {
   final List<EvidenceReference> evidence;
   final List<String> gaps;
   final TaskFailure? failure;
+
+  /// Stable digest of the canonical typed output payload. Required for
+  /// accepted results so Blackboard can version downstream task reads.
+  final String? outputDigest;
   final DateTime producedAt;
   final String implementationVersion;
 }

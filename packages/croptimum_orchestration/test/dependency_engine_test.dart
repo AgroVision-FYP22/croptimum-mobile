@@ -241,6 +241,7 @@ void main() {
         correlation: base.correlation,
         status: base.status,
         payload: base.payload,
+        outputDigest: base.outputDigest,
         reads: base.reads,
         evidence: [
           EvidenceReference(
