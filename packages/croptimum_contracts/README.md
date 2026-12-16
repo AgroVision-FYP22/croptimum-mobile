@@ -1,6 +1,6 @@
 # Croptimum contracts
 
-Start here for plain Dart values and messages shared across runtime packages. Contracts cover turn mode, operation descriptions, planning and validation messages, task execution and result messages, and workflow snapshots and progress. Concrete service interfaces live with the package that owns their behavior. No storage, inference, worker, placement, or UI implementation belongs here.
+Start here for plain Dart values and messages shared across runtime packages. Contracts cover turn mode, operation descriptions, planning and validation messages, task execution and result messages, and workflow snapshots and progress. Cross-package ports such as `WorkflowStateStore` live here only when both the orchestrator and a package-owned adapter must depend on the same boundary. Concrete policies and implementations live with the package that owns their behavior. No storage, inference, worker, placement, or UI implementation belongs here.
 
 | Add under `lib/src/` | Shared concepts |
 |---|---|
@@ -13,6 +13,8 @@ Start here for plain Dart values and messages shared across runtime packages. Co
 | `resources/` | Resource observations and device capabilities |
 
 The Registry creates a mode-filtered `OperationCatalog` bound to a turn and catalog version. The Planner and Validator use the same catalog snapshot. It lists logical operations, while `ImplementationDescriptor` records concrete implementations. Placement rechecks live availability and resources before dispatch. A valid plan is for a mobile-coordinated Mobile or Hybrid turn; Cloud-owned turns go through the cloud coordinator.
+
+`WorkflowSnapshot` identifies the revision of each active task result separately from the current workflow revision. This preserves original attempt provenance when an unchanged result is carried forward. The Blackboard adapter owns atomic start/revision/claim/commit/failure/completion operations; orchestration supplies policy and validated state-transition requests.
 
 ## Task requests and results
 

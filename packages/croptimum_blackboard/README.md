@@ -12,6 +12,8 @@ Version independently consumed inputs such as crop, field location, and forecast
 
 Each task has at most one active accepted result in a revision. When a correction makes a result stale, exclude it from the new revision's active view. Once the rerun succeeds, commit the new result version, its consumed input versions, and its active reference together. Check the revision, attempt, and input versions at commit time to reject late results from superseded attempts.
 
+The task snapshot's active-result revision identifies the source revision of a carried-forward result. This lets the current workflow use a verified earlier finding while preserving the original attempt correlation for provenance.
+
 Keep earlier versions available while a previous answer still references them. An unaffected task can carry its existing result reference forward if it passes the reuse checks. If a required result stays unavailable, its consumers stay blocked and synthesis and Judge receive the settled gap.
 
 Build each SLM prompt from the inputs and active results required for that role. Include the values, units, freshness, uncertainty, and evidence references relevant to the task. Resolve supporting excerpts when needed. Repeated reruns replace the active reference, so previous versions do not accumulate in the current prompt.

@@ -32,7 +32,9 @@ class ConsumedInputVersion {
     required this.key,
     required this.version,
     required this.digest,
-  });
+  }) : assert(key != ''),
+       assert(version > 0),
+       assert(digest != '');
 
   final String key;
   final int version;
@@ -95,6 +97,7 @@ class TaskRequest {
     required List<ConsumedInputVersion> reads,
     required this.deadline,
     required this.locale,
+    required this.cancellation,
   }) : inputs = Map.unmodifiable(inputs),
        reads = List.unmodifiable(reads);
 
@@ -103,6 +106,7 @@ class TaskRequest {
   final List<ConsumedInputVersion> reads;
   final DateTime deadline;
   final String locale;
+  final Future<void> cancellation;
 }
 
 class TaskFailure {

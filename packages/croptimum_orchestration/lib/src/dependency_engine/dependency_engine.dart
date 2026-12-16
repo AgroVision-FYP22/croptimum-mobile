@@ -176,6 +176,68 @@ class DependencyEngine {
     );
   }
 
+  /// Computes replay impact when the Judge asks for targeted task refinement.
+  CorrectionImpact analyzeTaskRevision({
+    required WorkflowSnapshot previousSnapshot,
+    required ResolvedTurn previousTurn,
+    required Set<String> requestedTaskIds,
+    required Map<String, ConsumedInputVersion> currentInputVersions,
+    required DateTime now,
+  }) {
+    if (previousSnapshot.turnId != plan.turn.turnId ||
+        previousSnapshot.revision != previousTurn.revision ||
+        previousTurn.turnId != plan.turn.turnId ||
+        plan.turn.revision != previousTurn.revision + 1) {
+      throw ArgumentError(
+        'Task revision must advance this turn by one revision.',
+      );
+    }
+    _recordsFor(previousSnapshot, previousTurn.revision);
+    if (requestedTaskIds.isEmpty ||
+        requestedTaskIds.any((taskId) => !_tasksById.containsKey(taskId))) {
+      throw ArgumentError('Judge revision must identify known task IDs.');
+    }
+    final affected = <String>{};
+    final queue = <String>[];
+    for (final taskId in requestedTaskIds) {
+      if (affected.add(taskId)) queue.add(taskId);
+    }
+    for (var index = 0; index < queue.length; index++) {
+      for (final dependent
+          in _dependentsByTask[queue[index]] ?? const <String>{}) {
+        if (affected.add(dependent)) queue.add(dependent);
+      }
+    }
+    final reusable = <String, TaskResult>{};
+    final rejected = <String, String>{};
+    for (final task in plan.tasks) {
+      final result = previousSnapshot.acceptedResults[task.id];
+      if (result == null) continue;
+      if (affected.contains(task.id)) {
+        rejected[task.id] = 'Judge requested this task or a prerequisite.';
+        continue;
+      }
+      final reason = _reuseRejection(
+        task: task,
+        result: result,
+        previousSnapshot: previousSnapshot,
+        previousTurn: previousTurn,
+        currentInputVersions: currentInputVersions,
+        now: now,
+      );
+      if (reason == null) {
+        reusable[task.id] = result;
+      } else {
+        rejected[task.id] = reason;
+      }
+    }
+    return CorrectionImpact(
+      affectedTaskIds: affected,
+      reusableResults: reusable,
+      rejectedResults: rejected,
+    );
+  }
+
   String? _reuseRejection({
     required ValidatedTask task,
     required TaskResult result,
@@ -259,9 +321,19 @@ class DependencyEngine {
         );
       }
       if (record.state == TaskState.succeeded &&
-              !_hasResult(task.id, TaskResultStatus.succeeded, snapshot) ||
+              !_hasResult(
+                task.id,
+                record,
+                TaskResultStatus.succeeded,
+                snapshot,
+              ) ||
           record.state == TaskState.partial &&
-              !_hasResult(task.id, TaskResultStatus.partial, snapshot)) {
+              !_hasResult(
+                task.id,
+                record,
+                TaskResultStatus.partial,
+                snapshot,
+              )) {
         throw ArgumentError(
           'Snapshot task state has no matching accepted result.',
         );
@@ -272,13 +344,15 @@ class DependencyEngine {
 
   bool _hasResult(
     String taskId,
+    TaskRecordSnapshot record,
     TaskResultStatus status,
     WorkflowSnapshot snapshot,
   ) {
     final result = snapshot.acceptedResults[taskId];
     return result != null &&
         result.correlation.turnId == snapshot.turnId &&
-        result.correlation.revision == snapshot.revision &&
+        result.correlation.revision == record.activeResultRevision &&
+        record.activeResultRevision! <= snapshot.revision &&
         result.correlation.taskId == taskId &&
         result.status == status;
   }
@@ -289,9 +363,9 @@ class DependencyEngine {
     WorkflowSnapshot snapshot,
   ) =>
       (record.state == TaskState.succeeded &&
-          _hasResult(taskId, TaskResultStatus.succeeded, snapshot)) ||
+          _hasResult(taskId, record, TaskResultStatus.succeeded, snapshot)) ||
       (record.state == TaskState.partial &&
-          _hasResult(taskId, TaskResultStatus.partial, snapshot));
+          _hasResult(taskId, record, TaskResultStatus.partial, snapshot));
 
   bool _isSettledFailure(
     String taskId,
