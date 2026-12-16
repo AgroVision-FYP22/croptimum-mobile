@@ -33,6 +33,7 @@ class OperationSpec {
   }) : inputs = List.unmodifiable(inputs),
        locales = Set.unmodifiable(locales) {
     if (id.value.isEmpty) throw ArgumentError.value(id, 'id');
+    if (summary.trim().isEmpty) throw ArgumentError.value(summary, 'summary');
     if (contractVersion < 1) {
       throw ArgumentError.value(contractVersion, 'contractVersion');
     }

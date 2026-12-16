@@ -11,3 +11,6 @@ resolution: workspace
 dependencies:
   croptimum_contracts:
     path: ../croptimum_contracts
+
+dev_dependencies:
+  test: ^1.26.2
