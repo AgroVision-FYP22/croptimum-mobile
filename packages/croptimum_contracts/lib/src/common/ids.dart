@@ -29,6 +29,7 @@ final _uuid = RegExp(
 );
 final _taskName = RegExp(r'^[a-z0-9_.]{1,40}$');
 final _sha256 = RegExp(r'^[0-9a-f]{64}$');
+final _operation = RegExp(r'^[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,31}$');
 
 /// One conversation.
 final class SessionId extends Identifier {
@@ -53,6 +54,11 @@ final class RequestId extends Identifier {
 /// A node in one plan, such as `t1`, `synth` or `judge`.
 final class TaskId extends Identifier {
   TaskId.parse(String value) : super._(value, _taskName, 'task ID');
+}
+
+/// A registered operation as `agent.operation`, such as `weather.forecast`.
+final class OperationId extends Identifier {
+  OperationId.parse(String value) : super._(value, _operation, 'operation ID');
 }
 
 /// A SHA-256 digest as 64 lowercase hex characters.

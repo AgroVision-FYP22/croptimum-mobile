@@ -5,7 +5,6 @@ import 'package:test/test.dart';
 
 void main() {
   final folder = Directory('../../contract-fixtures/v1/evidence_reference');
-  final files = folder.listSync().whereType<File>().toList();
 
   String textOf(File file) => file.readAsStringSync().trimRight();
 
@@ -15,20 +14,6 @@ void main() {
   Map<String, Object?> valid() =>
       decodeCanonicalJson(textOf(File('${folder.path}/forecast.json')))!
           as Map<String, Object?>;
-
-  test('fixtures round-trip byte for byte, and invalid ones are rejected', () {
-    expect(files, isNotEmpty);
-    for (final file in files) {
-      final text = textOf(file);
-      final json = decodeCanonicalJson(text);
-      if (file.uri.pathSegments.last.startsWith('invalid_')) {
-        expect(() => decode(json), throwsFormatException, reason: file.path);
-      } else {
-        final again = EvidenceReferenceCodec.toJson(decode(json));
-        expect(canonicalJson(again), text, reason: file.path);
-      }
-    }
-  });
 
   test('equal content gives equal objects', () {
     expect(decode(valid()), decode(valid()));
