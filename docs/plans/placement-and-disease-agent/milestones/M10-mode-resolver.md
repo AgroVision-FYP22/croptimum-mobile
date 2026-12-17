@@ -17,9 +17,9 @@ The Execution Mode Resolver as a pure, deterministic function implementing metho
 ```text
 ThermalLevel     none, light, moderate, severe, critical, emergency, shutdown
 LinkState        up, degraded, down, recovering
-ResourceSnapshot takenAt, batteryLevel? (0..1), charging?, batterySaver?, thermal?,
-                 thermalHeadroom?, availableMemoryBytes?, lowMemory?, link?, metered?,
-                 rttMsEwma?, failureRateEwma? (0..1), upKbpsEstimate?, downKbpsEstimate?
+PlacementSnapshot takenAt, batteryLevel? (0..1), charging?, batterySaver?, thermal?,
+                  thermalHeadroom?, availableMemoryBytes?, lowMemory?, link?, metered?,
+                  rttMsEwma?, failureRateEwma? (0..1), upKbpsEstimate?, downKbpsEstimate?
 ModePreference   mobile, hybrid, cloud, auto
 UserExecutionSettings preference, fallbackOrder: ExecutionMode[], automaticFallback: bool,
                  dataSaver: bool, sharingPolicy: SharingPolicy

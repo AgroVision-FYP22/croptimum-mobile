@@ -2,3 +2,4 @@
 library;
 
 export 'src/disease/disease_pack.dart';
+export 'src/pest/pest_knowledge.dart';

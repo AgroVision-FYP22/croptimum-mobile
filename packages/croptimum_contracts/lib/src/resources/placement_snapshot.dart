@@ -3,14 +3,17 @@ import '../json/json_reader.dart';
 import 'link_state.dart';
 import 'thermal_level.dart';
 
-/// What the phone's sensors reported at one moment.
+/// What the phone's sensors reported at one moment, as placement reads it.
+///
+/// This is the placement and mode-resolver input. The Resource Monitor's own
+/// observation type is [ResourceSnapshot] under `device/`.
 ///
 /// Every reading except [takenAt] may be unknown, because not every platform
 /// exposes every signal. Consumers must treat an unknown value as not
 /// satisfying a check that needs it.
-final class ResourceSnapshot {
+final class PlacementSnapshot {
   /// Creates a validated snapshot.
-  ResourceSnapshot({
+  PlacementSnapshot({
     required this.takenAt,
     this.batteryLevel,
     this.charging,
@@ -49,9 +52,9 @@ final class ResourceSnapshot {
   }
 
   /// Decodes a snapshot found at [path].
-  static ResourceSnapshot fromJson(Object? json, [String path = r'$']) {
+  static PlacementSnapshot fromJson(Object? json, [String path = r'$']) {
     final r = JsonReader(json, path);
-    final value = ResourceSnapshot(
+    final value = PlacementSnapshot(
       takenAt: r.requireTimestamp('takenAt'),
       batteryLevel: r.optionalDouble('batteryLevel', min: 0, max: 1),
       charging: r.optionalBool('charging'),

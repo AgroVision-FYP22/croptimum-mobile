@@ -36,7 +36,7 @@ final class PlacementTelemetry {
     required String turnId,
     required ModePreference preference,
     required ModeDecision decision,
-    required ResourceSnapshot snapshot,
+    required PlacementSnapshot snapshot,
     required RequestProfile profile,
   }) => _sink.write(
     ModeDecisionRecord(

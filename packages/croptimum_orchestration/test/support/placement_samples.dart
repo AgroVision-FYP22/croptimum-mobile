@@ -81,7 +81,7 @@ InMemoryTaskGraphView threeTaskGraph({
 PlacementContext contextOf({
   required TaskGraphView graph,
   Map<String, List<ImplementationOption>> options = const {},
-  ResourceSnapshot? snapshot,
+  PlacementSnapshot? snapshot,
   ExecutionMode mode = ExecutionMode.hybrid,
   Budgets? budgets,
   SharingPolicy sharing = const SharingPolicy(
@@ -107,7 +107,7 @@ PlacementContext contextOf({
 );
 
 /// A healthy snapshot; pass `null` to make a reading unknown.
-ResourceSnapshot healthySnapshot({
+PlacementSnapshot healthySnapshot({
   Object? battery = _keep,
   Object? charging = _keep,
   Object? thermal = _keep,
@@ -115,7 +115,7 @@ ResourceSnapshot healthySnapshot({
   Object? link = _keep,
   Object? rtt = _keep,
   Object? failure = _keep,
-}) => ResourceSnapshot(
+}) => PlacementSnapshot(
   takenAt: DateTime.utc(2026, 12, 15, 9),
   batteryLevel: _pick<double>(battery, 0.8),
   charging: _pick<bool>(charging, false),

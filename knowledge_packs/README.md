@@ -41,6 +41,10 @@ Some cultural control passages still mention reducing insect vectors with insect
 
 **Coverage is thin in places.** In the August 2026 snapshot, five diseases that the classifier can name have no passages at all, because there is no Department of Agriculture page for them: tomato bacterial spot, leaf mould, mosaic virus and spider mites, and capsicum bacterial spot. Among the others, most have symptoms and cultural control, but only a few have conditions or prevention text.
 
+## Pest pack
+
+The [Pest Agent pack](pest/README.md) contains its Markdown profiles, class catalog and complete read-only SQLite snapshot for Android.
+
 ## Rights and review status
 
 Redistribution rights for the Department of Agriculture text and for the ontology are **unconfirmed**, and nobody has reviewed the content. Do not commit the input files or a generated pack, and do not ship a pack until the rights are confirmed. The pack and manifest carry `reviewStatus: unreviewed` and the manifest carries `rightsStatus: unconfirmed`.

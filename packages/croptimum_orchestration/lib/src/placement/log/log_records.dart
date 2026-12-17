@@ -71,7 +71,7 @@ final class ModeDecisionRecord extends LogRecord {
   final ModeDecision decision;
 
   /// Device and link readings it used.
-  final ResourceSnapshot snapshot;
+  final PlacementSnapshot snapshot;
 
   /// What it knew about the request.
   final RequestProfile requestProfile;
@@ -135,7 +135,7 @@ final class PlacementDecisionRecord extends LogRecord {
   final int configVersion;
 
   /// Device and link readings it used.
-  final ResourceSnapshot snapshot;
+  final PlacementSnapshot snapshot;
 
   /// What was left to spend.
   final Budgets budgets;

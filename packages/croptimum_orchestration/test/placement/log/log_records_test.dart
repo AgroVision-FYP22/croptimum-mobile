@@ -90,7 +90,7 @@ void main() {
   });
 
   group('the logged snapshot', () {
-    final full = ResourceSnapshot(
+    final full = PlacementSnapshot(
       takenAt: DateTime.utc(2026, 12, 15, 9),
       batteryLevel: 0.42,
       charging: false,
@@ -155,7 +155,7 @@ void main() {
       () {
         expect(
           LogSnapshot.toJson(
-            ResourceSnapshot(takenAt: DateTime.utc(2026, 12, 15)),
+            PlacementSnapshot(takenAt: DateTime.utc(2026, 12, 15)),
           ).keys,
           ['takenAt'],
         );

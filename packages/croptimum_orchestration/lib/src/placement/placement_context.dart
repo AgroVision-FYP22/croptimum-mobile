@@ -61,7 +61,7 @@ final class PlacementContext {
   final Map<String, List<ImplementationOption>> options;
 
   /// Device and link readings at this epoch.
-  final ResourceSnapshot snapshot;
+  final PlacementSnapshot snapshot;
 
   /// What is left to spend.
   final Budgets budgets;

@@ -5,13 +5,13 @@ import '../support/fixtures.dart';
 import '../support/matchers.dart';
 import '../support/samples.dart';
 
-ResourceSnapshot build({DateTime? takenAt}) =>
-    ResourceSnapshot(takenAt: takenAt ?? DateTime.utc(2026, 12, 14, 10));
+PlacementSnapshot build({DateTime? takenAt}) =>
+    PlacementSnapshot(takenAt: takenAt ?? DateTime.utc(2026, 12, 14, 10));
 
 void main() {
   test('matches its golden fixture and round trips', () {
-    final json = fixture('resource_snapshot');
-    final snapshot = ResourceSnapshot(
+    final json = fixture('placement_snapshot');
+    final snapshot = PlacementSnapshot(
       takenAt: DateTime.utc(2026, 12, 14, 10),
       batteryLevel: 0.42,
       charging: false,
@@ -28,37 +28,38 @@ void main() {
       downKbpsEstimate: 4200,
     );
     expect(wire(snapshot.toJson()), json);
-    expect(wire(ResourceSnapshot.fromJson(json).toJson()), json);
+    expect(wire(PlacementSnapshot.fromJson(json).toJson()), json);
   });
 
   test('only takenAt is required; unknown values are omitted', () {
     final json = wire(build().toJson());
     expect(json.keys, ['takenAt']);
-    final decoded = ResourceSnapshot.fromJson(json);
+    final decoded = PlacementSnapshot.fromJson(json);
     expect(decoded.batteryLevel, isNull);
     expect(decoded.thermal, isNull);
     expect(decoded.link, isNull);
     expect(wire(decoded.toJson()), json);
     expect(
-      () => ResourceSnapshot.fromJson(<String, Object?>{}),
+      () => PlacementSnapshot.fromJson(<String, Object?>{}),
       throwsDecodeAt(r'$.takenAt'),
     );
   });
 
   test('rejects an unknown field', () {
     expect(
-      () =>
-          ResourceSnapshot.fromJson(fixture('resource_snapshot')..['gps'] = 1),
+      () => PlacementSnapshot.fromJson(
+        fixture('placement_snapshot')..['gps'] = 1,
+      ),
       throwsDecodeAt(r'$.gps'),
     );
   });
 
   test('rejects an explicit null for each optional field', () {
-    final json = fixture('resource_snapshot');
+    final json = fixture('placement_snapshot');
     for (final key in json.keys.where((k) => k != 'takenAt')) {
       expect(
-        () => ResourceSnapshot.fromJson(
-          fixture('resource_snapshot')..[key] = null,
+        () => PlacementSnapshot.fromJson(
+          fixture('placement_snapshot')..[key] = null,
         ),
         throwsDecodeAt('\$.$key'),
         reason: key,
@@ -78,8 +79,8 @@ void main() {
     };
     for (final MapEntry(:key, :value) in bad.entries) {
       expect(
-        () => ResourceSnapshot.fromJson(
-          fixture('resource_snapshot')..[key] = value,
+        () => PlacementSnapshot.fromJson(
+          fixture('placement_snapshot')..[key] = value,
         ),
         throwsDecodeAt('\$.$key'),
         reason: key,
@@ -89,23 +90,23 @@ void main() {
 
   test('constructors reject the same ranges and non-finite numbers', () {
     final takenAt = DateTime.utc(2026);
-    final builders = <String, ResourceSnapshot Function()>{
+    final builders = <String, PlacementSnapshot Function()>{
       'battery high': () =>
-          ResourceSnapshot(takenAt: takenAt, batteryLevel: 1.1),
+          PlacementSnapshot(takenAt: takenAt, batteryLevel: 1.1),
       'battery NaN': () =>
-          ResourceSnapshot(takenAt: takenAt, batteryLevel: double.nan),
+          PlacementSnapshot(takenAt: takenAt, batteryLevel: double.nan),
       'failure rate low': () =>
-          ResourceSnapshot(takenAt: takenAt, failureRateEwma: -0.1),
+          PlacementSnapshot(takenAt: takenAt, failureRateEwma: -0.1),
       'headroom negative': () =>
-          ResourceSnapshot(takenAt: takenAt, thermalHeadroom: -1),
+          PlacementSnapshot(takenAt: takenAt, thermalHeadroom: -1),
       'memory negative': () =>
-          ResourceSnapshot(takenAt: takenAt, availableMemoryBytes: -1),
+          PlacementSnapshot(takenAt: takenAt, availableMemoryBytes: -1),
       'rtt infinite': () =>
-          ResourceSnapshot(takenAt: takenAt, rttMsEwma: double.infinity),
+          PlacementSnapshot(takenAt: takenAt, rttMsEwma: double.infinity),
       'up negative': () =>
-          ResourceSnapshot(takenAt: takenAt, upKbpsEstimate: -1),
+          PlacementSnapshot(takenAt: takenAt, upKbpsEstimate: -1),
       'down NaN': () =>
-          ResourceSnapshot(takenAt: takenAt, downKbpsEstimate: double.nan),
+          PlacementSnapshot(takenAt: takenAt, downKbpsEstimate: double.nan),
     };
     for (final MapEntry(:key, value: build) in builders.entries) {
       expect(build, throwsArgumentError, reason: key);
@@ -113,13 +114,13 @@ void main() {
   });
 
   test('accepts the limits of each range', () {
-    final low = ResourceSnapshot(
+    final low = PlacementSnapshot(
       takenAt: DateTime.utc(2026),
       batteryLevel: 0,
       failureRateEwma: 0,
       availableMemoryBytes: 0,
     );
-    final high = ResourceSnapshot(
+    final high = PlacementSnapshot(
       takenAt: DateTime.utc(2026),
       batteryLevel: 1,
       failureRateEwma: 1,
@@ -132,32 +133,32 @@ void main() {
     'rejects wrong types, unknown enum values and whole-number doubles ok',
     () {
       expect(
-        () => ResourceSnapshot.fromJson(
-          fixture('resource_snapshot')..['charging'] = 'yes',
+        () => PlacementSnapshot.fromJson(
+          fixture('placement_snapshot')..['charging'] = 'yes',
         ),
         throwsDecodeAt(r'$.charging'),
       );
       expect(
-        () => ResourceSnapshot.fromJson(
-          fixture('resource_snapshot')..['availableMemoryBytes'] = 1.5,
+        () => PlacementSnapshot.fromJson(
+          fixture('placement_snapshot')..['availableMemoryBytes'] = 1.5,
         ),
         throwsDecodeAt(r'$.availableMemoryBytes'),
       );
       expect(
-        () => ResourceSnapshot.fromJson(
-          fixture('resource_snapshot')..['thermal'] = 'hot',
+        () => PlacementSnapshot.fromJson(
+          fixture('placement_snapshot')..['thermal'] = 'hot',
         ),
         throwsDecodeAt(r'$.thermal'),
       );
       expect(
-        () => ResourceSnapshot.fromJson(
-          fixture('resource_snapshot')..['link'] = 'offline',
+        () => PlacementSnapshot.fromJson(
+          fixture('placement_snapshot')..['link'] = 'offline',
         ),
         throwsDecodeAt(r'$.link'),
       );
       expect(
-        ResourceSnapshot.fromJson(
-          fixture('resource_snapshot')..['batteryLevel'] = 1,
+        PlacementSnapshot.fromJson(
+          fixture('placement_snapshot')..['batteryLevel'] = 1,
         ).batteryLevel,
         1.0,
       );
@@ -167,8 +168,8 @@ void main() {
   test('rejects a takenAt that is not UTC', () {
     expect(() => build(takenAt: DateTime(2026, 12, 14)), throwsArgumentError);
     expect(
-      () => ResourceSnapshot.fromJson(
-        fixture('resource_snapshot')
+      () => PlacementSnapshot.fromJson(
+        fixture('placement_snapshot')
           ..['takenAt'] = '2026-12-14T15:30:00.000+05:30',
       ),
       throwsDecodeAt(r'$.takenAt'),
@@ -178,7 +179,7 @@ void main() {
   test('round trips takenAt at both ends of the year range', () {
     for (final time in boundaryTimestamps) {
       final json = wire(build(takenAt: time).toJson());
-      expect(wire(ResourceSnapshot.fromJson(json).toJson()), json);
+      expect(wire(PlacementSnapshot.fromJson(json).toJson()), json);
     }
     for (final time in outOfRangeTimestamps) {
       expect(() => build(takenAt: time), throwsArgumentError);

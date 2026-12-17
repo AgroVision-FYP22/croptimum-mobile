@@ -12,6 +12,7 @@ dependencies:
   croptimum_agent_runtime: ^0.1.0
   croptimum_agents: ^0.1.0
   croptimum_contracts: ^0.1.0
+  croptimum_device_runtime: ^0.1.0
   croptimum_knowledge: ^0.1.0
   croptimum_local_ai: ^0.1.0
   flutter:

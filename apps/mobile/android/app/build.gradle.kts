@@ -4,6 +4,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val pestBundle = file("pest_bundle")
+check(pestBundle.resolve("ready").isFile) {
+    "Android builds require the Pest Agent bundle. Run python ml/prepare_pest_bundle.py from the repository root."
+}
+
 android {
     namespace = "org.croptimum.croptimum_mobile"
     compileSdk = flutter.compileSdkVersion
@@ -12,6 +17,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets.getByName("main") {
+        java.srcDir("src/pest/java")
+        assets.srcDir(pestBundle.resolve("assets"))
     }
 
     defaultConfig {
@@ -38,10 +48,18 @@ android {
     }
 }
 
+dependencies {
+    implementation(files(pestBundle.resolve("runtime.aar"), pestBundle.resolve("sqlite.aar")))
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }
 
 flutter {

@@ -6,6 +6,7 @@ import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_knowledge/croptimum_knowledge.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
+import 'package:croptimum_local_ai/flutter.dart';
 import 'package:crypto/crypto.dart';
 
 /// The real parts of the disease agent, connected the way the app will connect

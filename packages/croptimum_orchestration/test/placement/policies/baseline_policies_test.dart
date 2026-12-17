@@ -35,7 +35,7 @@ PlacementContext _context({
   required _Sites sites,
   required PlacementConfig config,
   ExecutionMode mode = ExecutionMode.hybrid,
-  ResourceSnapshot? snapshot,
+  PlacementSnapshot? snapshot,
   Set<String> completed = const {},
   Set<String> running = const {},
 }) {
@@ -435,7 +435,7 @@ void main() {
 
   group('StaticRules', () {
     PlacementPlan run({
-      ResourceSnapshot? snapshot,
+      PlacementSnapshot? snapshot,
       _Sites sites = _Sites.both,
     }) => rig
         .wrap(StaticRules(hybridConfig))
@@ -446,7 +446,7 @@ void main() {
       ...plan.tentative.entries.map((e) => '${e.key}:${e.value.site.wireName}'),
     ];
 
-    final cases = <(String, ResourceSnapshot, List<String>)>[
+    final cases = <(String, PlacementSnapshot, List<String>)>[
       (
         'a low battery, not charging, prefers the cloud',
         healthySnapshot(battery: 0.19),

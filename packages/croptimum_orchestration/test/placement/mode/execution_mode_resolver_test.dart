@@ -9,7 +9,7 @@ ModeConfig phase2() => ModeConfig(gatewayConfigured: true);
 ModeDecision resolve({
   RequestProfile? request,
   UserExecutionSettings? settings,
-  ResourceSnapshot? snapshot,
+  PlacementSnapshot? snapshot,
   PlanningCapability? plan,
   ModeConfig? config,
   int? allowance,
@@ -48,7 +48,7 @@ void expectDecision(
 
 void main() {
   group('limits of local planning, probed with a Mobile preference', () {
-    final rows = <(String, ResourceSnapshot, bool)>[
+    final rows = <(String, PlacementSnapshot, bool)>[
       ('battery 0.10 unplugged', snap(battery: 0.10), false),
       ('battery 0.11 unplugged', snap(battery: 0.11), true),
       ('battery 0.10 charging', snap(battery: 0.10, charging: true), true),
@@ -89,7 +89,7 @@ void main() {
     });
 
     test('each failed planning check adds its own detail code', () {
-      final rows = <(ResourceSnapshot, PlanningCapability?, String)>[
+      final rows = <(PlacementSnapshot, PlanningCapability?, String)>[
         (snap(memory: 1199), null, 'cannot_plan.memory'),
         (snap(thermal: ThermalLevel.severe), null, 'cannot_plan.thermal'),
         (snap(battery: 0.10), null, 'cannot_plan.battery'),
@@ -186,7 +186,7 @@ void main() {
   });
 
   group('limits of the link, probed with a Cloud preference', () {
-    final rows = <(String, ResourceSnapshot, String?)>[
+    final rows = <(String, PlacementSnapshot, String?)>[
       ('rtt 1500', snap(rtt: 1500.0), null),
       ('rtt 1501', snap(rtt: 1501.0), 'link_slow'),
       ('failure rate 0.30', snap(failure: 0.30), null),
@@ -847,7 +847,7 @@ void main() {
     final mobile = prefer(ModePreference.mobile);
     final cloud = prefer(ModePreference.cloud);
 
-    final planningRows = <(String, ResourceSnapshot, List<String>)>[
+    final planningRows = <(String, PlacementSnapshot, List<String>)>[
       (
         'battery',
         snap(battery: null),
@@ -953,13 +953,13 @@ void main() {
         resolve(
           request: profile(fastPathEligible: true),
           settings: mobile,
-          snapshot: ResourceSnapshot(takenAt: DateTime.utc(2026, 12, 15)),
+          snapshot: PlacementSnapshot(takenAt: DateTime.utc(2026, 12, 15)),
         ).mode,
         ExecutionMode.mobile,
       );
     });
 
-    final cloudRows = <(String, ResourceSnapshot)>[
+    final cloudRows = <(String, PlacementSnapshot)>[
       ('link', snap(link: null)),
       ('rtt', snap(rtt: null)),
       ('failure_rate', snap(failure: null)),
@@ -1093,7 +1093,7 @@ void main() {
         snap(link: LinkState.down),
         snap(rtt: 2000.0, failure: 0.9),
         snap(memory: null, thermal: null, battery: null, link: null),
-        ResourceSnapshot(takenAt: DateTime.utc(2026, 12, 15)),
+        PlacementSnapshot(takenAt: DateTime.utc(2026, 12, 15)),
       ];
       final profiles = [
         profile(),

@@ -77,7 +77,7 @@ abstract final class Gates {
   /// unknown for a model lane. An unknown peak does not reject by itself.
   static GateRejection? memory(
     ImplementationOption option,
-    ResourceSnapshot snapshot,
+    PlacementSnapshot snapshot,
     PlacementConfig config,
   ) {
     final available = snapshot.availableMemoryBytes;
@@ -98,7 +98,7 @@ abstract final class Gates {
   /// its heat is unknown.
   static GateRejection? thermal(
     ImplementationOption option,
-    ResourceSnapshot snapshot,
+    PlacementSnapshot snapshot,
     PlacementConfig config,
   ) {
     if (!_isModelLane(option)) return null;
@@ -113,7 +113,7 @@ abstract final class Gates {
   /// The battery is at or below critical and the phone is not charging.
   static GateRejection? batteryCritical(
     ImplementationOption option,
-    ResourceSnapshot snapshot,
+    PlacementSnapshot snapshot,
     PlacementConfig config,
   ) {
     if (snapshot.charging == true) return null;
@@ -183,7 +183,7 @@ abstract final class Gates {
   /// deadline for the option's p90 latency.
   static GateRejection? link(
     ImplementationOption option,
-    ResourceSnapshot snapshot,
+    PlacementSnapshot snapshot,
     Budgets budgets,
     PlacementConfig config,
   ) {

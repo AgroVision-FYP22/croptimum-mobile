@@ -11,7 +11,7 @@ T? _pick<T>(Object? value, T? fallback) =>
     identical(value, _keep) ? fallback : value as T?;
 
 /// A healthy snapshot; pass `null` to make a reading unknown.
-ResourceSnapshot snap({
+PlacementSnapshot snap({
   Object? battery = _keep,
   Object? charging = _keep,
   Object? thermal = _keep,
@@ -19,7 +19,7 @@ ResourceSnapshot snap({
   Object? link = _keep,
   Object? rtt = _keep,
   Object? failure = _keep,
-}) => ResourceSnapshot(
+}) => PlacementSnapshot(
   takenAt: DateTime.utc(2026, 12, 15, 9),
   batteryLevel: _pick<double>(battery, 0.8),
   charging: _pick<bool>(charging, false),

@@ -12,7 +12,7 @@ abstract final class LogSnapshot {
   static const double _bytesPerKilobit = 125;
 
   /// The log JSON for [snapshot].
-  static Map<String, Object?> toJson(ResourceSnapshot snapshot) => {
+  static Map<String, Object?> toJson(PlacementSnapshot snapshot) => {
     'takenAt': JsonWrite.toUtcIso(snapshot.takenAt),
     'batteryLevel': ?snapshot.batteryLevel,
     'charging': ?snapshot.charging,

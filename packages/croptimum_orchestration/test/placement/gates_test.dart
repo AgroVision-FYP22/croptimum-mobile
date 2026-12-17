@@ -18,7 +18,7 @@ PlacementConfig _config({bool gateway = false, bool cachedAllowed = true}) {
 GateRejection? _gate(
   ImplementationOption candidate, {
   String op = 'disease.lookup',
-  ResourceSnapshot? snapshot,
+  PlacementSnapshot? snapshot,
   ExecutionMode mode = ExecutionMode.hybrid,
   Budgets? budgets,
   SharingPolicy? sharing,

@@ -25,7 +25,7 @@ final class ExecutionModeResolver {
   ModeDecision resolve(
     RequestProfile profile,
     UserExecutionSettings settings,
-    ResourceSnapshot snapshot, {
+    PlacementSnapshot snapshot, {
     required PlanningCapability planning,
     int? energyAllowanceMj,
   }) {
@@ -127,7 +127,7 @@ final class ExecutionModeResolver {
 
   _Check _canPlan(
     RequestProfile profile,
-    ResourceSnapshot snapshot,
+    PlacementSnapshot snapshot,
     PlanningCapability planning,
   ) {
     if (profile.fastPathEligible) return const _Check(ok: true);
@@ -189,7 +189,7 @@ final class ExecutionModeResolver {
   _Check _cloud(
     RequestProfile profile,
     SharingPolicy sharing,
-    ResourceSnapshot snapshot,
+    PlacementSnapshot snapshot,
   ) {
     if (!config.gatewayConfigured) {
       return const _Check(
@@ -239,7 +239,7 @@ final class ExecutionModeResolver {
   }
 
   bool _planningTooCostly(
-    ResourceSnapshot snapshot,
+    PlacementSnapshot snapshot,
     PlanningCapability planning,
     int? energyAllowanceMj,
   ) {

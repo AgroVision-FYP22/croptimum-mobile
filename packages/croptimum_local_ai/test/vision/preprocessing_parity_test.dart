@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
+import 'package:croptimum_local_ai/flutter.dart';
 import 'package:croptimum_local_ai/src/vision/bilinear_resize.dart';
 import 'package:croptimum_local_ai/src/vision/preprocessor.dart';
 import 'package:crypto/crypto.dart';

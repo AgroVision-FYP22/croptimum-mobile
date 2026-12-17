@@ -2,17 +2,23 @@
 
 Start here for types that cross package boundaries. It is plain Dart with no dependencies beyond the SDK.
 
+The Resource Monitor contract, under `lib/src/device/`, defines immutable device and gateway snapshots, sample freshness, and material change notifications. The device runtime implements the monitor, and Android APIs remain behind the app's platform adapter.
+
+The local SLM contract, under `lib/src/inference/`, defines the role, scoped prompt inputs, output budget, optional format constraint, timeout, and cancellation signal. Responses carry output or a typed failure and available measurements. The Local SLM Host provides the implementation, with model and native runtime details behind its adapter.
+
 ## Implemented
 
 | Folder under `lib/src/` | Types |
 |---|---|
 | `json/` | `JsonReader`, `JsonWrite`, `DecodeException` |
 | `execution/` | `ExecutionMode`, `ModePreference`, `ExecutionSite`, `UserExecutionSettings`, `SharingPolicy`, `ModeDecision`, `Clock`, `SystemClock`, `Deadline`, `CancellationSource`, `CancellationToken` |
-| `resources/` | `ResourceSnapshot`, `ThermalLevel`, `LinkState` |
+| `resources/` | `PlacementSnapshot` (the placement and mode-resolver input), `ThermalLevel`, `LinkState` |
+| `device/` | `ResourceMonitor`, `ResourceSnapshot`, `ResourceReading`, `ResourceSample`, `ResourceChange`, `ResourceSignal`, `ThermalStatus` |
+| `inference/` | `SlmInference`, `SlmRequest`, `SlmResult`, `SlmRole`, `SlmMetrics`, `SlmCancellation` |
 | `workflow/` | `JudgeDecision` |
 | `domain/` | `Crop` |
 | `domain/disease/` | `DiseasePayload`, `GuidancePayload`, `Candidate`, `DiseaseGate`, `NeedsInput`, `GuidanceSection`, `LookupAspect`, `diseasePayloadDecoders` |
-| `tasks/` | `Correlation`, `TaskInput` (`TextInput`, `ArtifactInput`, `PayloadInput`), `ArtifactRef`, `TaskRequest`, `TaskResult`, `TaskStatus`, `TaskError`, `TaskErrorCode`, `TaskPayload`, `PayloadDecoders` |
+| `tasks/` | Pest Agent types in `pest.dart` (`PestResult`, `PestCandidate`, `PestEvidence` and others), `Correlation`, `TaskInput` (`TextInput`, `ArtifactInput`, `PayloadInput`), `ArtifactRef`, `TaskRequest`, `TaskResult`, `TaskStatus`, `TaskError`, `TaskErrorCode`, `TaskPayload`, `PayloadDecoders` |
 | `evidence/` | `EvidenceReference`, `EvidenceKind`, `Freshness`, `Claim`, `HasClaims` |
 | `agents/` | `AgentWorker`, `AgentCapabilities`, `ExecutionLane`, `Availability`, `ValidationResult`, `ValidationIssue`, `ExecutionContext` |
 | `ports/` | `LeafImageAnalyzer`, `DiseaseKnowledge` and their value types, `PortException`, `PortErrorCode` |

@@ -15,6 +15,8 @@ Failures are `PortException`: `unavailable` for a missing file, a query that can
 
 Name resolution matches whole words. Names are normalised as the build tool does it, but Dart and Python lowercase a few non-Latin characters differently.
 
+The Pest Agent pack reader, under `lib/src/pest/`. The Pest Agent's Android adapter reads the selected offline profile and uses class-filtered SQLite FTS5 BM25 to return at most two passages. The result includes the document ID, pack hash, passage IDs and retrieval timestamp. The current pack has 99 reviewed documents and 985 searchable passages. Coverage is measured separately from the 102 image labels.
+
 ## Planned
 
 - Manifest signatures, and pack download, activation and rollback. An update installs each version under a new file name and never replaces an open pack file (see the M05 notes).

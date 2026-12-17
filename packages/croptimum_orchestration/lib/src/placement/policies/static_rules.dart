@@ -39,7 +39,7 @@ final class StaticRules extends GatedPolicy {
   }
 
   // An unknown battery or charging state does not satisfy the rule.
-  bool _lowBattery(ResourceSnapshot snapshot) {
+  bool _lowBattery(PlacementSnapshot snapshot) {
     final level = snapshot.batteryLevel;
     return level != null &&
         level < config.staticLowBatteryLevel &&

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
+import 'package:croptimum_local_ai/flutter.dart';
 import 'package:croptimum_local_ai/src/vision/postprocess.dart';
 import 'package:croptimum_local_ai/src/vision/preprocessor.dart';
 import 'package:crypto/crypto.dart';

@@ -11,6 +11,8 @@ resolution: workspace
 dependencies:
   croptimum_agent_runtime: ^0.1.0
   croptimum_contracts: ^0.1.0
+  croptimum_knowledge: ^0.1.0
+  croptimum_local_ai: ^0.1.0
 
 dev_dependencies:
   test: ^1.32.0

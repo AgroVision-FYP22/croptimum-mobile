@@ -1,14 +1,139 @@
 import 'package:croptimum_mobile/app/croptimum_app.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
-  testWidgets('launches the Croptimum shell', (tester) async {
-    await tester.pumpWidget(const CroptimumApp());
+const _pestChannel = MethodChannel('croptimum/pest');
 
-    expect(find.text('Croptimum'), findsOneWidget);
+void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  tearDown(() {
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(_pestChannel, null);
+  });
+
+  testWidgets('reports an unsupported Android device', (tester) async {
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      _pestChannel,
+      (call) async => false,
+    );
+    await tester.pumpWidget(const CroptimumApp());
+    await tester.tap(find.text('Pest analysis'));
+    await tester.pumpAndSettle();
+
     expect(
-      find.text('Crop analysis is unavailable in this build.'),
+      find.text('Offline pest analysis is unavailable on this device.'),
       findsOneWidget,
     );
   });
+
+  testWidgets('photo and named lookup reach the pest agent', (tester) async {
+    final calls = <String>[];
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(_pestChannel, (
+      call,
+    ) async {
+      calls.add(call.method);
+      switch (call.method) {
+        case 'available':
+          return true;
+        case 'pickPhoto':
+          return 'local-photo';
+        case 'classify':
+          expect(call.arguments['reference'], 'local-photo');
+          return _prediction();
+        case 'findByClass':
+          expect(call.arguments, {'id': 18, 'question': 'seedling damage'});
+          return _evidence();
+        case 'findByName':
+          expect(call.arguments['name'], 'black cutworm');
+          return {'nameFound': true, 'evidence': _evidence()};
+      }
+      throw MissingPluginException();
+    });
+    await tester.pumpWidget(const CroptimumApp());
+    await tester.tap(find.text('Pest analysis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose a local photo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'seedling damage');
+    await tester.tap(find.text('Analyze photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Likely pest'), findsOneWidget);
+    expect(find.text('black cutworm'), findsOneWidget);
+    expect(find.text('Damage & Symptoms'), findsOneWidget);
+    expect(find.text('Offline profile'), findsOneWidget);
+
+    await tester.tap(find.text('Pest name'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'black cutworm');
+    await tester.tap(find.text('Search offline profiles'));
+    await tester.pumpAndSettle();
+    expect(find.text('Damage & Symptoms'), findsOneWidget);
+    expect(calls, [
+      'available',
+      'pickPhoto',
+      'classify',
+      'findByClass',
+      'findByName',
+    ]);
+  });
+
+  testWidgets('an uncertain photo does not request profile evidence', (
+    tester,
+  ) async {
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(_pestChannel, (
+      call,
+    ) async {
+      switch (call.method) {
+        case 'available':
+          return true;
+        case 'pickPhoto':
+          return 'local-photo';
+        case 'classify':
+          return _prediction(votes: 5);
+      }
+      fail('Unexpected call ${call.method}');
+    });
+    await tester.pumpWidget(const CroptimumApp());
+    await tester.tap(find.text('Pest analysis'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Choose a local photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Analyze photo'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Identification uncertain'), findsOneWidget);
+    expect(find.textContaining('Possible matches'), findsOneWidget);
+  });
 }
+
+Map<String, Object> _prediction({int votes = 7}) => {
+  'candidates': [
+    {'id': 18, 'label': 'black cutworm', 'groupOnly': false, 'score': .89},
+    {'id': 20, 'label': 'yellow cutworm', 'groupOnly': false, 'score': .06},
+    {
+      'id': 1,
+      'label': 'rice leaf caterpillar',
+      'groupOnly': false,
+      'score': .04,
+    },
+  ],
+  'closestClassId': 18,
+  'similarity': .60,
+  'agreement': votes,
+};
+
+Map<String, Object> _evidence() => {
+  'classId': 18,
+  'label': 'black cutworm',
+  'document': 'black_cutworm.md',
+  'packVersion': List.filled(64, 'a').join(),
+  'passages': [
+    {
+      'id': 14,
+      'section': 'Damage & Symptoms',
+      'text': 'Look for clipped seedlings.',
+    },
+  ],
+};
