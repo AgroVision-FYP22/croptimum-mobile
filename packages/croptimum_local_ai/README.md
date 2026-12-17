@@ -10,11 +10,15 @@ Hide inference engines and native handles behind small interfaces. Track latency
 
 ## Local SLM Host implementation guide
 
+The Dart host, runtime adapter interface, and deterministic KV policy are available. The scripted adapter exercises the same inference entry point in tests and the benchmark smoke run. A native backend can be selected and bound after the model and runtime probes. [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)
+
 ### Shared model and chat lifecycle
 
 Create one host in the Android app's composition root. The Planner, Synthesizer, and optional semantic Judge share one instance of the model weights. Load the model on the first admitted request that needs local inference. Keep the weights resident for the rest of that turn, including time between local calls and waits for remote specialists. Keep them resident across turns while the chat page is open.
 
 The app tells the host whether the chat is open, and the Workflow Executor tells it when a turn starts and ends. Begin an idle grace period only when the chat is closed and no turn is active. Reopening the chat or starting a turn cancels it. Recheck both conditions before releasing the weights when the grace period expires. Choose the duration during the Android pilot.
+
+The host accepts a replaceable residency policy. Its current chat-based implementation uses a provisional 30-second grace period. Callers can supply a different policy without changing the adapter or the inference interface.
 
 While the model is resident, handle pressure through the KV lifecycle and admission of new work. The KV controller can release inactive state at safe boundaries. If the next operation exceeds the available budget, the host reports it to the executor for the existing fallback or limitation handling. The cache policy leaves the loaded weights in place.
 
@@ -30,7 +34,7 @@ Keep cancellation responsive during prefill and decode. Once cancelled, stop at 
 
 The Resource Monitor supplies the latest observations. The Workflow Executor accounts for memory reservations and admits expensive work. The KV Cache Controller chooses the cache action, and the host applies it on the worker that owns native state. Expose a read-only, best-effort estimate of prefix warmth and local inference cost for placement. Ranking an option requires no model load, cache allocation, or restore. [Device Runtime](../croptimum_device_runtime/README.md) · [Placement](../croptimum_orchestration/lib/src/placement/README.md)
 
-For each call, reuse only a supported checkpoint whose token prefix and model and runtime settings match. Use ordinary prefill when no compatible checkpoint is available. Start with eligible private checkpoints in RAM and consider storage restore for static, user-free role prefixes after qualifying it on Android. Keep the active sequence pinned until completion or safe cancellation. [KV policy and compatibility checks](../../docs/architecture/policies.md#kv-cache-controller)
+The implemented KV policy is a decision function. At actual dispatch, it compares qualified resident reuse, restore, and prefill using exact token prefix, configuration identity, and current capacity. After dispatch, the host can use the retention decision to keep already-used fixed prefixes according to likely reuse and avoided latency per byte. Pass the residual byte and slot allowance after reserving active work. Under pressure, disable inactive retention. Native checkpoint I/O and releasing native memory belong to the selected adapter. [KV policy and compatibility checks](../../docs/architecture/policies.md#kv-cache-controller)
 
 **Example.** The Planner completes, then the phone waits for a cloud specialist. Memory pressure leads the controller to release an inactive KV checkpoint. When the Synthesizer runs, it uses the already-loaded weights and builds its prompt from the current findings. It can use a verified prefix if one remains, or prefill the prompt again.
 
@@ -42,3 +46,12 @@ For each call, reuse only a supported checkpoint whose token prefix and model an
 4. **Select the runtime and cache policy from the pilot.** Keep the runtime build, model and quantization, context size, thread settings, and cache limits provisional. Compare a stronger model if the first candidate misses the task or language quality targets. Consider LiteRT-LM if the CPU baseline misses device targets, and check the cache operations required for the study before switching.
 
 Use real Planner prompts and the Synthesis or Judge calls the test workflows actually make. Record the device, runtime build, model and prompt configuration with each result. [Android feasibility and evaluation protocol](../../docs/research/evaluation.md#first-feasibility-experiment)
+Expose a read-only, best-effort estimate of a compatible warm prefix and local inference cost for [placement](../croptimum_orchestration/lib/src/placement/README.md). Ranking a local option needs no cache allocation. The KV Cache Controller owns reuse and eviction when the task actually runs.
+
+The Android pest adapter implements `PestVision` using one ONNX Runtime CPU inference per photo. It decodes to 224 × 224, returns three uncalibrated candidates and checks the 768-dimensional feature vector against 1,530 references. It defers model loading until a photo passes size and contrast checks and closes the session after collecting both outputs.
+
+## Provisional KV-cache evaluation
+
+Use ordinary prefill as the baseline. Compare it with retaining compatible prefixes in memory and, where the selected runtime supports it, restoring them from storage. Use real Planner prompts and the Synthesis or Judge calls that the test workflows actually need. Measure prefill latency, peak whole-app memory, and energy on physical Android devices before choosing a cache policy.
+
+Test with fake adapters before selecting a native runtime. Compare candidate models and quantization on task quality as well as resource use.

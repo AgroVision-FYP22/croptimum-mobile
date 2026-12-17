@@ -1,6 +1,6 @@
 # Planner
 
-The initial `LocalSlmPlanner` implementation makes one bounded inference call through an injected `PlannerTextGenerator`. It receives a turn-bound, mode-filtered operation catalog and visible input slot names/types/presence, then decodes a versioned JSON proposal. The decoder rejects oversized output, duplicate object keys, unknown fields and malformed bindings. The resulting proposal remains untrusted until `PlanValidator` accepts it. The app composition root adapts the shared Local SLM Host to `PlannerTextGenerator`; orchestration does not depend on the native runtime.
+The `LocalSlmPlanner` makes one bounded inference call through the shared `SlmInference` contract, using the Planner role and a JSON output constraint. It receives a turn-bound, mode-filtered operation catalog and visible input slot names/types/presence, then decodes a versioned JSON proposal. The decoder rejects oversized output, duplicate object keys, unknown fields and malformed bindings. The resulting proposal remains untrusted until `PlanValidator` accepts it. The app composition root supplies the shared Local SLM Host; orchestration depends on the contract, not the native runtime.
 
 The current wire shape supports `dispatch` and a slot-based `clarify` response. Direct replies and structured app actions should use reviewed templates or build a plan through deterministic app logic; they are not free-form Planner prose.
 

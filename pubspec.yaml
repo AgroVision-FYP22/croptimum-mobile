@@ -17,4 +17,5 @@ workspace:
   - packages/croptimum_cloud_bridge
 
 dev_dependencies:
+  croptimum_local_ai: ^0.1.0
   lints: ^6.1.0

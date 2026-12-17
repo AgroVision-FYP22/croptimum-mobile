@@ -83,24 +83,39 @@ void main() {
 
   group('LocalSlmPlanner', () {
     test('uses one bounded inference and passes the result through validation boundary', () async {
-      final generator = _FakeGenerator(dispatchJson);
-      final planner = LocalSlmPlanner(generator: generator);
+      final inference = _FakeInference(
+        const SlmSuccess(dispatchJson, _metrics),
+      );
+      final planner = LocalSlmPlanner(inference: inference);
 
       final proposal = await planner.propose(
         request(cancellation: Completer<void>().future),
       );
 
-      expect(generator.requests, hasLength(1));
-      expect(generator.requests.single.maxOutputTokens, 512);
-      expect(generator.requests.single.prompt, contains('Allowed operations'));
+      expect(inference.requests, hasLength(1));
+      expect(inference.requests.single.role, SlmRole.planner);
+      expect(inference.requests.single.maxOutputTokens, 512);
+      expect(inference.requests.single.outputConstraint, 'json');
+      expect(
+        inference.requests.single.instructions,
+        contains('Allowed operations'),
+      );
+      expect(
+        inference.requests.single.input,
+        contains('tomato field tomorrow'),
+      );
+      expect(inference.requests.single.input, startsWith('"'));
+      expect(inference.requests.single.cancellation, isNotNull);
       expect(proposal.tasks.single.operationId.value, 'weather.forecast');
     });
 
     test(
       'does not call the model when the request deadline has passed',
       () async {
-        final generator = _FakeGenerator(dispatchJson);
-        final planner = LocalSlmPlanner(generator: generator);
+        final inference = _FakeInference(
+          const SlmSuccess(dispatchJson, _metrics),
+        );
+        final planner = LocalSlmPlanner(inference: inference);
 
         await expectLater(
           planner.propose(
@@ -117,14 +132,14 @@ void main() {
             ),
           ),
         );
-        expect(generator.requests, isEmpty);
+        expect(inference.requests, isEmpty);
       },
     );
 
     test('stops waiting when cancellation is requested', () async {
       final cancellation = Completer<void>();
-      final generator = _FakeGenerator.pending();
-      final planner = LocalSlmPlanner(generator: generator);
+      final inference = _FakeInference.pending();
+      final planner = LocalSlmPlanner(inference: inference);
       final future = planner.propose(
         request(cancellation: cancellation.future),
       );
@@ -141,22 +156,53 @@ void main() {
           ),
         ),
       );
+      expect(inference.requests.single.cancellation!.isCancelled, isTrue);
     });
+
+    test(
+      'maps SLM timeout and unavailable failures to Planner failures',
+      () async {
+        for (final failure in [
+          SlmFailureReason.timedOut,
+          SlmFailureReason.unavailable,
+        ]) {
+          final planner = LocalSlmPlanner(
+            inference: _FakeInference(SlmFailure(failure, _metrics)),
+          );
+          await expectLater(
+            planner.propose(request(cancellation: Completer<void>().future)),
+            throwsA(
+              isA<PlannerException>().having(
+                (error) => error.code,
+                'code',
+                failure == SlmFailureReason.timedOut
+                    ? PlannerFailureCode.deadlineExceeded
+                    : PlannerFailureCode.inferenceFailed,
+              ),
+            ),
+          );
+        }
+      },
+    );
   });
 }
 
-class _FakeGenerator implements PlannerTextGenerator {
-  _FakeGenerator(this.response) : _pending = null;
+const _metrics = SlmMetrics(elapsed: Duration.zero, queue: Duration.zero);
 
-  _FakeGenerator.pending() : response = '', _pending = Completer<String>();
+class _FakeInference implements SlmInference {
+  _FakeInference(this.result) : _pending = null;
 
-  final String response;
-  final Completer<String>? _pending;
-  final requests = <PlannerInferenceRequest>[];
+  _FakeInference.pending()
+    : result = const SlmSuccess('', _metrics),
+      _pending = Completer<SlmResult>();
+
+  final SlmResult result;
+  final Completer<SlmResult>? _pending;
+  final requests = <SlmRequest>[];
 
   @override
-  Future<String> generate(PlannerInferenceRequest request) {
+  Future<SlmResult> infer(SlmRequest request) {
     requests.add(request);
-    return _pending?.future ?? Future.value(response);
+    return _pending?.future ?? Future.value(result);
   }
 }

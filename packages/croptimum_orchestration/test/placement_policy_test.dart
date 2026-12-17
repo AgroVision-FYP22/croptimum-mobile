@@ -510,7 +510,7 @@ PlacementRequest _request({
     estimates: actualEstimates,
     inputDigest: 'digest',
     contractVersion: 1,
-    resources: ResourceSnapshot(
+    resources: PlacementResourceSnapshot(
       observedAt: _now.subtract(resourceAge),
       availableMemoryBytes: availableMemory,
       thermalState: thermalState,

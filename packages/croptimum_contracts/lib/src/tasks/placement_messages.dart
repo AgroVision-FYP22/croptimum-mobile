@@ -52,7 +52,7 @@ class PlacementRequest {
   final Map<String, ImplementationAvailability> availability;
   final String inputDigest;
   final int contractVersion;
-  final ResourceSnapshot resources;
+  final PlacementResourceSnapshot resources;
   final NetworkSnapshot network;
   final ExecutionBudget budget;
   final DateTime now;

@@ -110,7 +110,7 @@ PlacementRuntimeContext _context({
     ),
   },
   inputDigest: 'digest-v1',
-  resources: ResourceSnapshot(
+  resources: PlacementResourceSnapshot(
     observedAt: _now,
     availableMemoryBytes: 100000,
     thermalState: ThermalState.nominal,

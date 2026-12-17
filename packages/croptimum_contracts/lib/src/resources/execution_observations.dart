@@ -1,7 +1,7 @@
 enum ThermalState { nominal, light, moderate, severe, critical, unavailable }
 
-class ResourceSnapshot {
-  ResourceSnapshot({
+class PlacementResourceSnapshot {
+  PlacementResourceSnapshot({
     required this.observedAt,
     required this.availableMemoryBytes,
     required this.thermalState,

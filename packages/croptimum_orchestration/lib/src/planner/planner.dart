@@ -6,25 +6,6 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'constants.dart';
 import 'prompts.dart';
 
-/// Port implemented by the app's adapter to the shared Local SLM Host.
-abstract interface class PlannerTextGenerator {
-  Future<String> generate(PlannerInferenceRequest request);
-}
-
-class PlannerInferenceRequest {
-  const PlannerInferenceRequest({
-    required this.prompt,
-    required this.maxOutputTokens,
-    required this.deadline,
-    required this.cancellation,
-  });
-
-  final String prompt;
-  final int maxOutputTokens;
-  final DateTime deadline;
-  final Future<void> cancellation;
-}
-
 abstract interface class Planner {
   Future<PlannerProposal> propose(PlanningRequest request);
 }
@@ -32,7 +13,7 @@ abstract interface class Planner {
 /// Makes one bounded local inference call and decodes its untrusted proposal.
 class LocalSlmPlanner implements Planner {
   LocalSlmPlanner({
-    required this.generator,
+    required this.inference,
     this.maxOutputTokens = defaultPlannerMaxOutputTokens,
     this.maxResponseBytes = defaultPlannerMaxResponseBytes,
   }) {
@@ -41,7 +22,7 @@ class LocalSlmPlanner implements Planner {
     }
   }
 
-  final PlannerTextGenerator generator;
+  final SlmInference inference;
   final int maxOutputTokens;
   final int maxResponseBytes;
   final PlannerPromptBuilder _promptBuilder = const PlannerPromptBuilder();
@@ -53,16 +34,22 @@ class LocalSlmPlanner implements Planner {
     if (remaining <= Duration.zero) {
       throw const PlannerException(PlannerFailureCode.deadlineExceeded);
     }
-    final modelRequest = PlannerInferenceRequest(
-      prompt: _promptBuilder.build(request),
+    final prompt = _promptBuilder.build(request);
+    final cancellation = SlmCancellation();
+    unawaited(request.cancellation.then((_) => cancellation.cancel()));
+    final modelRequest = SlmRequest(
+      role: SlmRole.planner,
+      instructions: prompt.instructions,
+      input: prompt.input,
       maxOutputTokens: maxOutputTokens,
-      deadline: request.deadline,
-      cancellation: request.cancellation,
+      outputConstraint: 'json',
+      timeout: remaining,
+      cancellation: cancellation,
     );
-    final response =
-        await Future.any<String>([
-          generator.generate(modelRequest),
-          request.cancellation.then<String>(
+    final result =
+        await Future.any<SlmResult>([
+          inference.infer(modelRequest),
+          request.cancellation.then<SlmResult>(
             (_) => throw const PlannerException(PlannerFailureCode.cancelled),
           ),
         ]).timeout(
@@ -70,11 +57,28 @@ class LocalSlmPlanner implements Planner {
           onTimeout: () =>
               throw const PlannerException(PlannerFailureCode.deadlineExceeded),
         );
-    return _decoder.decode(response, maxBytes: maxResponseBytes);
+    return switch (result) {
+      SlmSuccess(:final output) => _decoder.decode(
+        output,
+        maxBytes: maxResponseBytes,
+      ),
+      SlmFailure(reason: SlmFailureReason.cancelled) =>
+        throw const PlannerException(PlannerFailureCode.cancelled),
+      SlmFailure(reason: SlmFailureReason.timedOut) =>
+        throw const PlannerException(PlannerFailureCode.deadlineExceeded),
+      SlmFailure() => throw const PlannerException(
+        PlannerFailureCode.inferenceFailed,
+      ),
+    };
   }
 }
 
-enum PlannerFailureCode { cancelled, deadlineExceeded, invalidResponse }
+enum PlannerFailureCode {
+  cancelled,
+  deadlineExceeded,
+  inferenceFailed,
+  invalidResponse,
+}
 
 class PlannerException implements Exception {
   const PlannerException(this.code);

@@ -109,7 +109,7 @@ void main() {
           estimates: const {},
           inputDigest: 'digest',
           contractVersion: 1,
-          resources: ResourceSnapshot(
+          resources: PlacementResourceSnapshot(
             observedAt: DateTime.utc(2026),
             availableMemoryBytes: 0,
             thermalState: ThermalState.unavailable,
@@ -138,7 +138,7 @@ void main() {
           estimates: {'wrong-id': estimate},
           inputDigest: 'digest',
           contractVersion: 1,
-          resources: ResourceSnapshot(
+          resources: PlacementResourceSnapshot(
             observedAt: DateTime.utc(2026),
             availableMemoryBytes: 0,
             thermalState: ThermalState.unavailable,

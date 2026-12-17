@@ -30,7 +30,7 @@ class PlacementRuntimeContext {
   final List<ImplementationDescriptor> candidates;
   final Map<String, ImplementationAvailability> availability;
   final String inputDigest;
-  final ResourceSnapshot resources;
+  final PlacementResourceSnapshot resources;
   final NetworkSnapshot network;
   final ExecutionBudget budget;
   final DateTime now;
