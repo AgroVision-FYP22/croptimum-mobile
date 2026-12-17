@@ -1,6 +1,10 @@
 # Croptimum contracts
 
-Start here for plain Dart types that cross package boundaries. The public library exposes execution modes, Judge decisions and offline pest requests, results and evidence.
+The Resource Monitor contract defines immutable device and gateway snapshots, sample freshness, and material change notifications. The device runtime implements the monitor, and Android APIs remain behind the app's platform adapter.
+
+The local SLM contract defines the role, scoped prompt inputs, output budget, optional format constraint, timeout, and cancellation signal. Responses carry output or a typed failure and available measurements. The Local SLM Host provides the implementation, with model and native runtime details behind its adapter.
+
+Start here for types that cross package boundaries. This package currently defines `ExecutionMode` and `JudgeDecision`. It is plain Dart.
 
 | Add under `lib/src/` | Shared concepts |
 |---|---|
