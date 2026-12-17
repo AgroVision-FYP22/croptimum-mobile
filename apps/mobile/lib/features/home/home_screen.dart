@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({required this.openPest, super.key});
+  const HomeScreen({
+    required this.openPest,
+    required this.openOrchestratorSimulator,
+    super.key,
+  });
 
   final Widget Function() openPest;
+  final Widget Function() openOrchestratorSimulator;
 
   @override
   Widget build(BuildContext context) {
@@ -13,6 +18,21 @@ class HomeScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.account_tree_outlined),
+                title: const Text('Orchestrator simulator'),
+                subtitle: const Text(
+                  'Inspect planning, validation, task execution, and state updates.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => openOrchestratorSimulator(),
+                  ),
+                ),
+              ),
+            ),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.pest_control),

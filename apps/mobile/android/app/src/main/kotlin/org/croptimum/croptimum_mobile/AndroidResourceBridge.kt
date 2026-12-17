@@ -13,6 +13,7 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Debug
+import java.io.File
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -94,7 +95,7 @@ internal class AndroidResourceBridge(
                 "availableBytes" to info.availMem,
                 "thresholdBytes" to info.threshold,
                 "lowMemory" to info.lowMemory,
-                "processRssBytes" to if (Build.VERSION.SDK_INT >= 35) Debug.getRss() * 1024L else null,
+                "processRssBytes" to processRssBytes(),
             )
         }
         "power" -> powerState(batteryIntent())
@@ -109,6 +110,22 @@ internal class AndroidResourceBridge(
 
     private fun batteryIntent(): Intent? =
         context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+
+    private fun processRssBytes(): Long? {
+        if (Build.VERSION.SDK_INT >= 35) return Debug.getRss() * 1024L
+        return try {
+            File("/proc/self/status").useLines { lines ->
+                lines.firstOrNull { it.startsWith("VmRSS:") }
+                    ?.trim()
+                    ?.split(Regex("\\s+"))
+                    ?.getOrNull(1)
+                    ?.toLongOrNull()
+                    ?.times(1024L)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private fun powerState(intent: Intent?): Map<String, Any?> {
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1

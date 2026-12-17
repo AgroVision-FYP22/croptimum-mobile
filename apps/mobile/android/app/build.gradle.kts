@@ -5,8 +5,17 @@ plugins {
 }
 
 val pestBundle = file("pest_bundle")
-check(pestBundle.resolve("ready").isFile) {
-    "Android builds require the Pest Agent bundle. Run python ml/prepare_pest_bundle.py from the repository root."
+// Local simulator/debug builds may opt out with -PincludePestBundle=false.
+val includePestBundle = providers.gradleProperty("includePestBundle")
+    .orNull?.toBooleanStrictOrNull() ?: true
+if (includePestBundle) {
+    check(pestBundle.resolve("ready").isFile) {
+        "Android builds require the Pest Agent bundle. Run python ml/prepare_pest_bundle.py from the repository root."
+    }
+} else {
+    check(gradle.startParameter.taskNames.none { "release" in it.lowercase() }) {
+        "The Pest-disabled build is for local debug runs only."
+    }
 }
 
 android {
@@ -20,8 +29,8 @@ android {
     }
 
     sourceSets.getByName("main") {
-        java.srcDir("src/pest/java")
-        assets.srcDir(pestBundle.resolve("assets"))
+        java.srcDir(if (includePestBundle) "src/pest/java" else "src/noPest/java")
+        if (includePestBundle) assets.srcDir(pestBundle.resolve("assets"))
     }
 
     defaultConfig {
@@ -48,8 +57,10 @@ android {
     }
 }
 
-dependencies {
-    implementation(files(pestBundle.resolve("runtime.aar"), pestBundle.resolve("sqlite.aar")))
+if (includePestBundle) {
+    dependencies {
+        implementation(files(pestBundle.resolve("runtime.aar"), pestBundle.resolve("sqlite.aar")))
+    }
 }
 
 kotlin {
