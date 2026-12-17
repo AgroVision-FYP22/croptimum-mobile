@@ -210,8 +210,9 @@ class PlacementPolicy {
       return 'estimated transfer exceeds the remaining data budget';
     }
     if (candidate.site == ExecutionSite.local &&
-        request.resources.thermalState == ThermalState.critical) {
-      return 'device thermal state is critical';
+        (request.resources.thermalState == ThermalState.severe ||
+            request.resources.thermalState == ThermalState.critical)) {
+      return 'device thermal state is severe or critical';
     }
     return null;
   }

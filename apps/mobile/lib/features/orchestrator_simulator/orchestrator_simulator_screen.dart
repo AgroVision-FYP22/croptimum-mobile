@@ -25,6 +25,7 @@ class _OrchestratorSimulatorScreenState
       text: 'Can I prepare my tomato field tomorrow if rain is expected?',
     );
     _controller = OrchestratorSimulatorController(
+      resourceMonitor: widget.resourceMonitor,
       readProcessRssBytes: widget.resourceMonitor == null
           ? null
           : _readProcessRssBytes,
@@ -99,10 +100,16 @@ class _OrchestratorSimulatorScreenState
                         FilledButton.icon(
                           onPressed: running
                               ? _controller.cancel
+                              : _controller.isWaiting
+                              ? _controller.retryWaitingPlacement
                               : _controller.run,
                           icon: Icon(running ? Icons.stop : Icons.play_arrow),
                           label: Text(
-                            running ? 'Cancel run' : 'Run simulation',
+                            running
+                                ? 'Cancel run'
+                                : _controller.isWaiting
+                                ? 'Retry placement'
+                                : 'Run simulation',
                           ),
                         ),
                         OutlinedButton.icon(
@@ -116,6 +123,17 @@ class _OrchestratorSimulatorScreenState
                 ),
               ),
             ),
+            if (_controller.isWaiting)
+              Card(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                child: const ListTile(
+                  leading: Icon(Icons.hourglass_top),
+                  title: Text('Placement is waiting for resources'),
+                  subtitle: Text(
+                    'The plan and Blackboard state are retained. Retry placement to refresh observations and continue when the device is ready.',
+                  ),
+                ),
+              ),
             _runInformationCard(context),
             _plannerOutputCard(context),
             _memoryCard(context),

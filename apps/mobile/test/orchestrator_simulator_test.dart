@@ -92,6 +92,156 @@ void main() {
       expect(controller.tasks, isEmpty);
     },
   );
+
+  test(
+    'placement uses fresh monitor memory and thermal observations',
+    () async {
+      final monitor = _FixedResourceMonitor(
+        now: const Duration(seconds: 30),
+        observedAt: const Duration(seconds: 30),
+        availableBytes: 256 * 1024 * 1024,
+        processRssBytes: simulatorMemoryBudgetBytes - 64 * 1024 * 1024,
+        thermal: ThermalStatus.severe,
+      );
+      final controller = OrchestratorSimulatorController(
+        resourceMonitor: monitor,
+        simulationDelay: Duration.zero,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.run();
+
+      expect(monitor.refreshCount, greaterThan(0));
+      expect(
+        monitor.lastSignals,
+        containsAll({
+          ResourceSignal.memory,
+          ResourceSignal.thermal,
+          ResourceSignal.connectivity,
+        }),
+      );
+      expect(
+        controller.trace.any(
+          (entry) =>
+              entry.title == 'Placement context sampled' &&
+              entry.detail.contains('64 MiB') &&
+              entry.detail.contains('thermal: severe'),
+        ),
+        isTrue,
+      );
+      expect(controller.phase, SimulatorPhase.waiting);
+      expect(
+        controller.trace.map((entry) => entry.title),
+        isNot(contains('Task started')),
+      );
+
+      monitor.update(
+        now: const Duration(seconds: 31),
+        observedAt: const Duration(seconds: 31),
+        availableBytes: 512 * 1024 * 1024,
+        processRssBytes: 256 * 1024 * 1024,
+        thermal: ThermalStatus.none,
+      );
+      await controller.retryWaitingPlacement();
+
+      expect(controller.phase, SimulatorPhase.completed);
+      expect(
+        controller.tasks.every((task) => task.state == TaskState.succeeded),
+        isTrue,
+      );
+      expect(
+        controller.trace.where((entry) => entry.title == 'Planning'),
+        hasLength(1),
+      );
+    },
+  );
+
+  test(
+    'stale or missing memory observations do not claim placement capacity',
+    () async {
+      final monitor = _FixedResourceMonitor(
+        now: const Duration(minutes: 1),
+        observedAt: Duration.zero,
+        availableBytes: 4 * 1024 * 1024 * 1024,
+        processRssBytes: null,
+        thermal: ThermalStatus.none,
+      );
+      final controller = OrchestratorSimulatorController(
+        resourceMonitor: monitor,
+        simulationDelay: Duration.zero,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.run();
+
+      expect(
+        controller.trace.any(
+          (entry) =>
+              entry.title == 'Placement context sampled' &&
+              entry.detail.contains('0 MiB'),
+        ),
+        isTrue,
+      );
+      expect(controller.phase, SimulatorPhase.waiting);
+      expect(
+        controller.trace.map((entry) => entry.title),
+        isNot(contains('Task started')),
+      );
+
+      monitor.update(
+        now: const Duration(minutes: 1, seconds: 1),
+        observedAt: const Duration(minutes: 1, seconds: 1),
+        availableBytes: 1024 * 1024 * 1024,
+        processRssBytes: 128 * 1024 * 1024,
+        thermal: ThermalStatus.none,
+      );
+      await controller.retryWaitingPlacement();
+      expect(controller.phase, SimulatorPhase.completed);
+    },
+  );
+
+  test('low available memory waits and resumes without replanning', () async {
+    final monitor = _FixedResourceMonitor(
+      now: const Duration(minutes: 2),
+      observedAt: const Duration(minutes: 2),
+      availableBytes: 4 * 1024 * 1024,
+      processRssBytes: simulatorMemoryBudgetBytes - 64 * 1024 * 1024,
+      thermal: ThermalStatus.none,
+    );
+    final controller = OrchestratorSimulatorController(
+      resourceMonitor: monitor,
+      simulationDelay: Duration.zero,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.run();
+
+    expect(controller.phase, SimulatorPhase.waiting);
+    expect(
+      controller.trace.any(
+        (entry) =>
+            entry.title == 'Placement context sampled' &&
+            entry.detail.contains('4 MiB') &&
+            entry.detail.contains('thermal: nominal'),
+      ),
+      isTrue,
+    );
+
+    monitor.update(
+      now: const Duration(minutes: 2, seconds: 1),
+      observedAt: const Duration(minutes: 2, seconds: 1),
+      availableBytes: 512 * 1024 * 1024,
+      processRssBytes: 256 * 1024 * 1024,
+      thermal: ThermalStatus.none,
+    );
+    await controller.retryWaitingPlacement();
+
+    expect(controller.phase, SimulatorPhase.completed);
+    expect(
+      controller.trace.where((entry) => entry.title == 'Planning'),
+      hasLength(1),
+    );
+  });
 }
 
 const _metrics = SlmMetrics(elapsed: Duration.zero, queue: Duration.zero);
@@ -106,5 +256,78 @@ final class _FakeInference implements SlmInference {
   Future<SlmResult> infer(SlmRequest request) async {
     requests.add(request);
     return result;
+  }
+}
+
+final class _FixedResourceMonitor implements ResourceMonitor {
+  _FixedResourceMonitor({
+    required Duration now,
+    required Duration observedAt,
+    required int availableBytes,
+    required int? processRssBytes,
+    required ThermalStatus thermal,
+    bool? validated = true,
+  }) {
+    update(
+      now: now,
+      observedAt: observedAt,
+      availableBytes: availableBytes,
+      processRssBytes: processRssBytes,
+      thermal: thermal,
+      validated: validated,
+    );
+  }
+
+  @override
+  late Duration now;
+  @override
+  late ResourceSnapshot latest;
+  int refreshCount = 0;
+  Set<ResourceSignal> lastSignals = const {};
+
+  void update({
+    required Duration now,
+    required Duration observedAt,
+    required int availableBytes,
+    required int? processRssBytes,
+    required ThermalStatus thermal,
+    bool? validated = true,
+  }) {
+    this.now = now;
+    latest = ResourceSnapshot(
+      readings: {
+        ResourceSignal.memory: ResourceReading<Object>((
+          availableBytes: availableBytes,
+          thresholdBytes: 128 * 1024 * 1024,
+          lowMemory: false,
+          processRssBytes: processRssBytes,
+        ), observedAt),
+        ResourceSignal.power: ResourceReading<Object>((
+          batteryPercent: 72,
+          charging: false,
+          batterySaver: false,
+        ), observedAt),
+        ResourceSignal.thermal: ResourceReading<Object>(thermal, observedAt),
+        ResourceSignal.connectivity: ResourceReading<Object>((
+          connected: true,
+          networkId: 1,
+          validated: validated,
+          metered: false,
+        ), observedAt),
+      },
+    );
+  }
+
+  @override
+  Stream<ResourceChange> get changes => const Stream.empty();
+
+  @override
+  Future<ResourceSnapshot> refresh(
+    Set<ResourceSignal> signals, {
+    Duration maxAge = const Duration(seconds: 15),
+  }) async {
+    refreshCount++;
+    lastSignals = signals;
+    return latest;
   }
 }

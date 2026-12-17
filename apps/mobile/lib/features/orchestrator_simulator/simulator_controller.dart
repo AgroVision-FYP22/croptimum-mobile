@@ -11,7 +11,7 @@ import 'simulator_prompts.dart';
 
 const simulatorMemoryBudgetBytes = 2 * 1024 * 1024 * 1024;
 
-enum SimulatorPhase { idle, running, completed, failed, cancelled }
+enum SimulatorPhase { idle, running, waiting, completed, failed, cancelled }
 
 final class SimulatorTraceEntry {
   const SimulatorTraceEntry({
@@ -43,6 +43,7 @@ final class SimulatorTaskView {
 final class OrchestratorSimulatorController extends ChangeNotifier {
   OrchestratorSimulatorController({
     SlmInference? inference,
+    this.resourceMonitor,
     this._readProcessRssBytes,
     this.simulationDelay = const Duration(milliseconds: 250),
   }) : _inference = inference ?? _scriptedHost(),
@@ -55,6 +56,7 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
 
   final SlmInference _inference;
   final bool _ownsInference;
+  final ResourceMonitor? resourceMonitor;
   final Future<int?> Function()? _readProcessRssBytes;
   final Duration simulationDelay;
   final List<SimulatorTraceEntry> _trace = [];
@@ -77,17 +79,20 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
   Completer<void>? _planningCancellation;
   WorkflowExecutor? _executor;
   String? _activeTurnId;
+  ValidatedPlan? _waitingPlan;
+  DateTime? _waitingDeadline;
   Timer? _memoryTimer;
 
   List<SimulatorTraceEntry> get trace => List.unmodifiable(_trace);
   List<SimulatorTaskView> get tasks => List.unmodifiable(_tasks);
   String get plannerOutput => _plannerOutput.toString();
   bool get isRunning => phase == SimulatorPhase.running;
+  bool get isWaiting => phase == SimulatorPhase.waiting;
   bool get isOverMemoryBudget =>
       peakRssBytes != null && peakRssBytes! > simulatorMemoryBudgetBytes;
 
   Future<void> run() async {
-    if (isRunning || _disposed) return;
+    if (isRunning || isWaiting || _disposed) return;
     _runNumber++;
     _trace.clear();
     _tasks.clear();
@@ -200,6 +205,7 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
 
       final executor = _buildExecutor(plan, catalog);
       _executor = executor;
+      final workflowDeadline = now.add(const Duration(minutes: 2));
       final values = _initialValues();
       final initialVersions = {
         for (final entry in values.entries)
@@ -212,39 +218,18 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       final report = await executor.start(
         StartTurnRequest(
           plan: plan,
-          deadline: now.add(const Duration(minutes: 2)),
+          deadline: workflowDeadline,
           locale: 'en-LK',
           initialSnapshotSequence: 0,
           initialInputVersions: initialVersions,
         ),
       );
       if (_memoryExceeded) return;
-      _tasks
-        ..clear()
-        ..addAll([
-          for (final task in report.snapshot.tasks)
-            SimulatorTaskView(
-              id: task.taskId,
-              operation: plan.tasks
-                  .firstWhere((candidate) => candidate.id == task.taskId)
-                  .operationId
-                  .value,
-              dependencies: task.dependencies,
-              state: task.state,
-            ),
-        ]);
-      finalAnswer = report.outcome?.finalText;
-      phase = switch (report.status) {
-        WorkflowAdvanceStatus.completed => SimulatorPhase.completed,
-        WorkflowAdvanceStatus.cancelled => SimulatorPhase.cancelled,
-        _ => SimulatorPhase.failed,
-      };
-      _append(
-        phase == SimulatorPhase.completed
-            ? 'Workflow completed'
-            : 'Workflow ended',
-        report.outcome?.status.name ?? report.status.name,
-      );
+      _applyReport(report, plan);
+      if (report.status == WorkflowAdvanceStatus.waiting) {
+        _waitingPlan = plan;
+        _waitingDeadline = workflowDeadline;
+      }
     } catch (error) {
       plannerOutputStreaming = false;
       plannerOutputComplete =
@@ -264,15 +249,19 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       _memoryTimer?.cancel();
       _memoryTimer = null;
       await _sampleMemory();
-      _executor = null;
-      _activeTurnId = null;
+      if (!isWaiting) {
+        _executor = null;
+        _waitingPlan = null;
+        _waitingDeadline = null;
+        _activeTurnId = null;
+      }
       _planningCancellation = null;
       if (!_disposed) notifyListeners();
     }
   }
 
   Future<void> cancel() async {
-    if (!isRunning) return;
+    if (!isRunning && !isWaiting) return;
     final planningCancellation = _planningCancellation;
     if (planningCancellation != null && !planningCancellation.isCompleted) {
       planningCancellation.complete();
@@ -287,12 +276,67 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       }
     }
     phase = SimulatorPhase.cancelled;
+    _waitingPlan = null;
+    _waitingDeadline = null;
+    _executor = null;
+    _activeTurnId = null;
     _append('Cancellation requested', 'Any active task is asked to stop.');
     notifyListeners();
   }
 
+  /// Re-evaluates waiting tasks against a newly sampled placement context.
+  /// The existing plan and Blackboard snapshot remain the same.
+  Future<void> retryWaitingPlacement() async {
+    if (!isWaiting || _disposed) return;
+    final executor = _executor;
+    final plan = _waitingPlan;
+    final deadline = _waitingDeadline;
+    if (executor == null || plan == null || deadline == null) {
+      phase = SimulatorPhase.failed;
+      failure = 'Waiting workflow state is unavailable.';
+      failureDetail = 'Reset and start a new simulation run.';
+      notifyListeners();
+      return;
+    }
+    phase = SimulatorPhase.running;
+    failure = null;
+    failureDetail = null;
+    _activeTurnId = plan.turn.turnId;
+    _append(
+      'Placement retry started',
+      'Refreshing current device and network observations before reconsidering waiting tasks.',
+    );
+    _startMemorySampling();
+    try {
+      await _sampleMemory();
+      if (_memoryExceeded) return;
+      _applyReport(
+        await executor.advance(plan, deadline, locale: 'en-LK'),
+        plan,
+      );
+    } catch (error) {
+      if (_memoryExceeded) return;
+      final description = _describeFailure(error);
+      phase = SimulatorPhase.failed;
+      failure = description.message;
+      failureDetail = description.detail;
+      _append('Placement retry failed', failure!);
+    } finally {
+      _memoryTimer?.cancel();
+      _memoryTimer = null;
+      await _sampleMemory();
+      if (!isWaiting) {
+        _executor = null;
+        _waitingPlan = null;
+        _waitingDeadline = null;
+        _activeTurnId = null;
+      }
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   Future<void> reset() async {
-    if (isRunning) await cancel();
+    if (isRunning || isWaiting) await cancel();
     _trace.clear();
     _tasks.clear();
     finalAnswer = null;
@@ -329,6 +373,8 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       turn: plan.turn,
       catalog: catalog,
       descriptors: descriptors,
+      resourceMonitor: resourceMonitor,
+      onObservations: (detail) => _append('Placement context sampled', detail),
     );
     final placement = PolicyTaskPlacementCoordinator(
       policy: PlacementPolicy(),
@@ -430,6 +476,40 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       SimulatorTraceEntry(title: title, detail: detail, at: DateTime.now()),
     );
     if (!_disposed) notifyListeners();
+  }
+
+  void _applyReport(WorkflowAdvanceReport report, ValidatedPlan plan) {
+    _tasks
+      ..clear()
+      ..addAll([
+        for (final task in report.snapshot.tasks)
+          SimulatorTaskView(
+            id: task.taskId,
+            operation: plan.tasks
+                .firstWhere((candidate) => candidate.id == task.taskId)
+                .operationId
+                .value,
+            dependencies: task.dependencies,
+            state: task.state,
+          ),
+      ]);
+    finalAnswer = report.outcome?.finalText;
+    phase = switch (report.status) {
+      WorkflowAdvanceStatus.completed => SimulatorPhase.completed,
+      WorkflowAdvanceStatus.cancelled => SimulatorPhase.cancelled,
+      WorkflowAdvanceStatus.waiting => SimulatorPhase.waiting,
+      _ => SimulatorPhase.failed,
+    };
+    _append(
+      switch (phase) {
+        SimulatorPhase.completed => 'Workflow completed',
+        SimulatorPhase.waiting => 'Placement waiting',
+        _ => 'Workflow ended',
+      },
+      phase == SimulatorPhase.waiting
+          ? 'Placement conditions are not yet suitable. Retry to refresh observations; the validated plan and Blackboard state are retained.'
+          : report.outcome?.status.name ?? report.status.name,
+    );
   }
 
   void _onPlannerOutput(String text) {
@@ -553,7 +633,7 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
 
   @override
   void dispose() {
-    if (isRunning) unawaited(cancel());
+    if (isRunning || isWaiting) unawaited(cancel());
     _disposed = true;
     _memoryTimer?.cancel();
     final inference = _inference;
@@ -570,11 +650,18 @@ final class _SimulatorPlacementContext
     required this.turn,
     required this.catalog,
     required this.descriptors,
+    required this.resourceMonitor,
+    required this.onObservations,
   });
 
   final ResolvedTurn turn;
   final OperationCatalog catalog;
   final Map<String, ImplementationDescriptor> descriptors;
+  final ResourceMonitor? resourceMonitor;
+  final void Function(String detail) onObservations;
+
+  static const _maxObservationAge = Duration(seconds: 15);
+  static final _unknownObservationTime = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   Future<PlacementRuntimeContext> read(
@@ -582,6 +669,12 @@ final class _SimulatorPlacementContext
     WorkflowSnapshot snapshot,
   ) async {
     final now = DateTime.now();
+    final observations = await _readObservations(now);
+    onObservations(
+      'Memory available for this task: ${_formatMib(observations.availableMemoryBytes)}; '
+      'thermal: ${observations.thermalState.name}; '
+      'network: ${observations.networkConnected ? 'validated' : 'unavailable'}.',
+    );
     final candidates = [descriptors[task.operationId.value]!];
     return PlacementRuntimeContext(
       turn: turn,
@@ -598,14 +691,23 @@ final class _SimulatorPlacementContext
       },
       inputDigest: 'sim:${task.id}:${snapshot.sequence}',
       resources: PlacementResourceSnapshot(
-        observedAt: now,
-        availableMemoryBytes: simulatorMemoryBudgetBytes,
-        thermalState: ThermalState.nominal,
+        observedAt: observations.memoryObservedAt,
+        availableMemoryBytes: observations.availableMemoryBytes,
+        thermalState: observations.thermalState,
+        batteryFraction: observations.batteryFraction,
+        isCharging: observations.isCharging,
       ),
-      network: NetworkSnapshot(observedAt: now, connected: false),
+      network: NetworkSnapshot(
+        observedAt: observations.networkObservedAt,
+        connected: observations.networkConnected,
+        metered: observations.metered,
+        estimatedUpstreamBytesPerSecond: observations.uploadBytesPerSecond,
+        estimatedDownstreamBytesPerSecond: observations.downloadBytesPerSecond,
+        roundTripTime: observations.roundTripTime,
+      ),
       budget: ExecutionBudget(
         deadline: now.add(const Duration(minutes: 2)),
-        remainingMemoryBytes: simulatorMemoryBudgetBytes,
+        remainingMemoryBytes: observations.availableMemoryBytes,
         remainingTransferBytes: 0,
         remainingAttempts: 4,
       ),
@@ -626,6 +728,124 @@ final class _SimulatorPlacementContext
     );
   }
 
+  Future<_PlacementObservations> _readObservations(DateTime now) async {
+    final monitor = resourceMonitor;
+    if (monitor == null) {
+      return _PlacementObservations.simulated(
+        now: now,
+        memoryBudgetBytes: simulatorMemoryBudgetBytes,
+      );
+    }
+
+    ResourceSnapshot snapshot;
+    try {
+      snapshot = await monitor.refresh(const {
+        ResourceSignal.memory,
+        ResourceSignal.power,
+        ResourceSignal.thermal,
+        ResourceSignal.connectivity,
+      }, maxAge: Duration.zero);
+    } catch (_) {
+      snapshot = monitor.latest;
+    }
+
+    final memoryTime = _freshWallClockTime(
+      monitor,
+      snapshot.memory.observedAt,
+      now,
+    );
+    final memory = memoryTime == null ? null : snapshot.memory.value;
+    final systemAvailable = memory?.availableBytes;
+    final appRss = memory?.processRssBytes;
+    final appBudgetRemaining = appRss == null
+        ? simulatorMemoryBudgetBytes
+        : (simulatorMemoryBudgetBytes - appRss)
+              .clamp(0, simulatorMemoryBudgetBytes)
+              .toInt();
+    final availableMemory = systemAvailable == null || memoryTime == null
+        ? 0
+        : systemAvailable.clamp(0, appBudgetRemaining).toInt();
+
+    final thermalTime = _freshWallClockTime(
+      monitor,
+      snapshot.thermal.observedAt,
+      now,
+    );
+    final thermal = thermalTime == null
+        ? ThermalState.unavailable
+        : _mapThermal(snapshot.thermal.value);
+
+    final powerTime = _freshWallClockTime(
+      monitor,
+      snapshot.power.observedAt,
+      now,
+    );
+    final power = powerTime == null ? null : snapshot.power.value;
+    final batteryPercent = power?.batteryPercent;
+
+    final connectivityTime = _freshWallClockTime(
+      monitor,
+      snapshot.connectivity.observedAt,
+      now,
+    );
+    final connectivity = connectivityTime == null
+        ? null
+        : snapshot.connectivity.value;
+    final gatewayTime = _freshWallClockTime(
+      monitor,
+      snapshot.gateway.observedAt,
+      now,
+    );
+    final gateway = gatewayTime == null ? null : snapshot.gateway.value;
+    final validatedNetwork =
+        connectivity?.connected == true && connectivity?.validated == true;
+
+    return _PlacementObservations(
+      memoryObservedAt: memoryTime ?? _unknownObservationTime,
+      availableMemoryBytes: availableMemory,
+      thermalState: thermal,
+      batteryFraction: batteryPercent == null
+          ? null
+          : (batteryPercent / 100).clamp(0, 1).toDouble(),
+      isCharging: power?.charging,
+      networkObservedAt: connectivityTime ?? _unknownObservationTime,
+      networkConnected: validatedNetwork && gateway?.reachable != false,
+      metered: connectivity?.metered,
+      uploadBytesPerSecond: gateway?.reachable == true
+          ? gateway?.uploadBytesPerSecond?.round()
+          : null,
+      downloadBytesPerSecond: gateway?.reachable == true
+          ? gateway?.downloadBytesPerSecond?.round()
+          : null,
+      roundTripTime: gateway?.reachable == true ? gateway?.roundTripTime : null,
+    );
+  }
+
+  DateTime? _freshWallClockTime(
+    ResourceMonitor monitor,
+    Duration? observedAt,
+    DateTime wallClockNow,
+  ) {
+    if (observedAt == null) return null;
+    final age = monitor.now - observedAt;
+    if (age.isNegative || age > _maxObservationAge) return null;
+    return wallClockNow.subtract(age);
+  }
+
+  ThermalState _mapThermal(ThermalStatus? thermal) => switch (thermal) {
+    ThermalStatus.none => ThermalState.nominal,
+    ThermalStatus.light => ThermalState.light,
+    ThermalStatus.moderate => ThermalState.moderate,
+    ThermalStatus.severe => ThermalState.severe,
+    ThermalStatus.critical ||
+    ThermalStatus.emergency ||
+    ThermalStatus.shutdown => ThermalState.critical,
+    null => ThermalState.unavailable,
+  };
+
+  String _formatMib(int bytes) =>
+      '${(bytes / (1024 * 1024)).toStringAsFixed(0)} MiB';
+
   @override
   Future<ImplementationDescriptor?> resolve(String implementationId) async {
     for (final descriptor in descriptors.values) {
@@ -633,6 +853,51 @@ final class _SimulatorPlacementContext
     }
     return null;
   }
+}
+
+final class _PlacementObservations {
+  const _PlacementObservations({
+    required this.memoryObservedAt,
+    required this.availableMemoryBytes,
+    required this.thermalState,
+    required this.batteryFraction,
+    required this.isCharging,
+    required this.networkObservedAt,
+    required this.networkConnected,
+    required this.metered,
+    required this.uploadBytesPerSecond,
+    required this.downloadBytesPerSecond,
+    required this.roundTripTime,
+  });
+
+  factory _PlacementObservations.simulated({
+    required DateTime now,
+    required int memoryBudgetBytes,
+  }) => _PlacementObservations(
+    memoryObservedAt: now,
+    availableMemoryBytes: memoryBudgetBytes,
+    thermalState: ThermalState.nominal,
+    batteryFraction: null,
+    isCharging: null,
+    networkObservedAt: now,
+    networkConnected: false,
+    metered: null,
+    uploadBytesPerSecond: null,
+    downloadBytesPerSecond: null,
+    roundTripTime: null,
+  );
+
+  final DateTime memoryObservedAt;
+  final int availableMemoryBytes;
+  final ThermalState thermalState;
+  final double? batteryFraction;
+  final bool? isCharging;
+  final DateTime networkObservedAt;
+  final bool networkConnected;
+  final bool? metered;
+  final int? uploadBytesPerSecond;
+  final int? downloadBytesPerSecond;
+  final Duration? roundTripTime;
 }
 
 final class _SimulatorInputResolver implements TaskInputResolver {

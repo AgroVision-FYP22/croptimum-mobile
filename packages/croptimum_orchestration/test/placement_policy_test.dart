@@ -349,14 +349,14 @@ void main() {
       },
     );
 
-    test('blocks local work during critical thermal state', () {
-      final result = PlacementPolicy().select(
-        _request(
-          candidates: [_local('local')],
-          thermalState: ThermalState.critical,
-        ),
-      );
-      expect(result.reason, contains('thermal state is critical'));
+    test('waits before local work during severe or critical thermal state', () {
+      for (final thermal in [ThermalState.severe, ThermalState.critical]) {
+        final result = PlacementPolicy().select(
+          _request(candidates: [_local('local')], thermalState: thermal),
+        );
+        expect(result.status, PlacementStatus.wait);
+        expect(result.reason, contains('thermal state is severe or critical'));
+      }
     });
 
     test('returns wait when all candidates are temporarily unavailable', () {
