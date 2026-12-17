@@ -3,4 +3,5 @@ library;
 
 export 'src/device/resource_snapshot.dart';
 export 'src/execution/execution_mode.dart';
+export 'src/inference/slm_inference.dart';
 export 'src/workflow/judge_decision.dart';
