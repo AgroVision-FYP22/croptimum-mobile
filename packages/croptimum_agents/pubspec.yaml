@@ -7,3 +7,8 @@ environment:
   sdk: ^3.13.5
 
 resolution: workspace
+
+dependencies:
+  croptimum_contracts: any
+  croptimum_knowledge: any
+  croptimum_local_ai: any

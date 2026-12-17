@@ -46,3 +46,12 @@ The implemented KV policy is a decision function. At actual dispatch, it compare
 4. **Select the runtime and cache policy from the pilot.** Keep the runtime build, model and quantization, context size, thread settings, and cache limits provisional. Compare a stronger model if the first candidate misses the task or language quality targets. Consider LiteRT-LM if the CPU baseline misses device targets, and check the cache operations required for the study before switching.
 
 Use real Planner prompts and the Synthesis or Judge calls the test workflows actually make. Record the device, runtime build, model and prompt configuration with each result. [Android feasibility and evaluation protocol](../../docs/research/evaluation.md#first-feasibility-experiment)
+Expose a read-only, best-effort estimate of a compatible warm prefix and local inference cost for [placement](../croptimum_orchestration/lib/src/placement/README.md). Ranking a local option needs no cache allocation. The KV Cache Controller owns reuse and eviction when the task actually runs.
+
+The Android pest adapter implements `PestVision` using one ONNX Runtime CPU inference per photo. It decodes to 224 × 224, returns three uncalibrated candidates and checks the 768-dimensional feature vector against 1,530 references. It defers model loading until a photo passes size and contrast checks and closes the session after collecting both outputs.
+
+## Provisional KV-cache evaluation
+
+Use ordinary prefill as the baseline. Compare it with retaining compatible prefixes in memory and, where the selected runtime supports it, restoring them from storage. Use real Planner prompts and the Synthesis or Judge calls that the test workflows actually need. Measure prefill latency, peak whole-app memory, and energy on physical Android devices before choosing a cache policy.
+
+Test with fake adapters before selecting a native runtime. Compare candidate models and quantization on task quality as well as resource use.

@@ -1,9 +1,13 @@
 import 'dart:async';
 
 import 'package:croptimum_device_runtime/croptimum_device_runtime.dart';
+import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:flutter/material.dart';
 
 import '../features/home/home_screen.dart';
+import '../features/pest/android_pest_services.dart';
+import '../features/pest/pest_controller.dart';
+import '../features/pest/pest_screen.dart';
 
 class CroptimumApp extends StatefulWidget {
   const CroptimumApp({super.key, this.resourceMonitor});
@@ -52,7 +56,14 @@ class _CroptimumAppState extends State<CroptimumApp> {
     return MaterialApp(
       title: 'Croptimum',
       theme: ThemeData(colorSchemeSeed: Colors.green),
-      home: const HomeScreen(),
+      home: HomeScreen(
+        openPest: () {
+          const device = AndroidPestServices();
+          return PestScreen(
+            controller: PestController(device, const PestAgent(device, device)),
+          );
+        },
+      ),
     );
   }
 }

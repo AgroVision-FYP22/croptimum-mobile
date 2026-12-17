@@ -10,6 +10,11 @@ resolution: workspace
 
 dependencies:
   croptimum_device_runtime: ^0.1.0
+  croptimum_agent_runtime: any
+  croptimum_agents: any
+  croptimum_contracts: any
+  croptimum_knowledge: any
+  croptimum_local_ai: any
   flutter:
     sdk: flutter
 
