@@ -9,6 +9,7 @@ environment:
 resolution: workspace
 
 dependencies:
+  croptimum_device_runtime: ^0.1.0
   flutter:
     sdk: flutter
 
