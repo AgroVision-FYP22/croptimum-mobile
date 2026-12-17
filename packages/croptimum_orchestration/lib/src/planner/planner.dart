@@ -12,10 +12,13 @@ abstract interface class Planner {
 
 /// Makes one bounded local inference call and decodes its untrusted proposal.
 class LocalSlmPlanner implements Planner {
+  /// [onOutput] receives streamed text for diagnostics or presentation.
+  /// It does not replace decoding the completed proposal or Plan Validator.
   LocalSlmPlanner({
     required this.inference,
     this.maxOutputTokens = defaultPlannerMaxOutputTokens,
     this.maxResponseBytes = defaultPlannerMaxResponseBytes,
+    this.onOutput,
   }) {
     if (maxOutputTokens < 1 || maxResponseBytes < 1) {
       throw ArgumentError('Planner output limits must be positive.');
@@ -25,6 +28,7 @@ class LocalSlmPlanner implements Planner {
   final SlmInference inference;
   final int maxOutputTokens;
   final int maxResponseBytes;
+  final void Function(String text)? onOutput;
   final PlannerPromptBuilder _promptBuilder = const PlannerPromptBuilder();
   final PlannerProposalDecoder _decoder = const PlannerProposalDecoder();
 
@@ -45,6 +49,7 @@ class LocalSlmPlanner implements Planner {
       outputConstraint: 'json',
       timeout: remaining,
       cancellation: cancellation,
+      onOutput: onOutput,
     );
     final result =
         await Future.any<SlmResult>([
@@ -66,8 +71,9 @@ class LocalSlmPlanner implements Planner {
         throw const PlannerException(PlannerFailureCode.cancelled),
       SlmFailure(reason: SlmFailureReason.timedOut) =>
         throw const PlannerException(PlannerFailureCode.deadlineExceeded),
-      SlmFailure() => throw const PlannerException(
+      SlmFailure(:final reason) => throw PlannerException(
         PlannerFailureCode.inferenceFailed,
+        inferenceFailureReason: reason,
       ),
     };
   }
@@ -81,9 +87,12 @@ enum PlannerFailureCode {
 }
 
 class PlannerException implements Exception {
-  const PlannerException(this.code);
+  const PlannerException(this.code, {this.inferenceFailureReason});
 
   final PlannerFailureCode code;
+
+  /// Preserves a typed inference failure for diagnostics.
+  final SlmFailureReason? inferenceFailureReason;
 }
 
 /// Strictly decodes the small Planner wire shape into shared data classes.

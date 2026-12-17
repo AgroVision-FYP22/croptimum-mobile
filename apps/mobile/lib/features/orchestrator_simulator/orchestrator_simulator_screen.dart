@@ -78,7 +78,7 @@ class _OrchestratorSimulatorScreenState
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Mobile/Edge mode • Scripted SLM • Simulated local workers',
+                      'Edge (phone-owned) • Scripted Planner • Simulated local workers',
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -116,6 +116,8 @@ class _OrchestratorSimulatorScreenState
                 ),
               ),
             ),
+            _runInformationCard(context),
+            _plannerOutputCard(context),
             _memoryCard(context),
             if (_controller.tasks.isNotEmpty) _taskCard(context),
             if (_controller.finalAnswer != null)
@@ -127,7 +129,7 @@ class _OrchestratorSimulatorScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Simulated response',
+                        'Simulated workflow answer',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
@@ -142,12 +144,19 @@ class _OrchestratorSimulatorScreenState
                 child: ListTile(
                   leading: const Icon(Icons.error_outline),
                   title: const Text('Run did not complete'),
-                  subtitle: Text(error),
+                  subtitle: Text(
+                    _controller.failureDetail == null
+                        ? error
+                        : '$error\n${_controller.failureDetail}',
+                  ),
                 ),
               ),
             Text(
               'Execution trace',
               style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const Text(
+              'Newest event first · timestamps use this device’s local time.',
             ),
             const SizedBox(height: 8),
             if (_controller.trace.isEmpty)
@@ -156,7 +165,7 @@ class _OrchestratorSimulatorScreenState
                   leading: Icon(Icons.info_outline),
                   title: Text('Ready to simulate'),
                   subtitle: Text(
-                    'The model output and worker results are scripted.',
+                    'Planner output and specialist results are scripted.',
                   ),
                 ),
               )
@@ -176,11 +185,141 @@ class _OrchestratorSimulatorScreenState
     );
   }
 
+  Widget _runInformationCard(BuildContext context) => Card(
+    child: ExpansionTile(
+      leading: const Icon(Icons.info_outline),
+      title: const Text('How this simulator works'),
+      subtitle: const Text(
+        'Deterministic orchestration with a scripted Planner',
+      ),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        _informationRow(
+          'Execution',
+          'Phone-owned Edge run. Cloud execution is disabled in this simulator.',
+        ),
+        _informationRow(
+          'Planner',
+          'The scripted backend returns a fixed proposal for repeatable testing.',
+        ),
+        _informationRow(
+          'Specialists',
+          'Weather and soil worker results are simulated. No live forecast or field data is fetched.',
+        ),
+        _informationRow(
+          'Orchestration',
+          'Plan validation, dependency handling, task state and Blackboard flow use the mobile orchestration code.',
+        ),
+        _informationRow(
+          'Final answer',
+          'A deterministic demo finalizer is used; no Synthesis or Judge model runs.',
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Use this screen to inspect orchestration behavior. Its outputs are not agricultural advice.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    ),
+  );
+
+  Widget _informationRow(String label, String description) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 104,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+        Expanded(child: Text(description)),
+      ],
+    ),
+  );
+
+  Widget _plannerOutputCard(BuildContext context) {
+    final output = _controller.plannerOutput;
+    final status = _controller.plannerOutputStreaming
+        ? output.isEmpty
+              ? 'Waiting for first output…'
+              : 'Generating…'
+        : _controller.plannerOutputComplete
+        ? 'Complete · plan validation follows separately'
+        : output.isNotEmpty
+        ? 'Partial output · generation stopped'
+        : 'No output yet · run the simulator to begin';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Live Planner output',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Raw Planner text appears as it streams. The Plan Validator decides whether it can execute.',
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (_controller.plannerOutputStreaming) ...[
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(child: Text(status)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: output.isEmpty
+                  ? const Text('Planner output will appear here.')
+                  : SelectableText(
+                      output,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 13,
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _memoryCard(BuildContext context) {
     final budget = simulatorMemoryBudgetBytes;
     final rss = _controller.currentRssBytes;
     final peak = _controller.peakRssBytes;
-    final progress = rss == null ? null : (rss / budget).clamp(0.0, 1.0);
+    final measured = peak ?? rss;
+    final progress = measured == null
+        ? null
+        : (measured / budget).clamp(0.0, 1.0);
+    final colorScheme = Theme.of(context).colorScheme;
+    final indicatorColor = measured == null
+        ? null
+        : measured > budget
+        ? colorScheme.error
+        : progress! >= 0.9
+        ? Colors.orange.shade800
+        : colorScheme.primary;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -192,14 +331,30 @@ class _OrchestratorSimulatorScreenState
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            LinearProgressIndicator(value: progress),
+            LinearProgressIndicator(
+              value: progress,
+              valueColor: indicatorColor == null
+                  ? null
+                  : AlwaysStoppedAnimation<Color>(indicatorColor),
+            ),
             const SizedBox(height: 8),
             Text(
-              'Target: 1 GB RSS • Current: ${_formatBytes(rss)} • Peak this run: ${_formatBytes(peak)}',
+              'Target: 2 GB RSS (2,048 MiB) • Current: ${_formatBytes(rss)} • Peak this run: ${_formatBytes(peak)}',
             ),
-            const SizedBox(height: 4),
-            const Text(
-              'Soft app budget measured from Android process RSS; the operating system does not enforce this as a hard per-app cap.',
+            const SizedBox(height: 8),
+            const ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              title: Text('What do these memory numbers mean?'),
+              children: [
+                Text(
+                  'RSS is the Android app process memory, including Flutter and native memory. Current is the latest sample. Peak this run is the highest sample since this run started. Samples are taken about once per second, so short spikes may be missed.',
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'The 2 GiB value is a soft measurement target, not an operating-system-enforced per-app limit.',
+                ),
+              ],
             ),
           ],
         ),
@@ -246,7 +401,7 @@ class _OrchestratorSimulatorScreenState
 
   String _formatBytes(int? bytes) {
     if (bytes == null) return 'unavailable';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MiB';
   }
 
   String _time(DateTime time) =>

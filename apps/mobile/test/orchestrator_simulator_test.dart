@@ -18,6 +18,8 @@ void main() {
     expect(controller.tasks[1].dependencies, ['weather']);
     expect(controller.finalAnswer, contains('SIMULATED RESULT'));
     expect(controller.finalAnswer, contains('not agricultural advice'));
+    expect(controller.plannerOutput, contains('weather.forecast'));
+    expect(controller.plannerOutputComplete, isTrue);
     expect(
       controller.trace.map((entry) => entry.title),
       containsAllInOrder([
@@ -46,6 +48,7 @@ void main() {
 
       expect(controller.phase, SimulatorPhase.failed);
       expect(controller.tasks, isEmpty);
+      expect(controller.failureDetail, contains('required plan format'));
       expect(
         controller.trace.map((entry) => entry.title),
         isNot(contains('Task started')),
@@ -54,7 +57,7 @@ void main() {
   );
 
   test(
-    'blocks a run before inference if measured app RSS exceeds 1 GB',
+    'blocks a run before inference if measured app RSS exceeds 2 GB',
     () async {
       final inference = _FakeInference(const SlmSuccess('{}', _metrics));
       final controller = OrchestratorSimulatorController(
@@ -67,8 +70,26 @@ void main() {
 
       expect(controller.phase, SimulatorPhase.failed);
       expect(controller.isOverMemoryBudget, isTrue);
-      expect(controller.failure, contains('1 GB'));
+      expect(controller.failure, contains('2 GB'));
       expect(inference.requests, isEmpty);
+    },
+  );
+
+  test(
+    'describes inference failures without starting specialist work',
+    () async {
+      final inference = _FakeInference(
+        const SlmFailure(SlmFailureReason.runtimeFailure, _metrics),
+      );
+      final controller = OrchestratorSimulatorController(inference: inference);
+      addTearDown(controller.dispose);
+
+      await controller.run();
+
+      expect(controller.phase, SimulatorPhase.failed);
+      expect(controller.failure, contains('local Planner'));
+      expect(controller.failureDetail, contains('no specialist tasks ran'));
+      expect(controller.tasks, isEmpty);
     },
   );
 }

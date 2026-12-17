@@ -11,6 +11,7 @@ final class SlmRequest {
     this.outputConstraint,
     this.timeout,
     this.cancellation,
+    this.onOutput,
   });
 
   final SlmRole role;
@@ -20,6 +21,10 @@ final class SlmRequest {
   final String? outputConstraint;
   final Duration? timeout;
   final SlmCancellation? cancellation;
+
+  /// Receives streamed text for diagnostics and presentation. The completed
+  /// output must still be decoded and validated before use.
+  final void Function(String text)? onOutput;
 }
 
 /// A one-shot signal. Adapters also check [isCancelled] before starting work.

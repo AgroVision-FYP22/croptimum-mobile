@@ -109,6 +109,22 @@ void main() {
       expect(proposal.tasks.single.operationId.value, 'weather.forecast');
     });
 
+    test('forwards streamed output before returning the proposal', () async {
+      final chunks = <String>[];
+      final planner = LocalSlmPlanner(
+        inference: _FakeInference(const SlmSuccess(dispatchJson, _metrics)),
+        onOutput: chunks.add,
+      );
+
+      final proposal = await planner.propose(
+        request(cancellation: Completer<void>().future),
+      );
+
+      expect(chunks.join(), dispatchJson);
+      expect(chunks.length, greaterThan(1));
+      expect(proposal.tasks.single.operationId.value, 'weather.forecast');
+    });
+
     test(
       'does not call the model when the request deadline has passed',
       () async {
@@ -203,6 +219,17 @@ class _FakeInference implements SlmInference {
   @override
   Future<SlmResult> infer(SlmRequest request) {
     requests.add(request);
-    return _pending?.future ?? Future.value(result);
+    final pending = _pending;
+    if (pending != null) return pending.future;
+    if (result case SlmSuccess(:final output)) {
+      final chunkSize = (output.length / 8).ceil();
+      for (var start = 0; start < output.length; start += chunkSize) {
+        final end = start + chunkSize < output.length
+            ? start + chunkSize
+            : output.length;
+        request.onOutput?.call(output.substring(start, end));
+      }
+    }
+    return Future.value(result);
   }
 }

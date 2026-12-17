@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import 'simulator_prompts.dart';
 
-const simulatorMemoryBudgetBytes = 1024 * 1024 * 1024;
+const simulatorMemoryBudgetBytes = 2 * 1024 * 1024 * 1024;
 
 enum SimulatorPhase { idle, running, completed, failed, cancelled }
 
@@ -47,7 +47,10 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
     this.simulationDelay = const Duration(milliseconds: 250),
   }) : _inference = inference ?? _scriptedHost(),
        _ownsInference = inference == null {
-    _append('Ready', 'Scripted SLM; simulated local workers; 1 GB app budget.');
+    _append(
+      'Ready',
+      'Scripted Planner; simulated local workers; 2 GB RSS measurement target.',
+    );
   }
 
   final SlmInference _inference;
@@ -56,12 +59,16 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
   final Duration simulationDelay;
   final List<SimulatorTraceEntry> _trace = [];
   final List<SimulatorTaskView> _tasks = [];
+  final StringBuffer _plannerOutput = StringBuffer();
   String question =
       'Can I prepare my tomato field tomorrow if rain is expected?';
 
   SimulatorPhase phase = SimulatorPhase.idle;
   String? finalAnswer;
   String? failure;
+  String? failureDetail;
+  bool plannerOutputStreaming = false;
+  bool plannerOutputComplete = false;
   int? currentRssBytes;
   int? peakRssBytes;
   int _runNumber = 0;
@@ -74,6 +81,7 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
 
   List<SimulatorTraceEntry> get trace => List.unmodifiable(_trace);
   List<SimulatorTaskView> get tasks => List.unmodifiable(_tasks);
+  String get plannerOutput => _plannerOutput.toString();
   bool get isRunning => phase == SimulatorPhase.running;
   bool get isOverMemoryBudget =>
       peakRssBytes != null && peakRssBytes! > simulatorMemoryBudgetBytes;
@@ -85,6 +93,10 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
     _tasks.clear();
     finalAnswer = null;
     failure = null;
+    failureDetail = null;
+    _plannerOutput.clear();
+    plannerOutputStreaming = false;
+    plannerOutputComplete = false;
     phase = SimulatorPhase.running;
     _memoryExceeded = false;
     currentRssBytes = null;
@@ -140,8 +152,15 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
         cancellation: cancellation.future,
       );
       _append('Planning', 'Sending one request to ScriptedSlmBackend.');
-      final planner = LocalSlmPlanner(inference: _inference);
+      plannerOutputStreaming = true;
+      notifyListeners();
+      final planner = LocalSlmPlanner(
+        inference: _inference,
+        onOutput: _onPlannerOutput,
+      );
       final proposal = await planner.propose(planningRequest);
+      plannerOutputStreaming = false;
+      plannerOutputComplete = true;
       if (_memoryExceeded) return;
       _append(
         'Planner proposal received',
@@ -227,12 +246,18 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
         report.outcome?.status.name ?? report.status.name,
       );
     } catch (error) {
+      plannerOutputStreaming = false;
+      plannerOutputComplete =
+          error is PlannerException &&
+          error.code == PlannerFailureCode.invalidResponse;
       if (_memoryExceeded) return;
       if (_planningCancellation?.isCompleted ?? false) {
         phase = SimulatorPhase.cancelled;
       } else {
         phase = SimulatorPhase.failed;
-        failure = error.toString();
+        final description = _describeFailure(error);
+        failure = description.message;
+        failureDetail = description.detail;
         _append('Workflow failed', failure!);
       }
     } finally {
@@ -272,8 +297,15 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
     _tasks.clear();
     finalAnswer = null;
     failure = null;
+    failureDetail = null;
+    _plannerOutput.clear();
+    plannerOutputStreaming = false;
+    plannerOutputComplete = false;
     phase = SimulatorPhase.idle;
-    _append('Ready', 'Scripted SLM; simulated local workers; 1 GB app budget.');
+    _append(
+      'Ready',
+      'Scripted Planner; simulated local workers; 2 GB RSS measurement target.',
+    );
     notifyListeners();
   }
 
@@ -338,7 +370,9 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
     if (value > simulatorMemoryBudgetBytes && !_memoryExceeded) {
       final wasRunning = isRunning;
       _memoryExceeded = true;
-      failure = 'App RSS exceeded the 1 GB simulator budget.';
+      failure = 'App RSS exceeded the 2 GB simulator budget.';
+      failureDetail =
+          'Current process RSS was ${_formatBytes(value)}. The workflow was stopped before continuing.';
       phase = SimulatorPhase.failed;
       _append('Memory budget exceeded', failure!);
       final planningCancellation = _planningCancellation;
@@ -397,6 +431,66 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
     );
     if (!_disposed) notifyListeners();
   }
+
+  void _onPlannerOutput(String text) {
+    _plannerOutput.write(text);
+    if (kDebugMode) debugPrint('[Croptimum Planner output] $text');
+    if (!_disposed) notifyListeners();
+  }
+
+  ({String message, String detail}) _describeFailure(Object error) {
+    if (error is! PlannerException) {
+      return (
+        message: error.toString(),
+        detail: 'See the execution trace for the last completed stage.',
+      );
+    }
+    return switch (error.code) {
+      PlannerFailureCode.cancelled => (
+        message: 'Planner request was cancelled.',
+        detail: 'Planning stopped before plan validation or task execution.',
+      ),
+      PlannerFailureCode.deadlineExceeded => (
+        message: 'Planner exceeded its two-minute time limit.',
+        detail: 'Planning stopped before task execution. Try a shorter request or retry.',
+      ),
+      PlannerFailureCode.invalidResponse => (
+        message: 'The Planner returned an unreadable plan.',
+        detail: 'The proposal did not match the required plan format, so validation and task execution did not start.',
+      ),
+      PlannerFailureCode.inferenceFailed => _describeInferenceFailure(
+        error.inferenceFailureReason,
+      ),
+    };
+  }
+
+  ({String message, String detail}) _describeInferenceFailure(
+    SlmFailureReason? reason,
+  ) => switch (reason) {
+    SlmFailureReason.invalidRequest => (
+      message: 'The local Planner request was rejected.',
+      detail: 'Review the request and output limits. No specialist tasks ran.',
+    ),
+    SlmFailureReason.contextOverflow => (
+      message: 'The Planner request exceeds the local context limit.',
+      detail: 'Shorten the request and retry. No specialist tasks ran.',
+    ),
+    SlmFailureReason.cancelled => (
+      message: 'Local planning was cancelled.',
+      detail: 'Planning stopped before plan validation or task execution.',
+    ),
+    SlmFailureReason.timedOut => (
+      message: 'Local planning timed out.',
+      detail: 'Try a shorter request and run the simulation again.',
+    ),
+    SlmFailureReason.unavailable || SlmFailureReason.runtimeFailure || null => (
+      message: 'The local Planner could not complete the request.',
+      detail: 'The workflow stopped before plan validation, so no specialist tasks ran.',
+    ),
+  };
+
+  String _formatBytes(int bytes) =>
+      '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MiB';
 
   List<PlanningInput> _planningInputs() => const [
     PlanningInput(name: 'date', type: ValueType('Date'), present: true),

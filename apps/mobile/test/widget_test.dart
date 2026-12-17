@@ -33,10 +33,22 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(
-      find.text('Mobile/Edge mode • Scripted SLM • Simulated local workers'),
+      find.text(
+        'Edge (phone-owned) • Scripted Planner • Simulated local workers',
+      ),
       findsOneWidget,
     );
-    expect(find.textContaining('1 GB RSS'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('2 GB RSS'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('2 GB RSS'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Run simulation'),
+      -300,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('Run simulation'));
     for (var attempt = 0; attempt < 40; attempt++) {
       await tester.pump(const Duration(milliseconds: 250));
@@ -57,6 +69,12 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.textContaining('SIMULATED RESULT'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Live Planner output'),
+      -300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('weather.forecast'), findsWidgets);
   });
 
   testWidgets('photo and named lookup reach the pest agent', (tester) async {
