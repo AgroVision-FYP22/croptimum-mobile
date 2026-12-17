@@ -152,12 +152,8 @@ internal class AndroidResourceBridge(
             @Deprecated("Legacy Android memory notifications")
             override fun onLowMemory() = send("memory", mapOf("lowMemory" to true))
 
-            @Suppress("DEPRECATION")
             override fun onTrimMemory(level: Int) {
-                if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW &&
-                    level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
-                    level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
-                ) {
+                if (reportsRunningMemoryPressure(level)) {
                     send("memory", mapOf("lowMemory" to true))
                 }
             }
@@ -233,3 +229,8 @@ internal class AndroidResourceBridge(
         val deviceSignals = setOf("memory", "power", "thermal", "connectivity", "storage")
     }
 }
+
+@Suppress("DEPRECATION")
+internal fun reportsRunningMemoryPressure(level: Int): Boolean =
+    level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW &&
+        level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN

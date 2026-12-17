@@ -216,17 +216,134 @@ void main() {
     expect(monitor.latest.connectivity.value?.metered, true);
   });
 
-  test('invalidates readings and reports platform errors', () async {
+  test('reports platform errors without replacing the last reading', () async {
     source.nextSample = (_) async => [memory];
-    await monitor.refresh({ResourceSignal.memory});
+    final initial = await monitor.refresh({ResourceSignal.memory});
     time += const Duration(seconds: 1);
     source.nextSample = (_) async => throw StateError('platform unavailable');
     final result = await monitor.refresh({
       ResourceSignal.memory,
     }, maxAge: Duration.zero);
     expect(errors.single, isA<StateError>());
-    expect(result.memory.value, isNull);
-    expect(result.memory.observedAt, time);
+    expect(result.memory.value, initial.memory.value);
+    expect(result.memory.observedAt, initial.memory.observedAt);
+
+    source.nextSample = (_) async => [pressure];
+    final recovered = await monitor.refresh({ResourceSignal.memory});
+    expect(source.requests, hasLength(3));
+    expect(recovered.memory.value?.lowMemory, true);
+    expect(recovered.memory.observedAt, time);
+  });
+
+  test('a connectivity timeout preserves the route and gateway', () async {
+    source.controller.add(network(7));
+    final generation = monitor.latest.networkGeneration;
+    monitor.recordGatewayRequest(
+      networkGeneration: generation,
+      reachedGateway: true,
+      roundTripTime: const Duration(milliseconds: 100),
+    );
+    final initial = monitor.latest;
+    final changes = <ResourceChange>[];
+    final subscription = monitor.changes.listen(changes.add);
+    addTearDown(subscription.cancel);
+
+    time += const Duration(seconds: 1);
+    final slow = Completer<List<ResourceSample>>();
+    source.nextSample = (_) => slow.future;
+    final timedOut = await monitor.refresh({
+      ResourceSignal.connectivity,
+    }, maxAge: Duration.zero);
+    expect(errors.single, isA<TimeoutException>());
+    expect(timedOut.connectivity.value, initial.connectivity.value);
+    expect(timedOut.connectivity.observedAt, initial.connectivity.observedAt);
+    expect(timedOut.networkGeneration, generation);
+    expect(timedOut.gateway.value, initial.gateway.value);
+    expect(changes, isEmpty);
+
+    source.nextSample = (_) async => [network(7)];
+    final recovered = await monitor.refresh({ResourceSignal.connectivity});
+    expect(source.requests, hasLength(2));
+    expect(recovered.networkGeneration, generation);
+    expect(recovered.gateway.value, initial.gateway.value);
+    expect(recovered.connectivity.observedAt, time);
+
+    slow.complete([network(null)]);
+    await Future<void>.delayed(Duration.zero);
+    expect(monitor.latest.networkGeneration, generation);
+    expect(changes, isEmpty);
+  });
+
+  test('an unknown connectivity sample keeps the last route stale', () async {
+    source.controller.add(network(7));
+    final initial = monitor.latest;
+    time += const Duration(seconds: 1);
+    source.nextSample = (_) async => [
+      ResourceSample.unknown(ResourceSignal.connectivity),
+    ];
+    final unavailable = await monitor.refresh({
+      ResourceSignal.connectivity,
+    }, maxAge: Duration.zero);
+    expect(unavailable.connectivity.value, initial.connectivity.value);
+    expect(
+      unavailable.connectivity.observedAt,
+      initial.connectivity.observedAt,
+    );
+    expect(unavailable.networkGeneration, initial.networkGeneration);
+
+    source.nextSample = (_) async => [network(7)];
+    await monitor.refresh({ResourceSignal.connectivity});
+    expect(source.requests, hasLength(2));
+  });
+
+  test('metering is urgent when capabilities arrive after a handoff', () async {
+    source.controller.add(network(7));
+    final generation = monitor.latest.networkGeneration;
+    monitor.recordGatewayRequest(
+      networkGeneration: generation,
+      reachedGateway: true,
+    );
+
+    final handoff = monitor.changes.first;
+    source.controller.add(
+      const ResourceSample.connectivity((
+        connected: true,
+        networkId: 8,
+        validated: null,
+        metered: null,
+      )),
+    );
+    final pending = await handoff;
+    expect(pending.urgent, false);
+    expect(pending.snapshot.connectivity.value?.metered, isNull);
+    expect(pending.snapshot.networkGeneration, generation + 1);
+    expect(pending.snapshot.gateway.value, isNull);
+
+    final capabilities = monitor.changes.first;
+    source.controller.add(network(8, metered: true));
+    final confirmed = await capabilities;
+    expect(confirmed.urgent, true);
+    expect(confirmed.signals, {ResourceSignal.connectivity});
+    expect(confirmed.snapshot.connectivity.value?.metered, true);
+    expect(confirmed.snapshot.networkGeneration, generation + 1);
+  });
+
+  test('a confirmed validation loss still publishes urgently', () async {
+    source.controller.add(network(7));
+    final generation = monitor.latest.networkGeneration;
+    final loss = monitor.changes.first;
+    source.controller.add(
+      const ResourceSample.connectivity((
+        connected: true,
+        networkId: 7,
+        validated: false,
+        metered: false,
+      )),
+    );
+    final confirmed = await loss;
+    expect(confirmed.urgent, true);
+    expect(confirmed.snapshot.connectivity.value?.validated, false);
+    expect(confirmed.snapshot.networkGeneration, generation);
   });
 
   test(

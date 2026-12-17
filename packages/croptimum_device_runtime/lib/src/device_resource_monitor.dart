@@ -35,7 +35,7 @@ final class DeviceResourceMonitor implements ResourceMonitor {
   final _readings = <ResourceSignal, ResourceReading<Object>>{};
   final _inFlight = <ResourceSignal, Completer<void>>{};
   final _sampleQueue = <ResourceSignal>{};
-  final _partial = <ResourceSignal>{};
+  final _needsRefresh = <ResourceSignal>{};
   final _pending = <ResourceSignal>{};
 
   late final StreamSubscription<ResourceSample> _subscription;
@@ -75,7 +75,7 @@ final class DeviceResourceMonitor implements ResourceMonitor {
         continue;
       }
       if (maxAge > Duration.zero &&
-          !_partial.contains(signal) &&
+          !_needsRefresh.contains(signal) &&
           latest.reading(signal).wasSampledWithin(time, maxAge)) {
         continue;
       }
@@ -99,22 +99,27 @@ final class DeviceResourceMonitor implements ResourceMonitor {
     final previous = {
       for (final signal in requested) signal: _readings[signal],
     };
-    final sampled = <ResourceSignal, ResourceSample>{};
+    Map<ResourceSignal, ResourceSample>? sampled;
     try {
       final response = await _source.sample(requested).timeout(_sampleTimeout);
-      for (final sample in response) {
-        if (requested.contains(sample.signal)) sampled[sample.signal] = sample;
-      }
+      sampled = {for (final sample in response) sample.signal: sample};
     } catch (error, stack) {
       _reportError(error, stack);
     } finally {
       if (!_closed) {
         final accepted = <ResourceSample>[];
         for (final signal in requested) {
-          if (identical(previous[signal], _readings[signal])) {
-            _partial.remove(signal);
-            accepted.add(sampled[signal] ?? ResourceSample.unknown(signal));
+          if (!identical(previous[signal], _readings[signal])) continue;
+          final sample = sampled?[signal];
+          if (sampled == null ||
+              signal == ResourceSignal.connectivity && sample?.value == null) {
+            // Keep the last observation and retry on the next requested refresh.
+            _needsRefresh.add(signal);
+            continue;
           }
+          final observation = sample ?? ResourceSample.unknown(signal);
+          _trackCompleteness(observation);
+          accepted.add(observation);
         }
         _apply(accepted);
         for (final signal in requested) {
@@ -126,18 +131,26 @@ final class DeviceResourceMonitor implements ResourceMonitor {
 
   void _receiveEvent(ResourceSample sample) {
     if (_closed || sample.signal == ResourceSignal.gateway) return;
+    if (sample.signal == ResourceSignal.connectivity && sample.value == null) {
+      _needsRefresh.add(sample.signal);
+      return;
+    }
+    _trackCompleteness(sample);
+    _apply([sample]);
+  }
+
+  void _trackCompleteness(ResourceSample sample) {
     final value = sample.value;
     final partial =
         value is MemoryState && value.availableBytes == null ||
         value is ConnectivityState &&
             value.connected &&
-            value.validated == null;
+            (value.validated == null || value.metered == null);
     if (partial) {
-      _partial.add(sample.signal);
+      _needsRefresh.add(sample.signal);
     } else {
-      _partial.remove(sample.signal);
+      _needsRefresh.remove(sample.signal);
     }
-    _apply([sample]);
   }
 
   void _reportError(Object error, StackTrace stack) {
@@ -218,9 +231,11 @@ final class DeviceResourceMonitor implements ResourceMonitor {
               value.index >= ThermalStatus.severe.index;
         case ResourceSignal.connectivity:
           final oldNetwork = before as ConnectivityState?;
-          final network = value as ConnectivityState?;
-          if (oldNetwork?.networkId != network?.networkId ||
-              oldNetwork?.connected != network?.connected) {
+          final network = value as ConnectivityState;
+          final routeChanged =
+              oldNetwork?.networkId != network.networkId ||
+              oldNetwork?.connected != network.connected;
+          if (routeChanged) {
             generation++;
             if (_readings.remove(ResourceSignal.gateway) != null) {
               _pending.add(ResourceSignal.gateway);
@@ -228,9 +243,13 @@ final class DeviceResourceMonitor implements ResourceMonitor {
           }
           _pending.add(sample.signal);
           urgent |=
-              oldNetwork?.connected == true && network?.connected != true ||
-              oldNetwork?.validated == true && network?.validated != true ||
-              oldNetwork?.metered == false && network?.metered == true;
+              oldNetwork?.connected == true && !network.connected ||
+              oldNetwork?.connected == true &&
+                  oldNetwork?.validated != false &&
+                  network.validated == false ||
+              network.connected &&
+                  network.metered == true &&
+                  (routeChanged || oldNetwork?.metered != true);
         case ResourceSignal.storage:
           if (before == null || value == null) _pending.add(sample.signal);
         case ResourceSignal.gateway:
