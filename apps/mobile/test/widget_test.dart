@@ -27,6 +27,38 @@ void main() {
     );
   });
 
+  testWidgets('opens and runs the orchestrator simulator', (tester) async {
+    await tester.pumpWidget(const CroptimumApp());
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      find.text('Mobile/Edge mode • Scripted SLM • Simulated local workers'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('1 GB RSS'), findsOneWidget);
+    await tester.tap(find.text('Run simulation'));
+    for (var attempt = 0; attempt < 40; attempt++) {
+      await tester.pump(const Duration(milliseconds: 250));
+      if (find.text('Workflow completed').evaluate().isNotEmpty ||
+          find.text('Run did not complete').evaluate().isNotEmpty) {
+        break;
+      }
+    }
+    await tester.scrollUntilVisible(
+      find.text('Workflow completed'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Workflow completed'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('SIMULATED RESULT'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('SIMULATED RESULT'), findsOneWidget);
+  });
+
   testWidgets('photo and named lookup reach the pest agent', (tester) async {
     final calls = <String>[];
     binding.defaultBinaryMessenger.setMockMethodCallHandler(_pestChannel, (
