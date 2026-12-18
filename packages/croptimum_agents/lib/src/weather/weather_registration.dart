@@ -48,7 +48,7 @@ final weatherRoster = <String, AgentRoster>{
   'si': AgentRoster(
     displayName: 'කාලගුණය',
     description: 'ස්ථානයක් සහ දිනයක් සඳහා වැසි සහ උෂ්ණත්ව අනාවැකිය',
-    keywords: ['වැසි', 'කාලගුණ', 'උෂ්ණත්ව', 'අනාවැකි'],
+    keywords: ['වැසි', 'වැස්ස', 'කාලගුණ', 'උෂ්ණත්ව', 'අනාවැකි'],
   ),
   'ta': AgentRoster(
     displayName: 'வானிலை',
