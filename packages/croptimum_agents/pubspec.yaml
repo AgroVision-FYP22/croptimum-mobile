@@ -12,3 +12,6 @@ dependencies:
   croptimum_contracts: any
   croptimum_knowledge: any
   croptimum_local_ai: any
+
+dev_dependencies:
+  test: ^1.26.2
