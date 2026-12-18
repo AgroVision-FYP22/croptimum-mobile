@@ -14,5 +14,6 @@ dependencies:
   croptimum_local_ai: any
 
 dev_dependencies:
+  croptimum_agent_runtime: any
   test: ^1.26.2
   unorm_dart: ^0.3.2
