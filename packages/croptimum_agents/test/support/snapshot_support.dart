@@ -1,0 +1,72 @@
+import 'package:croptimum_agents/croptimum_agents.dart';
+import 'package:croptimum_contracts/croptimum_contracts.dart';
+
+import 'weather_support.dart';
+
+/// A real result from the weather worker, fed by fake HTTP.
+Future<TaskResult> weatherResult({
+  FakeHttp? http,
+  List<ObservationSource> sensors = const [],
+  String date = '2026-12-19',
+}) => workerFor(
+  http ?? FakeHttp(),
+  sensors: sensors,
+).run(weatherRequest(date: date));
+
+TaskRecordSnapshot record(
+  String id,
+  TaskState state, {
+  String operation = 'weather.forecast',
+  List<String> dependencies = const [],
+}) => TaskRecordSnapshot(
+  taskId: id,
+  state: state,
+  dependencies: dependencies,
+  consumedInputs: const [],
+  attemptCount: 1,
+  activeAttempt: weatherRequest(operation: operation).correlation,
+);
+
+WorkflowSnapshot snapshotOf(
+  Map<String, TaskResult> results, {
+  List<TaskRecordSnapshot>? tasks,
+}) => WorkflowSnapshot(
+  turnId: 'turn-1',
+  revision: 1,
+  sequence: 1,
+  tasks:
+      tasks ??
+      [
+        for (final entry in results.entries)
+          record(
+            entry.key,
+            entry.value.status == TaskResultStatus.partial
+                ? TaskState.partial
+                : TaskState.succeeded,
+          ),
+      ],
+  acceptedResults: results,
+);
+
+/// A result whose payload type has no renderer.
+TaskResult adviceResult(String taskId) => TaskResult(
+  correlation: TaskCorrelation(
+    turnId: 'turn-1',
+    revision: 1,
+    taskId: taskId,
+    invocationId: 'invocation-2',
+    requestId: 'request-2',
+    attempt: 1,
+    operationId: const OperationId('soil.assess'),
+    implementationId: 'soil.local',
+    site: ExecutionSite.local,
+    inputDigest: 'digest',
+    contractVersion: 1,
+    policyVersion: 'policy-1',
+  ),
+  status: TaskResultStatus.succeeded,
+  payload: const TypedValue(type: ValueType('Advice'), value: 'Drain first.'),
+  outputDigest: 'out',
+  producedAt: testNow,
+  implementationVersion: 'soil-1',
+);

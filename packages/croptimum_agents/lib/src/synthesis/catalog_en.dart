@@ -1,0 +1,31 @@
+import 'message_catalog.dart';
+
+const englishCatalog = MessageCatalog(
+  language: 'en',
+  reviewed: true,
+  messages: {
+    'weather.rain': 'Forecast rain for {date}: {rain} mm.',
+    'weather.temperature': 'Expected temperature: {min} to {max} °C.',
+    'weather.issued': 'Forecast issued {issued} (local time).',
+    'weather.time_unknown': 'Forecast time is unknown.',
+    'weather.grid_cell':
+        'This is a forecast for the wider area, not for this exact field.',
+    'weather.obs_temperature': 'Sensor {station}: temperature {value} °C.',
+    'weather.obs_humidity': 'Sensor {station}: humidity {value}%.',
+    'weather.obs_rain': 'Sensor {station}: rain in the last hour {value} mm.',
+    'weather.obs_time': 'Sensor reading taken {time} (local time).',
+    'weather.rain_missing': 'The rain amount was not reported.',
+    'weather.temperature_missing': 'The temperature was not reported.',
+    'weather.unavailable': 'Weather information is not available right now.',
+    'weather.expired': 'The forecast has expired and is not used.',
+    'weather.no_evidence':
+        'The source of the forecast cannot be confirmed, so it is not shown.',
+    'gap.generic': 'Some information could not be obtained.',
+    'gap.unsupported_finding': 'A result for {task} cannot be shown yet.',
+    'abstain.no_data':
+        'There is not enough reliable information to answer this now.',
+    'abstain.not_verified':
+        'The answer could not be verified, so it is not shown.',
+    'abstain.needs_input': 'More information is needed to answer this.',
+  },
+);
