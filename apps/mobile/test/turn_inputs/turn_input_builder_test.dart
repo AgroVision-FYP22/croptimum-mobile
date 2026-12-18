@@ -1,0 +1,293 @@
+import 'package:croptimum_agents/croptimum_agents.dart';
+import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_mobile/app/turn_inputs/turn_date_reader.dart';
+import 'package:croptimum_mobile/app/turn_inputs/turn_input_builder.dart';
+import 'package:croptimum_mobile/app/turn_inputs/turn_inputs.dart';
+import 'package:croptimum_mobile/app/turn_inputs/turn_location.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final now = DateTime.utc(2026, 12, 18, 12);
+  final kandy = GeoLocation(latitude: 7.2906, longitude: 80.6337);
+  final field = GeoLocation(latitude: 7.5, longitude: 80.4);
+
+  TurnInputBuilder builder({
+    PhoneFix? phone,
+    FieldProfile? profile,
+    bool noPhone = false,
+  }) => TurnInputBuilder(
+    dates: TurnDateReader(clock: () => now),
+    locations: TurnLocationResolver(
+      phone: noPhone ? null : _Phone(phone),
+      clock: () => now,
+    ),
+    profiles: profile == null ? null : InMemoryFieldProfileSource(profile),
+  );
+
+  PhoneFix fix(GeoLocation at) =>
+      PhoneFix(location: at, takenAt: now.subtract(const Duration(hours: 1)));
+
+  Map<String, bool> presence(TurnInputs inputs) => {
+    for (final slot in inputs.planningInputs) slot.name: slot.present,
+  };
+
+  group('a farmer who names a district', () {
+    late TurnInputs inputs;
+
+    setUp(() async {
+      inputs = await builder().build(
+        question: 'Will it rain in Kandy tomorrow',
+      );
+    });
+
+    test('has every slot the weather agent needs', () {
+      expect(inputs.has(turnSlotLocation), isTrue);
+      expect(inputs.has(turnSlotDate), isTrue);
+      expect(inputs.values[turnSlotLocation]!.type, locationValueType);
+      expect(inputs.values[turnSlotLocation]!.value, kandy);
+      expect(inputs.values[turnSlotDate]!.type, dateValueType);
+      expect(inputs.values[turnSlotDate]!.value, '2026-12-19');
+      expect(inputs.dateProblem, isNull);
+      expect(inputs.locationProblem, isNull);
+    });
+
+    test('records that the place is only a district', () {
+      expect(inputs.notes, {noteApproximateLocation});
+      expect(inputs.versions.containsKey('note:approximate_location'), isTrue);
+      expect(inputs.location!.isApproximate, isTrue);
+    });
+
+    test('shows the Planner every slot and which are filled', () {
+      expect(presence(inputs), {
+        'question': true,
+        'location': true,
+        'date': true,
+        'crop': false,
+        'photo': false,
+      });
+      expect(inputs.planningInputs.map((s) => s.type), [
+        questionValueType,
+        locationValueType,
+        dateValueType,
+        cropValueType,
+        photoValueType,
+      ]);
+    });
+
+    test('gives each filled slot a version, and notes their own', () {
+      expect(inputs.versions.keys.toSet(), {
+        'question',
+        'location',
+        'date',
+        'note:approximate_location',
+      });
+      for (final entry in inputs.versions.entries) {
+        expect(entry.value.key, entry.key);
+        expect(entry.value.version, 1);
+        expect(entry.value.digest, hasLength(64));
+      }
+    });
+  });
+
+  group('location', () {
+    test('comes from the saved field before the phone', () async {
+      final inputs = await builder(
+        phone: fix(kandy),
+        profile: FieldProfile(location: field),
+      ).build(question: 'will it rain');
+
+      expect(inputs.values[turnSlotLocation]!.value, field);
+      expect(inputs.location!.source, LocationSource.savedField);
+      expect(inputs.notes, isEmpty);
+    });
+
+    test('comes from the phone when nothing else is known', () async {
+      final inputs = await builder(phone: fix(kandy)).build(question: 'rain?');
+
+      expect(inputs.values[turnSlotLocation]!.value, kandy);
+      expect(inputs.location!.source, LocationSource.phoneGps);
+    });
+
+    test('when denied, the slot is empty and the Planner will ask', () async {
+      final inputs = await builder().build(question: 'will it rain tomorrow');
+
+      expect(inputs.has(turnSlotLocation), isFalse);
+      expect(inputs.locationProblem, LocationProblem.noneAvailable);
+      expect(presence(inputs)['location'], isFalse);
+      expect(presence(inputs)['date'], isTrue);
+    });
+
+    test('without a phone source it is also empty', () async {
+      final inputs = await builder(noPhone: true).build(question: 'rain');
+
+      expect(inputs.has(turnSlotLocation), isFalse);
+    });
+
+    test('a position outside the area is not used', () async {
+      final far = GeoLocation(latitude: 37.4, longitude: -122.1);
+
+      final inputs = await builder(phone: fix(far)).build(question: 'rain');
+
+      expect(inputs.has(turnSlotLocation), isFalse);
+      expect(inputs.locationProblem, LocationProblem.outsideArea);
+    });
+
+    test('two districts leave the slot empty', () async {
+      final inputs = await builder(phone: fix(kandy))
+          .build(question: 'Kandy or Galle');
+
+      expect(inputs.has(turnSlotLocation), isFalse);
+      expect(inputs.locationProblem, LocationProblem.ambiguousPlace);
+    });
+  });
+
+  group('date', () {
+    test('no date words means today, with no note', () async {
+      final inputs = await builder(phone: fix(kandy)).build(question: 'rain?');
+
+      expect(inputs.values[turnSlotDate]!.value, '2026-12-18');
+      expect(inputs.date!.source, DateSource.today);
+      expect(inputs.notes, isEmpty);
+    });
+
+    test('a span gives one day and a note that says so', () async {
+      final inputs = await builder(phone: fix(kandy))
+          .build(question: 'rain this week?');
+
+      expect(inputs.values[turnSlotDate]!.value, '2026-12-18');
+      expect(inputs.notes, {noteOneDayCovered});
+    });
+
+    test('the picker wins', () async {
+      final inputs = await builder(phone: fix(kandy))
+          .build(question: 'rain tomorrow', pickedDate: '2026-12-22');
+
+      expect(inputs.values[turnSlotDate]!.value, '2026-12-22');
+    });
+
+    for (final entry in {
+      'rain yesterday': DateProblem.past,
+      'rain on 2027-03-01': DateProblem.tooFarAhead,
+      'rain next week': DateProblem.unreadable,
+      'today or tomorrow': DateProblem.ambiguous,
+    }.entries) {
+      test('"${entry.key}" leaves the slot empty with a reason', () async {
+        final inputs = await builder(phone: fix(kandy))
+            .build(question: entry.key);
+
+        expect(inputs.has(turnSlotDate), isFalse);
+        expect(inputs.dateProblem, entry.value);
+        expect(presence(inputs)['date'], isFalse);
+        expect(presence(inputs)['location'], isTrue);
+      });
+    }
+  });
+
+  group('crop, photo and question', () {
+    test('the crop comes from the saved field', () async {
+      final inputs = await builder(
+        phone: fix(kandy),
+        profile: const FieldProfile(crop: ' paddy '),
+      ).build(question: 'rain');
+
+      expect(inputs.values[turnSlotCrop]!.value, 'paddy');
+      expect(inputs.values[turnSlotCrop]!.type, cropValueType);
+    });
+
+    test('with no saved field the crop is absent', () async {
+      final inputs = await builder(phone: fix(kandy)).build(question: 'rain');
+
+      expect(inputs.has(turnSlotCrop), isFalse);
+    });
+
+    test('a photo is carried as its stored reference', () async {
+      final inputs = await builder(phone: fix(kandy)).build(
+        question: 'what is this bug',
+        photoReference: 'content://photos/42',
+      );
+
+      expect(inputs.values[turnSlotPhoto]!.type, photoValueType);
+      expect(inputs.values[turnSlotPhoto]!.value, 'content://photos/42');
+      expect(presence(inputs)['photo'], isTrue);
+    });
+
+    test('a blank photo reference is no photo', () async {
+      final inputs = await builder(phone: fix(kandy))
+          .build(question: 'rain', photoReference: '  ');
+
+      expect(inputs.has(turnSlotPhoto), isFalse);
+    });
+
+    test('the question is trimmed, and an empty one is absent', () async {
+      final spaced = await builder(phone: fix(kandy))
+          .build(question: '  rain  ');
+      final empty = await builder(phone: fix(kandy)).build(question: '   ');
+
+      expect(spaced.values[turnSlotQuestion]!.value, 'rain');
+      expect(spaced.values[turnSlotQuestion]!.type, questionValueType);
+      expect(empty.has(turnSlotQuestion), isFalse);
+    });
+  });
+
+  group('versions', () {
+    test(
+      'are the same for the same inputs and differ when a value does',
+      () async {
+        Future<Map<String, String>> digests(String question) async {
+          final inputs = await builder(phone: fix(kandy))
+              .build(question: question);
+          return {
+            for (final e in inputs.versions.entries) e.key: e.value.digest,
+          };
+        }
+
+        final a = await digests('rain tomorrow');
+        final b = await digests('rain tomorrow');
+        final c = await digests('rain on 20 Dec');
+
+        expect(a, b);
+        expect(c['date'], isNot(a['date']));
+        expect(c['location'], a['location']);
+      },
+    );
+
+    test('are valid to start a turn with', () async {
+      final inputs = await builder().build(question: 'rain in Galle today');
+
+      // The start request refuses task-output keys and mismatched keys.
+      expect(
+        () => StartTurnRequest(
+          plan: _emptyPlan,
+          deadline: now.add(const Duration(minutes: 1)),
+          locale: 'en-LK',
+          initialSnapshotSequence: 0,
+          initialInputVersions: inputs.versions,
+        ),
+        returnsNormally,
+      );
+    });
+  });
+}
+
+final _emptyPlan = ValidatedPlan(
+  turn: ResolvedTurn(
+    turnId: 'turn-1',
+    revision: 1,
+    mode: ExecutionMode.mobile,
+    coordinator: TurnCoordinator.mobile,
+    allowedSites: const {ExecutionSite.local},
+    permissions: const ExecutionPermissions(),
+    policyVersion: 'policy-1',
+  ),
+  catalogVersion: 1,
+  tasks: const [],
+);
+
+class _Phone implements PhoneLocationSource {
+  _Phone(this.fix);
+
+  final PhoneFix? fix;
+
+  @override
+  Future<PhoneFix?> lastKnown() async => fix;
+}
