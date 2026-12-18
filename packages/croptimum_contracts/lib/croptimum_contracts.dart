@@ -15,3 +15,8 @@ export 'src/tasks/pest.dart';
 export 'src/workflow/judge_decision.dart';
 export 'src/workflow/workflow_messages.dart';
 export 'src/workflow/workflow_events.dart';
+export 'src/tasks/output_digest.dart';
+export 'src/tasks/task_runner.dart';
+export 'src/tasks/weather.dart';
+export 'src/evidence/freshness_policy.dart';
+export 'src/workflow/finalization.dart';
