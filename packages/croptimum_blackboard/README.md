@@ -2,9 +2,29 @@
 
 Share turn context, task state, structured findings, and evidence across workflow stages. Give workers read access to their declared inputs. The [Workflow Executor](../croptimum_orchestration/lib/src/workflow_executor/README.md) validates and commits accepted results.
 
-`WorkflowStateStore` is the shared port declared in `croptimum_contracts`; Blackboard owns its concrete state and persistence implementations. `InMemoryWorkflowStateStore` provides synchronous, process-local state transitions for deterministic composition and tests. It is a reference implementation and loses state when the process exits. A durable SQLite adapter is still required for restart recovery; the SQL design in `docs/architecture/blackboard.sql` is a proposal and is not yet an implemented adapter.
+`WorkflowStateStore` is the shared port declared in `croptimum_contracts`; Blackboard owns its concrete state and persistence implementations. `InMemoryWorkflowStateStore` provides synchronous, process-local state transitions for deterministic composition and tests. It is the fast runtime state and loses everything when the process exits. `DurableWorkflowStateStore` (below) adds restart recovery around it. The SQL design in `docs/architecture/blackboard.sql` remains a proposal; the implemented journal is described below.
 
 Accepted `TaskResult`s carry an `outputDigest` so the store can assign a version to each task output. The task-runner boundary must compute this digest from a canonical typed serialization and verify it before commit; the in-memory store treats the digest as supplied metadata and does not calculate or cryptographically authenticate it.
+
+## Durable store
+
+`DurableWorkflowStateStore` wraps `InMemoryWorkflowStateStore`, which does all the work. Each command the inner store accepts is applied, then written to a `WorkflowJournal` before the call returns. A command that throws is not written, and reads are not written.
+
+**Restart.** On start the journal is replayed into a fresh inner store. Every replayed response is compared with the digest recorded the first time, so a damaged or tampered journal fails with `WorkflowRecoveryException` instead of producing a different history. Tasks that were running when the app stopped are recorded as failed with `interrupted`, so the executor can retry them as new attempts. `unfinishedTurns()` returns each unfinished turn with its stored plan: give `start.plan` to the executor's `advance` to continue it.
+
+**Storage.** `SqliteWorkflowJournal` keeps one row per command in one table, with write-ahead logging, full synchronous writes and a schema version (`PRAGMA user_version`). A file written by a newer version is refused. `InMemoryWorkflowJournal` is for tests.
+
+**If a write fails** after a change was applied, the in-memory state is ahead of the stored one. The store refuses every call until `recover()` rebuilds it from the journal, so the stored history stays authoritative. Nothing is announced for a change that was not stored.
+
+**Value codecs.** A task result's value can be any object, so each value type needs a `ValueCodec` to be stored. `ValueCodecs.standard()` covers text values, locations and weather forecasts. A result of any other type is refused **before** it is applied, with `UnregisteredValueTypeException`. An agent that adds a result type must register its codec: `ValueCodecs.standard(extra: [...])`.
+
+**Events.** `watch(turnId, afterRevision, afterSequence)` replays what happened after a position and then streams new events. A new revision restarts the sequence, so a position is a revision and a sequence. Events are published only after the journal write.
+
+**Retention.** `purgeEndedBefore(date)` removes the entries of turns that ended (completed or cancelled) before the date and keeps unfinished turns.
+
+**Measured** on a Windows development PC with the SQLite file on local disk: about 3.5 ms to write one command, and 55 ms to replay 120 commands. These are not yet measured on a phone.
+
+**Not included.** Large files stay outside the journal, as before. The file is not encrypted. One app process owns the file. A journal that grows needs `purgeEndedBefore` to be called, and the app does not call it yet.
 
 ## Store findings once
 

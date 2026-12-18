@@ -11,6 +11,7 @@ resolution: workspace
 dependencies:
   croptimum_contracts:
     path: ../croptimum_contracts
+  sqlite3: ^3.9.3
 
 dev_dependencies:
   test: ^1.26.2
