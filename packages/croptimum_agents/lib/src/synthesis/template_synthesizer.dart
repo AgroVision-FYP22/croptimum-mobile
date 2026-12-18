@@ -1,5 +1,6 @@
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
+import 'catalog_en.dart';
 import 'constants.dart';
 import 'draft.dart';
 import 'finding_renderer.dart';
@@ -90,6 +91,7 @@ class TemplateSynthesizer {
         );
       }
     }
+    fragments.addAll(_notes(snapshot));
     for (final gap in gaps) {
       if (known.add(gap.taskId)) {
         fragments.add(
@@ -102,6 +104,25 @@ class TemplateSynthesizer {
       }
     }
     return fragments;
+  }
+
+  /// What the turn inputs say about how they were obtained, such as a place
+  /// taken from a town name. The key is the claim's task, so the Judge can
+  /// check that each note is stated.
+  List<Fragment> _notes(WorkflowSnapshot snapshot) {
+    final keys =
+        snapshot.currentInputVersions.keys.where(isTurnNoteVersionKey).toList()
+          ..sort();
+    return [
+      for (final key in keys)
+        Fragment(
+          key: englishCatalog.messages.containsKey('note.${turnNoteName(key)}')
+              ? 'note.${turnNoteName(key)}'
+              : 'gap.generic',
+          kind: ClaimKind.limitation,
+          taskId: key,
+        ),
+    ];
   }
 
   Fragment _unsupported(String taskId) => Fragment(

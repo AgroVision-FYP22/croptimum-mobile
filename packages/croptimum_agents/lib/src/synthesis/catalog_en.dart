@@ -34,6 +34,9 @@ const englishCatalog = MessageCatalog(
     'weather.expired': 'The forecast has expired and is not used.',
     'weather.no_evidence':
         'The source of the forecast cannot be confirmed, so it is not shown.',
+    'note.approximate_location': 'The place was taken from the town or district you named, so this is a forecast for that area, not for your field.',
+    'note.one_day_covered':
+        'Only one day is covered. Ask about another day to see more.',
     'gap.generic': 'Some information could not be obtained.',
     'gap.unsupported_finding': 'A result for {task} cannot be shown yet.',
     'abstain.no_data':

@@ -30,6 +30,7 @@ TaskRecordSnapshot record(
 WorkflowSnapshot snapshotOf(
   Map<String, TaskResult> results, {
   List<TaskRecordSnapshot>? tasks,
+  Map<String, ConsumedInputVersion> inputVersions = const {},
 }) => WorkflowSnapshot(
   turnId: 'turn-1',
   revision: 1,
@@ -46,6 +47,7 @@ WorkflowSnapshot snapshotOf(
           ),
       ],
   acceptedResults: results,
+  currentInputVersions: inputVersions,
 );
 
 /// A result whose payload type has no renderer.

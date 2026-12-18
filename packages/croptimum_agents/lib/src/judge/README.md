@@ -36,6 +36,7 @@ The rules run in stages. A fault in the draft's structure stops the later stages
 | | COV-03 | A partial result's gaps are stated | redraft |
 | | COV-04 | A task with a result appears in the answer | redraft |
 | | COV-05 | An answer of only limitations is refused, unless a task can be run again | abstain |
+| | COV-06 | Every turn note (how an input was obtained, such as a place taken from a town name) is stated | redraft |
 
 The Judge compares the structured fields of each claim (values, citations, kinds), never the wording, so every check works in English, Sinhala and Tamil.
 

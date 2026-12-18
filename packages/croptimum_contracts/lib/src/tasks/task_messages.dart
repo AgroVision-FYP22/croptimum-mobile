@@ -49,6 +49,26 @@ String taskOutputVersionKey(String taskId) {
 
 bool isTaskOutputVersionKey(String key) => key.startsWith('task-output:');
 
+/// Namespaced key for a fact about how a turn input was obtained, such as
+/// `approximate_location`. It is recorded with the turn inputs so the answer
+/// can say it; no task reads it.
+String turnNoteVersionKey(String name) {
+  if (name.isEmpty || name.contains(':')) {
+    throw ArgumentError.value(name, 'name');
+  }
+  return 'note:$name';
+}
+
+bool isTurnNoteVersionKey(String key) => key.startsWith('note:');
+
+/// The note name in [key], which must satisfy [isTurnNoteVersionKey].
+String turnNoteName(String key) {
+  if (!isTurnNoteVersionKey(key) || key.length == 5) {
+    throw ArgumentError.value(key, 'key');
+  }
+  return key.substring(5);
+}
+
 class TaskCorrelation {
   TaskCorrelation({
     required this.turnId,

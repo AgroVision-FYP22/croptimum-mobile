@@ -106,6 +106,29 @@ class AcceptedTaskRule implements JudgeRule {
   }
 }
 
+/// COV-06: each note about how a turn input was obtained is stated, such as
+/// a place taken from a town name rather than a measured position.
+class TurnNoteRule implements JudgeRule {
+  const TurnNoteRule();
+
+  @override
+  String get id => 'COV-06';
+
+  @override
+  JudgeStage get stage => JudgeStage.coverage;
+
+  @override
+  List<Issue> check(JudgeInput input, {required List<Issue> issuesSoFar}) {
+    final missing = [
+      for (final key in input.snapshot.currentInputVersions.keys)
+        if (isTurnNoteVersionKey(key) &&
+            !_mentions(input, key, kind: ClaimKind.limitation))
+          key,
+    ];
+    return missing.isEmpty ? const [] : [_missing(id, missing)];
+  }
+}
+
 /// COV-05: an answer made only of limitations is not an answer. It is refused,
 /// unless a task can still be run again to fix it.
 class SupportedFindingRule implements JudgeRule {

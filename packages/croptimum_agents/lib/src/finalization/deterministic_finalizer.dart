@@ -18,12 +18,17 @@ class DeterministicFinalizer implements WorkflowFinalizer {
     this.judge = const DeterministicJudge(),
     DateTime Function()? clock,
     this.policy = const FreshnessPolicy(),
+    this.judgeConfig = const JudgeConfig(),
   }) : synthesizer = synthesizer ?? TemplateSynthesizer(policy: policy),
        _clock = clock ?? DateTime.now;
 
   final TemplateSynthesizer synthesizer;
   final DeterministicJudge judge;
   final FreshnessPolicy policy;
+
+  /// How the Judge reads each agent's results: add an agent's payload views
+  /// here so its numbers can be checked.
+  final JudgeConfig judgeConfig;
   final DateTime Function() _clock;
 
   @override
@@ -88,6 +93,7 @@ class DeterministicFinalizer implements WorkflowFinalizer {
         now: now,
         language: language,
         policy: policy,
+        config: judgeConfig,
       ),
     );
     return (draft: draft, verdict: verdict);

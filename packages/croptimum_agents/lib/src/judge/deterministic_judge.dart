@@ -31,6 +31,7 @@ const defaultJudgeRules = <JudgeRule>[
   PartialGapRule(),
   AcceptedTaskRule(),
   SupportedFindingRule(),
+  TurnNoteRule(),
 ];
 
 /// Checks a draft with fixed rules and returns `PASS`, `REVISE` or `ABSTAIN`.
