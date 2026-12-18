@@ -12,6 +12,8 @@ export 'src/judge/rules/grounding_rules.dart';
 export 'src/judge/rules/shape_rules.dart';
 export 'src/judge/verdict.dart';
 export 'src/pest/pest_agent.dart';
+export 'src/registration/agent_registration.dart';
+export 'src/registration/registration_helpers.dart';
 export 'src/synthesis/constants.dart';
 export 'src/synthesis/draft.dart';
 export 'src/synthesis/finding_renderer.dart';
