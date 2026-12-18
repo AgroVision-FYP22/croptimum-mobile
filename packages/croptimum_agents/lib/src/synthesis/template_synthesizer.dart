@@ -17,7 +17,10 @@ class TemplateSynthesizer {
     this.maxLength = maxDraftLength,
     this.maxClaims = maxDraftClaims,
   }) : _byType = {for (final r in renderers) r.type: r},
-       _byOperation = {for (final r in renderers) r.operationId: r};
+       _byOperation = {
+         for (final r in renderers)
+           for (final operation in r.operationIds) operation: r,
+       };
 
   final FreshnessPolicy policy;
   final int maxLength;

@@ -12,7 +12,7 @@ A specialist implements registered operations over bounded inputs, using a short
 | `synthesis/` | Draft an answer from accepted findings, evidence references, and explicit gaps. |
 | `judge/` | Evaluate the draft and return a verdict for the Workflow Executor. |
 
-`weather/`, `synthesis/` and `judge/` are implemented. Read their guides: [Weather](lib/src/weather/README.md), [Synthesis](lib/src/synthesis/README.md) and [Judge and finalizer](lib/src/judge/README.md). The other modules are planned or owned elsewhere.
+`weather/`, `synthesis/`, `judge/` and the workflow side of `pest/` (an adapter over the existing agent) are implemented. Every agent joins through one `AgentRegistration`, and `defaultRegistrations()` is the only list: see [adding an agent](../../docs/guides/adding-an-agent.md). Read their guides: [Weather](lib/src/weather/README.md), [Synthesis](lib/src/synthesis/README.md) and [Judge and finalizer](lib/src/judge/README.md). The other modules are planned or owned elsewhere.
 
 Test each operation with short fixtures and failure variants. Choose internal models, tools and thresholds when evaluating each worker. Keep shared worker lifecycle and registry logic in [agent runtime](../croptimum_agent_runtime/README.md).
 

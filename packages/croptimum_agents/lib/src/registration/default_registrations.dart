@@ -1,3 +1,5 @@
+import '../pest/pest_agent.dart';
+import '../pest/pest_registration.dart';
 import '../weather/weather_forecast_worker.dart';
 import '../weather/weather_registration.dart';
 import 'agent_registration.dart';
@@ -9,4 +11,8 @@ import 'agent_registration.dart';
 /// are offered to the Planner.
 List<AgentRegistration> defaultRegistrations({
   required WeatherForecastWorker weather,
-}) => [weatherRegistration(worker: weather)];
+  PestAgent? pest,
+}) => [
+  weatherRegistration(worker: weather),
+  if (pest != null) pestRegistration(agent: pest),
+];

@@ -5,6 +5,21 @@ const sinhalaCatalog = MessageCatalog(
   language: 'si',
   reviewed: false,
   messages: {
+    'pest.identified': 'ඡායාරූපයෙන් බොහෝ විට පෙනෙන්නේ: {name}.',
+    'pest.identified_group':
+        'ඡායාරූපයෙන් බොහෝ විට පෙනෙන්නේ මෙම පළිබෝධ කණ්ඩායම: {name}.',
+    'pest.possibilities': 'මෙය මෙයින් එකක් විය හැක: {names}.',
+    'pest.not_probability':
+        'මෙය ඡායාරූපය අනුව කළ ශ්‍රේණිගත කිරීමක් මිස සහතිකයක් නොවේ.',
+    'pest.guidance_intro': '{name} සඳහා මග පෙන්වීම:',
+    'pest.passage': '{text}',
+    'pest.source': 'මූලාශ්‍රය: {document}, අනුවාදය {version}.',
+    'pest.uncertain': 'ඡායාරූපය එක් පළිබෝධකයෙකුට පැහැදිලිව ගැළපෙන්නේ නැත.',
+    'pest.no_match':
+        'ඡායාරූපය අප දන්නා කිසිදු පළිබෝධකයෙකුට සමීපව ගැළපෙන්නේ නැත.',
+    'pest.evidence_missing': 'මෙම පළිබෝධකයා සඳහා ලිඛිත මග පෙන්වීමක් හමු නොවීය.',
+    'pest.unavailable': 'පළිබෝධ හඳුනාගැනීම දැන් ලබා ගත නොහැක.',
+    'pest.expired': 'පළිබෝධ ප්‍රතිඵලය කල් ඉකුත් වී ඇති බැවින් භාවිත කර නැත.',
     'weather.rain': '{date} සඳහා වැසි අනාවැකිය: මි.මී. {rain}.',
     'weather.temperature': 'අපේක්ෂිත උෂ්ණත්වය: {min} සිට {max} °C දක්වා.',
     'weather.issued': 'අනාවැකිය නිකුත් කළේ {issued} (දේශීය වේලාව).',

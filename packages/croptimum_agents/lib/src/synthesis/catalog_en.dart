@@ -4,6 +4,20 @@ const englishCatalog = MessageCatalog(
   language: 'en',
   reviewed: true,
   messages: {
+    'pest.identified': 'The photo most likely shows: {name}.',
+    'pest.identified_group':
+        'The photo most likely shows this group of pests: {name}.',
+    'pest.possibilities': 'It could be one of: {names}.',
+    'pest.not_probability':
+        'This is a ranking from the photo, not a certainty.',
+    'pest.guidance_intro': 'Guidance for {name}:',
+    'pest.passage': '{text}',
+    'pest.source': 'Source: {document}, version {version}.',
+    'pest.uncertain': 'The photo does not clearly match one pest.',
+    'pest.no_match': 'The photo does not closely match any pest we know.',
+    'pest.evidence_missing': 'No written guidance was found for this pest.',
+    'pest.unavailable': 'Pest identification is not available right now.',
+    'pest.expired': 'The pest result has expired and is not used.',
     'weather.rain': 'Forecast rain for {date}: {rain} mm.',
     'weather.temperature': 'Expected temperature: {min} to {max} °C.',
     'weather.issued': 'Forecast issued {issued} (local time).',

@@ -18,7 +18,7 @@ class WeatherFindingRenderer implements FindingRenderer {
   ValueType get type => forecastValueType;
 
   @override
-  OperationId get operationId => weatherForecastOperation;
+  Set<OperationId> get operationIds => {weatherForecastOperation};
 
   @override
   String get unavailableKey => 'weather.unavailable';

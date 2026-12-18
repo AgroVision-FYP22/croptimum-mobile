@@ -43,8 +43,8 @@ abstract interface class FindingRenderer {
   /// The payload type this renderer handles.
   ValueType get type;
 
-  /// The operation that produces it, used to word an "unavailable" line.
-  OperationId get operationId;
+  /// The operations that produce it, used to word an "unavailable" line.
+  Set<OperationId> get operationIds;
 
   /// The message used when the task produced no accepted result.
   String get unavailableKey;
