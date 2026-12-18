@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
+    required this.openAssistant,
     required this.openPest,
     required this.openOrchestratorSimulator,
     super.key,
   });
 
+  final Widget Function() openAssistant;
   final Widget Function() openPest;
   final Widget Function() openOrchestratorSimulator;
 
@@ -30,6 +32,19 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute<void>(
                     builder: (_) => openOrchestratorSimulator(),
                   ),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.chat_outlined),
+                title: const Text('Ask Croptimum'),
+                subtitle: const Text(
+                  'Ask about the weather, or send a photo of a pest.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => openAssistant()),
                 ),
               ),
             ),

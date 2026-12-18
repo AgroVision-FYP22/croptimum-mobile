@@ -1,0 +1,507 @@
+import 'dart:async';
+
+import 'package:croptimum_agents/croptimum_agents.dart';
+import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_orchestration/croptimum_orchestration.dart';
+
+import 'assistant_text.dart';
+import 'fallback_plan.dart';
+import 'placement_observations.dart';
+import 'turn_composition.dart';
+import 'turn_inputs/turn_input_builder.dart';
+import 'turn_inputs/turn_inputs.dart';
+
+/// What the farmer asked for in one turn.
+class AssistantRequest {
+  const AssistantRequest({
+    required this.question,
+    this.locale = 'en-LK',
+    this.pickedDate,
+    this.photoReference,
+  });
+
+  final String question;
+  final String locale;
+
+  /// A day chosen on a date picker, `YYYY-MM-DD`.
+  final String? pickedDate;
+
+  /// The stored reference of an attached photo.
+  final String? photoReference;
+}
+
+enum AssistantStatus {
+  /// The answer passed the Judge.
+  answered,
+
+  /// Only part of the question could be answered.
+  partial,
+
+  /// An input is missing; [AssistantAnswer.notice] asks for it.
+  needsInput,
+
+  /// Nothing reliable could be said; [AssistantAnswer.notice] says why.
+  abstained,
+  failed,
+  timedOut,
+  cancelled,
+}
+
+/// Which planner made the plan.
+enum PlanSource { languageModel, keywords }
+
+/// A task as shown on screen.
+class AssistantTask {
+  const AssistantTask({
+    required this.id,
+    required this.operation,
+    required this.label,
+    required this.state,
+    required this.summary,
+    this.findings = const [],
+  });
+
+  final String id;
+
+  /// The operation, such as `weather.forecast`.
+  final String operation;
+
+  /// The agent's name in the farmer's language.
+  final String label;
+  final TaskState state;
+  final String summary;
+
+  /// The lines of the answer this task produced.
+  final List<String> findings;
+}
+
+class AssistantAnswer {
+  const AssistantAnswer({
+    required this.turnId,
+    required this.status,
+    required this.tasks,
+    required this.inputs,
+    this.text,
+    this.notice,
+    this.missingSlot,
+    this.planSource,
+    this.detail,
+  });
+
+  final String turnId;
+  final AssistantStatus status;
+
+  /// The answer, when one passed the Judge.
+  final String? text;
+
+  /// A prompt or reason, when there is no answer or the answer is partial.
+  final String? notice;
+
+  /// The input a prompt asks for.
+  final String? missingSlot;
+  final PlanSource? planSource;
+
+  /// Technical detail for logs and tests, such as why a plan was rejected.
+  /// Not for the farmer.
+  final String? detail;
+  final List<AssistantTask> tasks;
+  final TurnInputs inputs;
+}
+
+/// Runs one question end to end on the phone: builds the inputs, resolves the
+/// mode, plans, validates, executes and finalizes.
+///
+/// The Planner is used when a language model is supplied. When it is absent,
+/// fails, or proposes a plan that does not validate, the keyword plan is used
+/// instead. Everything after planning is deterministic.
+class AssistantTurnService {
+  AssistantTurnService({
+    required this.registrations,
+    required this.store,
+    required this.inputBuilder,
+    this.inference,
+    this.observations = const FixedPlacementObservations(),
+    this.readiness,
+    this.identities,
+    DateTime Function()? clock,
+    this.retryDelay = const Duration(seconds: 1),
+    this.pollInterval = const Duration(milliseconds: 250),
+    this.turnTimeout = const Duration(minutes: 2),
+    this.planningTimeout = const Duration(seconds: 30),
+    this.onRunnerError,
+  }) : _clock = clock ?? DateTime.now;
+
+  final List<AgentRegistration> registrations;
+  final WorkflowStateStore store;
+  final TurnInputBuilder inputBuilder;
+  final SlmInference? inference;
+  final PlacementObservationSource observations;
+  final ImplementationReadiness? readiness;
+  final RequestIdentityGenerator? identities;
+  final Duration retryDelay;
+
+  /// How long to sleep between passes while the executor is waiting.
+  final Duration pollInterval;
+  final Duration turnTimeout;
+  final Duration planningTimeout;
+  final void Function(OperationId, Object, StackTrace)? onRunnerError;
+  final DateTime Function() _clock;
+
+  late final RequestIdentityGenerator _ids =
+      identities ?? RandomIdentityGenerator(clock: _clock);
+
+  WorkflowExecutor? _executor;
+  String? _activeTurnId;
+  int _activeRevision = 1;
+  Completer<void>? _planningCancel;
+
+  /// Stops the question being answered. A turn already planned is cancelled
+  /// in the store.
+  Future<void> cancel() async {
+    final planning = _planningCancel;
+    if (planning != null && !planning.isCompleted) planning.complete();
+    final executor = _executor;
+    final turnId = _activeTurnId;
+    if (executor != null && turnId != null) {
+      await executor.cancel(
+        CancelTurnRequest(turnId: turnId, revision: _activeRevision),
+      );
+    }
+  }
+
+  /// [onUpdate] is called with the task list as the turn progresses.
+  Future<AssistantAnswer> ask(
+    AssistantRequest request, {
+    void Function(List<AssistantTask> tasks)? onUpdate,
+  }) async {
+    final now = _clock();
+    final turnId = 'turn-${_ids.createId()}';
+    final inputs = await inputBuilder.build(
+      question: request.question,
+      pickedDate: request.pickedDate,
+      photoReference: request.photoReference,
+    );
+
+    AssistantAnswer stop(
+      AssistantStatus status,
+      String notice, {
+      String? slot,
+      PlanSource? source,
+      String? detail,
+    }) => AssistantAnswer(
+      turnId: turnId,
+      status: status,
+      tasks: const [],
+      inputs: inputs,
+      notice: notice,
+      missingSlot: slot,
+      planSource: source,
+      detail: detail,
+    );
+
+    final mode = ModeResolver().resolve(
+      ModeResolutionRequest(
+        turnId: turnId,
+        preference: ModePreference.mobile,
+        profile: TurnRequestProfile(hasPhoto: inputs.has(turnSlotPhoto)),
+        permissions: const ExecutionPermissions(),
+        capabilities: ModeCapabilities(
+          observedAt: now,
+          localCoordinatorAvailable: true,
+          localPlannerAvailable: true,
+          cloudGatewayReachable: false,
+          cloudCoordinatorAvailable: false,
+          localCapabilities: {
+            // A registered agent that takes a photo lets a photo turn stay
+            // on the phone.
+            if (registrations.any(
+              (r) => r.specs.any(
+                (spec) => spec.inputs.any((p) => p.type == photoValueType),
+              ),
+            ))
+              ModeCapability.photoProcessing,
+          },
+          localOperationIds: {
+            for (final r in registrations)
+              for (final spec in r.specs) spec.id.value,
+          },
+        ),
+        now: now,
+      ),
+    );
+    if (mode is! ModeResolved) {
+      return stop(
+        AssistantStatus.failed,
+        AssistantText.couldNotStart(request.locale),
+      );
+    }
+    final turn = mode.turn;
+    final catalog = catalogForTurn(registrations, turn);
+
+    final planning = _planningCancel = Completer<void>();
+    final planned = await _plan(request, turn, catalog, inputs, planning);
+    _planningCancel = null;
+    if (planning.isCompleted) {
+      return stop(AssistantStatus.cancelled, '', source: planned?.source);
+    }
+    if (planned == null) {
+      return stop(
+        AssistantStatus.needsInput,
+        AssistantText.notUnderstood(request.locale),
+      );
+    }
+    final result = planned.result;
+    if (result.status == PlanValidationStatus.needsInput) {
+      final slot = result.missingInputs.first;
+      return stop(
+        AssistantStatus.needsInput,
+        AssistantText.clarification(
+          slot,
+          request.locale,
+          dateProblem: inputs.dateProblem,
+          locationProblem: inputs.locationProblem,
+        ),
+        slot: slot,
+        source: planned.source,
+      );
+    }
+    if (result.status != PlanValidationStatus.valid) {
+      return stop(
+        AssistantStatus.failed,
+        AssistantText.couldNotStart(request.locale),
+        source: planned.source,
+        detail: result.issues
+            .map(
+              (issue) =>
+                  '${issue.code.name} at ${issue.path}'
+                  '${issue.detail == null ? '' : ': ${issue.detail}'}',
+            )
+            .join('; '),
+      );
+    }
+
+    return _execute(
+      request,
+      result.plan!,
+      catalog,
+      inputs,
+      planned.source,
+      onUpdate,
+    );
+  }
+
+  /// One local planning call when a model is available, then the keyword
+  /// plan if the model is absent, fails or is rejected by validation.
+  Future<({PlanValidationResult result, PlanSource source})?> _plan(
+    AssistantRequest request,
+    ResolvedTurn turn,
+    OperationCatalog catalog,
+    TurnInputs inputs,
+    Completer<void> cancellation,
+  ) async {
+    final slots = inputs.planningInputs;
+    PlanValidationResult validate(PlannerProposal proposal) =>
+        PlanValidator().validate(
+          ValidatePlanRequest(
+            proposal: proposal,
+            turn: turn,
+            catalog: catalog,
+            inputs: slots,
+          ),
+        );
+
+    final model = inference;
+    if (model != null) {
+      try {
+        final proposal = await LocalSlmPlanner(inference: model).propose(
+          PlanningRequest(
+            turn: turn,
+            question: request.question.trim(),
+            catalog: catalog,
+            inputs: slots,
+            locale: request.locale,
+            // The planner measures its deadline on the real clock.
+            deadline: DateTime.now().add(planningTimeout),
+            cancellation: cancellation.future,
+          ),
+        );
+        final result = validate(proposal);
+        if (result.status != PlanValidationStatus.invalid) {
+          return (result: result, source: PlanSource.languageModel);
+        }
+      } on PlannerException catch (error) {
+        if (error.code == PlannerFailureCode.cancelled) return null;
+        // Any other planner failure falls through to the keyword plan.
+      }
+    }
+
+    final proposal = fallbackProposal(
+      registrations: registrations,
+      catalog: catalog,
+      question: request.question,
+      locale: request.locale,
+      inputs: inputs,
+    );
+    if (proposal == null) return null;
+    return (result: validate(proposal), source: PlanSource.keywords);
+  }
+
+  Future<AssistantAnswer> _execute(
+    AssistantRequest request,
+    ValidatedPlan plan,
+    OperationCatalog catalog,
+    TurnInputs inputs,
+    PlanSource source,
+    void Function(List<AssistantTask> tasks)? onUpdate,
+  ) async {
+    // The executor measures deadlines on the real clock. [_clock] is for
+    // what the answer says about time, such as the age of a forecast.
+    final deadline = DateTime.now().add(turnTimeout);
+    final executor = buildWorkflowExecutor(
+      registrations: registrations,
+      store: store,
+      inputs: inputs,
+      turn: plan.turn,
+      deadline: deadline,
+      locale: request.locale,
+      observations: observations,
+      readiness: readiness,
+      identities: _ids,
+      clock: _clock,
+      retryDelay: retryDelay,
+      onRunnerError: onRunnerError,
+    );
+    _executor = executor;
+    _activeTurnId = plan.turn.turnId;
+    _activeRevision = plan.turn.revision;
+    try {
+      var report = await executor.start(
+        StartTurnRequest(
+          plan: plan,
+          deadline: deadline,
+          locale: request.locale,
+          initialSnapshotSequence: 0,
+          initialInputVersions: inputs.versions,
+        ),
+      );
+      onUpdate?.call(_tasks(report.snapshot, plan, request.locale));
+      // The executor does one pass per call and says whether more is to do.
+      // While it waits (for a retry, or for an implementation to be ready) the
+      // loop sleeps between passes. At the deadline the executor itself ends
+      // the turn as timed out.
+      while (report.status == WorkflowAdvanceStatus.progressed ||
+          report.status == WorkflowAdvanceStatus.waiting) {
+        if (report.status == WorkflowAdvanceStatus.waiting) {
+          await Future<void>.delayed(pollInterval);
+        }
+        report = await executor.advance(plan, deadline, locale: request.locale);
+        onUpdate?.call(_tasks(report.snapshot, plan, request.locale));
+      }
+      return _answer(report, plan, inputs, source, request.locale);
+    } finally {
+      _executor = null;
+      _activeTurnId = null;
+    }
+  }
+
+  AssistantAnswer _answer(
+    WorkflowAdvanceReport report,
+    ValidatedPlan plan,
+    TurnInputs inputs,
+    PlanSource source,
+    String locale,
+  ) {
+    final outcome = report.outcome;
+    final tasks = _tasks(report.snapshot, plan, locale);
+    final text = outcome?.finalText;
+    final reason = outcome?.safeReason;
+    final status = switch (report.status) {
+      WorkflowAdvanceStatus.completed => AssistantStatus.answered,
+      WorkflowAdvanceStatus.partial => AssistantStatus.partial,
+      WorkflowAdvanceStatus.needsInput => AssistantStatus.needsInput,
+      WorkflowAdvanceStatus.abstained => AssistantStatus.abstained,
+      WorkflowAdvanceStatus.timedOut => AssistantStatus.timedOut,
+      WorkflowAdvanceStatus.cancelled => AssistantStatus.cancelled,
+      // A turn still running at the deadline is reported as timed out.
+      WorkflowAdvanceStatus.progressed ||
+      WorkflowAdvanceStatus.waiting ||
+      WorkflowAdvanceStatus.readyToFinalize => AssistantStatus.timedOut,
+      WorkflowAdvanceStatus.failed => AssistantStatus.failed,
+    };
+    return AssistantAnswer(
+      turnId: plan.turn.turnId,
+      status: status,
+      tasks: tasks,
+      inputs: inputs,
+      text: text,
+      notice: text == null ? (reason ?? '') : reason,
+      planSource: source,
+    );
+  }
+
+  /// The tasks as shown on screen. The lines under each task come from the
+  /// same template writer the answer uses, so the two never disagree.
+  List<AssistantTask> _tasks(
+    WorkflowSnapshot snapshot,
+    ValidatedPlan plan,
+    String locale,
+  ) {
+    final operations = {
+      for (final task in plan.tasks) task.id: task.operationId,
+    };
+    final language = languageOf(locale).language;
+    final draft = TemplateSynthesizer(renderers: renderersFrom(registrations))
+        .compose(
+          snapshot: snapshot,
+          gaps: const [],
+          locale: locale,
+          now: _clock().toUtc(),
+        );
+    return [
+      for (final record in snapshot.tasks)
+        () {
+          final operation = operations[record.taskId];
+          final result = snapshot.acceptedResults[record.taskId];
+          return AssistantTask(
+            id: record.taskId,
+            operation: operation?.value ?? '',
+            label: _label(operation, language),
+            state: record.state,
+            summary: _summary(record, result),
+            findings: [
+              for (final claim in draft.claims)
+                if (claim.taskIds.length == 1 &&
+                    claim.taskIds.single == record.taskId &&
+                    claim.kind != ClaimKind.limitation)
+                  draft.textOf(claim),
+            ],
+          );
+        }(),
+    ];
+  }
+
+  String _label(OperationId? operation, String language) {
+    if (operation == null) return '';
+    for (final registration in registrations) {
+      if (registration.specs.any((spec) => spec.id == operation)) {
+        return registration.roster[language]?.displayName ??
+            registration.roster['en']?.displayName ??
+            operation.value;
+      }
+    }
+    return operation.value;
+  }
+
+  String _summary(TaskRecordSnapshot record, TaskResult? result) {
+    final failure = result?.failure;
+    return switch (record.state) {
+      TaskState.succeeded => 'Done',
+      TaskState.partial => 'Partly done: ${result?.gaps.join(', ') ?? ''}',
+      TaskState.failed =>
+        failure?.safeDetail ?? record.blockedReason ?? 'Failed',
+      TaskState.waiting => record.blockedReason ?? 'Waiting',
+      TaskState.running => 'Running',
+      _ => record.state.name,
+    };
+  }
+}

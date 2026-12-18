@@ -1,0 +1,469 @@
+import 'dart:io';
+
+import 'package:croptimum_agents/croptimum_agents.dart';
+import 'package:croptimum_blackboard/croptimum_blackboard.dart';
+import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_local_ai/croptimum_local_ai.dart';
+import 'package:croptimum_mobile/app/assistant_turn.dart';
+import 'package:croptimum_mobile/app/turn_composition.dart';
+import 'package:croptimum_mobile/app/turn_inputs/geolocator_phone_location.dart';
+import 'package:croptimum_mobile/app/turn_inputs/turn_date_reader.dart';
+import 'package:croptimum_mobile/app/turn_inputs/turn_input_builder.dart';
+import 'package:croptimum_mobile/app/turn_inputs/turn_location.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/assistant_fixtures.dart';
+
+/// Whole questions through the real turn service: inputs, planning (the
+/// scripted model, or keywords), validation, placement, the durable store,
+/// the agents, the Synthesizer and the Judge. Only the network, the pest
+/// model and the phone are fakes.
+void main() {
+  late Directory dir;
+  late String path;
+  late DurableWorkflowStateStore store;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('croptimum_assistant_');
+    path = '${dir.path}${Platform.pathSeparator}workflow.db';
+  });
+
+  tearDown(() async {
+    await store.close();
+    try {
+      dir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // A SQLite file can stay locked for a moment on Windows.
+    }
+  });
+
+  Future<_Rig> rig({
+    FakeWeatherHttp? http,
+    PhoneLocationSource? phone,
+    SlmInference? model,
+    ImplementationReadiness? readiness,
+    PestVisionResult? vision,
+    Duration turnTimeout = const Duration(minutes: 2),
+  }) async {
+    final fakeHttp = http ?? FakeWeatherHttp();
+    final now = DateTime.now;
+    final registrations = defaultRegistrations(
+      weather: WeatherForecastWorker(
+        forecastSource: OpenMeteoForecastSource(get: fakeHttp.get, clock: now),
+        clock: now,
+      ),
+      pest: PestAgent(
+        FakeVision(vision ?? confidentVision),
+        FakeKnowledge(cutwormEvidence),
+      ),
+    );
+    store = await openWorkflowStore(path: path, registrations: registrations);
+    final errors = <Object>[];
+    final service = AssistantTurnService(
+      registrations: registrations,
+      store: store,
+      inputBuilder: TurnInputBuilder(
+        dates: TurnDateReader(clock: now),
+        locations: TurnLocationResolver(phone: phone, clock: now),
+      ),
+      inference: model,
+      readiness: readiness,
+      retryDelay: Duration.zero,
+      pollInterval: const Duration(milliseconds: 20),
+      turnTimeout: turnTimeout,
+      onRunnerError: (op, error, stack) => errors.add(error),
+    );
+    return _Rig(service, fakeHttp, errors);
+  }
+
+  group('planning with the language model', () {
+    test(
+      'sees every registered operation and the slots, and its plan runs',
+      () async {
+        final seen = <String>[];
+        final model = scriptedModel((request) {
+          seen.add('${request.instructions}\n${request.input}');
+          return weatherPlan;
+        });
+        final r = await rig(model: model, phone: FakePhone(kandy));
+
+        final answer = await r.service.ask(
+          const AssistantRequest(question: 'Will it rain tomorrow?'),
+        );
+
+        expect(answer.status, AssistantStatus.answered, reason: _why(answer));
+        expect(answer.planSource, PlanSource.languageModel);
+        expect(seen, hasLength(1), reason: 'one planning call');
+        final prompt = seen.single;
+        for (final operation in [
+          'weather.forecast',
+          'pest.identify',
+          'pest.lookup',
+        ]) {
+          expect(prompt, contains(operation));
+        }
+        expect(prompt, contains('"name":"location"'));
+        expect(prompt, contains('"present":true'));
+        expect(prompt, contains('"name":"photo"'));
+        expect(answer.tasks.single.operation, 'weather.forecast');
+        expect(answer.text, contains('Forecast rain for $tomorrow: 3.2 mm.'));
+      },
+    );
+
+    test('rejected output falls back to the keyword plan', () async {
+      final outputs = [
+        'not json at all',
+        // An operation that is not registered.
+        '{"v":1,"action":"dispatch","tasks":[{"id":"t1","op":"soil.assess","inputs":{},"optional":false}]}',
+      ];
+      for (final output in outputs) {
+        final r = await rig(
+          model: scriptedModel((_) => output),
+          phone: FakePhone(kandy),
+        );
+        final answer = await r.service.ask(
+          const AssistantRequest(question: 'rain tomorrow'),
+        );
+
+        expect(answer.status, AssistantStatus.answered, reason: output);
+        expect(answer.planSource, PlanSource.keywords, reason: output);
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+
+    test('a model that asks for the date makes the app ask', () async {
+      final r = await rig(
+        model: scriptedModel((_) => '{"v":1,"action":"clarify","slot":"date"}'),
+        phone: FakePhone(kandy),
+      );
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'rain next week'),
+      );
+
+      expect(answer.status, AssistantStatus.needsInput);
+      expect(answer.missingSlot, 'date');
+      expect(answer.planSource, PlanSource.languageModel);
+      expect(answer.tasks, isEmpty);
+      expect(r.http.forecastCalls, 0);
+    });
+
+    test('a plan that uses an empty slot is turned into a question', () async {
+      final r = await rig(
+        model: scriptedModel((_) => weatherPlan),
+        phone: FakePhone(null),
+      );
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'will it rain tomorrow'),
+      );
+
+      expect(answer.status, AssistantStatus.needsInput);
+      expect(answer.missingSlot, 'location');
+      expect(r.http.forecastCalls, 0);
+    });
+  });
+
+  group('a weather question', () {
+    test('is answered end to end, with a note about the district', () async {
+      final r = await rig();
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'Will it rain in Kandy tomorrow?'),
+      );
+
+      expect(answer.status, AssistantStatus.answered, reason: _why(answer));
+      expect(answer.planSource, PlanSource.keywords);
+      expect(answer.text, startsWith('Forecast rain for $tomorrow: 3.2 mm.'));
+      expect(answer.text, contains('Expected temperature: 23 to 30.4'));
+      expect(
+        answer.text,
+        contains('taken from the town or district you named'),
+      );
+      expect(r.http.forecastCalls, 1);
+      final task = answer.tasks.single;
+      expect(task.operation, 'weather.forecast');
+      expect(task.label, 'Weather');
+      expect(task.state, TaskState.succeeded);
+      expect(task.summary, 'Done');
+      expect(task.findings.first, startsWith('Forecast rain for'));
+      expect(r.errors, isEmpty);
+    });
+
+    test('uses the location of the phone when no place is named', () async {
+      final phone = FakePhone(kandy);
+      final r = await rig(phone: phone);
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'rain today?'),
+      );
+
+      expect(answer.status, AssistantStatus.answered);
+      expect(phone.calls, 1);
+      expect(answer.text, isNot(contains('town or district')));
+      expect(answer.text, contains('Forecast rain for $today'));
+      expect(r.http.lastQuery['latitude'], '7.29');
+    });
+
+    test('is answered in Sinhala and Tamil', () async {
+      for (final locale in ['si-LK', 'ta-LK']) {
+        final r = await rig();
+        final answer = await r.service.ask(
+          AssistantRequest(question: 'rain in Kandy tomorrow', locale: locale),
+        );
+
+        expect(answer.status, AssistantStatus.answered, reason: locale);
+        expect(answer.text, contains(tomorrow), reason: locale);
+        expect(answer.text, isNot(contains('Forecast')), reason: locale);
+        expect(answer.tasks.single.label, isNot('Weather'), reason: locale);
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+
+    test('the finished turn is kept in the durable store', () async {
+      final r = await rig();
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'rain in Galle tomorrow'),
+      );
+
+      final snapshot = await store.readSnapshot(answer.turnId, 1);
+      expect(snapshot.outcome!.finalText, answer.text);
+      expect(await store.unfinishedTurns(), isEmpty);
+    });
+
+    test('a span of days is answered for one day, and says so', () async {
+      final r = await rig(phone: FakePhone(kandy));
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'rain this week?'),
+      );
+
+      expect(answer.status, AssistantStatus.answered);
+      expect(answer.text, contains('Only one day is covered.'));
+      expect(answer.text, contains('Forecast rain for $today'));
+    });
+
+    test('a date picked on the picker wins', () async {
+      final r = await rig(phone: FakePhone(kandy));
+
+      final answer = await r.service.ask(
+        AssistantRequest(question: 'rain tomorrow', pickedDate: dayAfter),
+      );
+
+      expect(answer.text, contains('Forecast rain for $dayAfter'));
+    });
+  });
+
+  group('when the farmer must be asked', () {
+    test('an unreadable date', () async {
+      final r = await rig(phone: FakePhone(kandy));
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'rain next week'),
+      );
+
+      expect(answer.status, AssistantStatus.needsInput);
+      expect(answer.missingSlot, 'date');
+      expect(answer.notice, contains('The day could not be read'));
+      expect(answer.tasks, isEmpty);
+      expect(r.http.forecastCalls, 0);
+    });
+
+    test('a past date and a date too far ahead say which', () async {
+      final r = await rig(phone: FakePhone(kandy));
+
+      final past = await r.service.ask(
+        const AssistantRequest(question: 'rain yesterday'),
+      );
+      final far = await r.service.ask(
+        const AssistantRequest(question: 'rain on 2099-01-01'),
+      );
+
+      expect(past.notice, contains('already passed'));
+      expect(far.notice, contains('next 15 days'));
+      expect(past.missingSlot, 'date');
+      expect(far.missingSlot, 'date');
+    });
+
+    test('a location that was not allowed falls through to asking', () async {
+      final plugin = DeniedLocationPlugin();
+      final r = await rig(phone: GeolocatorPhoneLocation(plugin));
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'will it rain tomorrow'),
+      );
+
+      expect(plugin.requests, 1, reason: 'asked once, and refused');
+      expect(answer.status, AssistantStatus.needsInput);
+      expect(answer.missingSlot, 'location');
+      expect(answer.notice, contains('Where is the field?'));
+      expect(r.http.forecastCalls, 0);
+    });
+
+    test('a position outside Sri Lanka is not used', () async {
+      final far = GeoLocation(latitude: 37.4, longitude: -122.1);
+      final r = await rig(phone: FakePhone(far));
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'rain tomorrow'),
+      );
+
+      expect(answer.missingSlot, 'location');
+      expect(answer.notice, contains('outside Sri Lanka'));
+    });
+
+    test('two districts', () async {
+      final r = await rig(phone: FakePhone(kandy));
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'rain in Kandy or Galle tomorrow'),
+      );
+
+      expect(answer.missingSlot, 'location');
+      expect(answer.notice, contains('More than one place'));
+    });
+
+    test('a question that matches no agent', () async {
+      final r = await rig(phone: FakePhone(kandy));
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'hello there'),
+      );
+
+      expect(answer.status, AssistantStatus.needsInput);
+      expect(answer.notice, contains('not clear what you want to know'));
+      expect(answer.tasks, isEmpty);
+    });
+
+    test('prompts are in the farmer\'s language', () async {
+      final r = await rig(phone: FakePhone(null));
+
+      for (final locale in ['en-LK', 'si-LK', 'ta-LK']) {
+        final answer = await r.service.ask(
+          AssistantRequest(question: 'rain tomorrow', locale: locale),
+        );
+        expect(answer.missingSlot, 'location', reason: locale);
+        expect(answer.notice, isNotEmpty, reason: locale);
+        if (locale != 'en-LK') {
+          expect(answer.notice, isNot(contains('Where')), reason: locale);
+        }
+      }
+    });
+  });
+
+  group('a photo of a pest', () {
+    test('and a weather question are answered in one turn', () async {
+      final r = await rig(phone: FakePhone(kandy));
+
+      final answer = await r.service.ask(
+        const AssistantRequest(
+          question: 'what is this bug, and will it rain today',
+          photoReference: 'file:///photos/1.jpg',
+        ),
+        onUpdate: (_) {},
+      );
+
+      expect(answer.status, AssistantStatus.answered, reason: _why(answer));
+      expect(answer.tasks.map((t) => t.operation).toSet(), {
+        'pest.identify',
+        'weather.forecast',
+      });
+      expect(answer.tasks.every((t) => t.state == TaskState.succeeded), isTrue);
+      final text = answer.text!;
+      expect(text, contains('black cutworm'));
+      expect(text, contains('Forecast rain for $today'));
+      final pest = answer.tasks.firstWhere(
+        (t) => t.operation == 'pest.identify',
+      );
+      expect(pest.label, 'Pest');
+      expect(pest.findings, isNotEmpty);
+      expect(r.errors, isEmpty);
+    });
+
+    test('alone, without any pest word in the question', () async {
+      final r = await rig();
+
+      final answer = await r.service.ask(
+        const AssistantRequest(
+          question: 'what is this?',
+          photoReference: 'file:///photos/1.jpg',
+        ),
+      );
+
+      expect(answer.status, AssistantStatus.answered, reason: _why(answer));
+      expect(answer.tasks.single.operation, 'pest.identify');
+      expect(r.http.forecastCalls, 0);
+    });
+
+    test('is reported as not ready when the model is missing', () async {
+      final r = await rig(
+        readiness: (d) async => d.operationId.value.startsWith('pest.')
+            ? 'the pest model is not installed'
+            : null,
+        turnTimeout: const Duration(milliseconds: 400),
+      );
+
+      final answer = await r.service.ask(
+        const AssistantRequest(
+          question: 'what is this bug',
+          photoReference: 'file:///photos/1.jpg',
+        ),
+      );
+
+      expect(answer.status, AssistantStatus.timedOut, reason: _why(answer));
+      expect(answer.text, isNull);
+      expect(answer.tasks.single.state, TaskState.timedOut);
+      expect(await store.unfinishedTurns(), isEmpty, reason: 'the turn ended');
+    });
+  });
+
+  group('when the weather cannot be obtained', () {
+    test('the farmer is told plainly, with the task shown as failed', () async {
+      final r = await rig(
+        http: FakeWeatherHttp(down: true),
+        phone: FakePhone(kandy),
+      );
+
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'rain tomorrow'),
+      );
+
+      expect(answer.status, AssistantStatus.abstained);
+      expect(answer.text, isNull);
+      expect(answer.notice, 'Some information could not be obtained.');
+      expect(answer.tasks.single.state, TaskState.failed);
+      expect(r.http.forecastCalls, 2, reason: 'two attempts');
+    });
+  });
+
+  group('progress', () {
+    test('is reported as the task list changes', () async {
+      final r = await rig(phone: FakePhone(kandy));
+      final updates = <List<AssistantTask>>[];
+
+      await r.service.ask(
+        const AssistantRequest(question: 'rain today'),
+        onUpdate: updates.add,
+      );
+
+      expect(updates, isNotEmpty);
+      expect(updates.last.single.state, TaskState.succeeded);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+
+class _Rig {
+  _Rig(this.service, this.http, this.errors);
+
+  final AssistantTurnService service;
+  final FakeWeatherHttp http;
+  final List<Object> errors;
+}
+
+String _why(AssistantAnswer a) =>
+    '${a.status} notice=${a.notice} detail=${a.detail} tasks=${[for (final t in a.tasks) '${t.operation}:${t.state.name}:${t.summary}']}';

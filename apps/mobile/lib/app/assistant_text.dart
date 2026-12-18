@@ -1,0 +1,121 @@
+import 'package:croptimum_agents/croptimum_agents.dart'
+    show languageOf, weatherHorizonDays;
+
+import 'turn_inputs/turn_date_reader.dart';
+import 'turn_inputs/turn_inputs.dart';
+import 'turn_inputs/turn_location.dart';
+
+/// What the farmer is told when an answer needs more information, or the
+/// turn could not run. Wording is fixed, in English, Sinhala and Tamil. The
+/// Sinhala and Tamil text is a draft and needs review by a native speaker.
+class AssistantText {
+  const AssistantText._();
+
+  /// The prompt for a missing input [slot], given why it is missing.
+  static String clarification(
+    String slot,
+    String locale, {
+    DateProblem? dateProblem,
+    LocationProblem? locationProblem,
+  }) {
+    final language = languageOf(locale).language;
+    final key = switch (slot) {
+      turnSlotDate => switch (dateProblem) {
+        DateProblem.past => 'date_past',
+        DateProblem.tooFarAhead => 'date_far',
+        DateProblem.ambiguous => 'date_ambiguous',
+        _ => 'date_unreadable',
+      },
+      turnSlotLocation => switch (locationProblem) {
+        LocationProblem.ambiguousPlace => 'place_ambiguous',
+        LocationProblem.outsideArea => 'place_outside',
+        _ => 'place_missing',
+      },
+      turnSlotPhoto => 'photo_missing',
+      _ => 'input_missing',
+    };
+    return _render(language, key);
+  }
+
+  static String notUnderstood(String locale) =>
+      _render(languageOf(locale).language, 'not_understood');
+
+  static String couldNotStart(String locale) =>
+      _render(languageOf(locale).language, 'could_not_start');
+
+  static String _render(String language, String key) {
+    final text = _messages[language]![key]!.replaceAll(
+      '{days}',
+      '$weatherHorizonDays',
+    );
+    return text;
+  }
+
+  static const _messages = <String, Map<String, String>>{
+    'en': {
+      'place_missing':
+          'Where is the field? Name your district or town, or allow '
+          'location access.',
+      'place_ambiguous':
+          'More than one place was named. Which one do you mean?',
+      'place_outside':
+          'That position is outside Sri Lanka. Name your district or town.',
+      'date_unreadable':
+          'The day could not be read. Say today, tomorrow, a day of the week '
+          'or a date such as 20 Dec.',
+      'date_past':
+          'That day has already passed. Ask about today or a day '
+          'to come.',
+      'date_far':
+          'A forecast covers only the next {days} days. Choose a nearer day.',
+      'date_ambiguous': 'More than one day was named. Which day do you mean?',
+      'photo_missing': 'Attach a photo to identify.',
+      'input_missing': 'More information is needed to answer this.',
+      'not_understood':
+          'It is not clear what you want to know. Ask about the weather, or '
+          'send a photo of a pest.',
+      'could_not_start': 'The question could not be started.',
+    },
+    'si': {
+      'place_missing':
+          'කුඹුර පිහිටා ඇත්තේ කොහේද? ඔබේ දිස්ත්‍රික්කය හෝ නගරය සඳහන් කරන්න, '
+          'නැතහොත් ස්ථානය භාවිතයට ඉඩ දෙන්න.',
+      'place_ambiguous': 'ස්ථාන එකකට වඩා සඳහන් කර ඇත. ඔබ අදහස් කරන්නේ කුමක්ද?',
+      'place_outside': 'එම ස්ථානය ශ්‍රී ලංකාවෙන් පිටත ය. ඔබේ දිස්ත්‍රික්කය හෝ නගරය සඳහන් කරන්න.',
+      'date_unreadable':
+          'දිනය කියවිය නොහැකි විය. අද, හෙට, සතියේ දිනයක් හෝ 20 Dec වැනි දිනයක් '
+          'කියන්න.',
+      'date_past': 'ඒ දිනය දැනටමත් ගෙවී ඇත. අද හෝ ඉදිරි දිනයක් ගැන අසන්න.',
+      'date_far':
+          'අනාවැකිය ආවරණය කරන්නේ ඉදිරි දින {days} ක් පමණි. ළඟ දිනයක් තෝරන්න.',
+      'date_ambiguous': 'දින එකකට වඩා සඳහන් කර ඇත. ඔබ අදහස් කරන්නේ කුමන දිනයද?',
+      'photo_missing': 'හඳුනාගැනීමට ඡායාරූපයක් අමුණන්න.',
+      'input_missing': 'මෙයට පිළිතුරු දීමට තවත් තොරතුරු අවශ්‍යයි.',
+      'not_understood':
+          'ඔබ දැනගැනීමට කැමති දේ පැහැදිලි නැත. කාලගුණය ගැන අසන්න, නැතහොත් '
+          'පළිබෝධයක ඡායාරූපයක් එවන්න.',
+      'could_not_start': 'ප්‍රශ්නය ආරම්භ කළ නොහැකි විය.',
+    },
+    'ta': {
+      'place_missing':
+          'வயல் எங்கே உள்ளது? உங்கள் மாவட்டம் அல்லது நகரத்தைக் குறிப்பிடுங்கள், '
+          'அல்லது இருப்பிட அணுகலை அனுமதியுங்கள்.',
+      'place_ambiguous': 'ஒன்றுக்கு மேற்பட்ட இடங்கள் குறிப்பிடப்பட்டுள்ளன. எதைக் குறிக்கிறீர்கள்?',
+      'place_outside':
+          'அந்த இடம் இலங்கைக்கு வெளியே உள்ளது. உங்கள் மாவட்டம் அல்லது '
+          'நகரத்தைக் குறிப்பிடுங்கள்.',
+      'date_unreadable':
+          'நாளைப் படிக்க முடியவில்லை. இன்று, நாளை, வாரத்தின் ஒரு நாள் அல்லது '
+          '20 Dec போன்ற தேதியைச் சொல்லுங்கள்.',
+      'date_past': 'அந்த நாள் ஏற்கனவே கடந்துவிட்டது. இன்று அல்லது வரும் நாளைப் பற்றிக் கேளுங்கள்.',
+      'date_far': 'முன்னறிவிப்பு அடுத்த {days} நாட்களை மட்டுமே உள்ளடக்கும். அருகிலுள்ள நாளைத் தேர்ந்தெடுங்கள்.',
+      'date_ambiguous': 'ஒன்றுக்கு மேற்பட்ட நாட்கள் குறிப்பிடப்பட்டுள்ளன. எந்த நாளைக் குறிக்கிறீர்கள்?',
+      'photo_missing': 'அடையாளம் காண ஒரு புகைப்படத்தை இணையுங்கள்.',
+      'input_missing': 'இதற்குப் பதிலளிக்க மேலும் தகவல் தேவை.',
+      'not_understood':
+          'நீங்கள் என்ன அறிய விரும்புகிறீர்கள் என்பது தெளிவாக இல்லை. வானிலை பற்றிக் '
+          'கேளுங்கள், அல்லது பூச்சியின் புகைப்படத்தை அனுப்புங்கள்.',
+      'could_not_start': 'கேள்வியைத் தொடங்க முடியவில்லை.',
+    },
+  };
+}

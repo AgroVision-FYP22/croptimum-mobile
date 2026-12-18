@@ -45,11 +45,11 @@ class TurnInputs {
 
   /// What the Planner is shown: every slot, and whether it is filled.
   List<PlanningInput> get planningInputs => [
-    for (final slot in _slots)
+    for (final slot in slotTypes.entries)
       PlanningInput(
-        name: slot.name,
-        type: slot.type,
-        present: values.containsKey(slot.name),
+        name: slot.key,
+        type: slot.value,
+        present: values.containsKey(slot.key),
       ),
   ];
 
@@ -61,11 +61,12 @@ class TurnInputs {
       if (isTurnNoteVersionKey(key)) turnNoteName(key),
   };
 
-  static const _slots = [
-    (name: turnSlotQuestion, type: questionValueType),
-    (name: turnSlotLocation, type: locationValueType),
-    (name: turnSlotDate, type: dateValueType),
-    (name: turnSlotCrop, type: cropValueType),
-    (name: turnSlotPhoto, type: photoValueType),
-  ];
+  /// The type of each slot.
+  static const slotTypes = <String, ValueType>{
+    turnSlotQuestion: questionValueType,
+    turnSlotLocation: locationValueType,
+    turnSlotDate: dateValueType,
+    turnSlotCrop: cropValueType,
+    turnSlotPhoto: photoValueType,
+  };
 }
