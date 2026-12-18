@@ -7,9 +7,10 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import 'support/durable_fixtures.dart';
+import 'support/weather_codecs.dart';
 
 void main() {
-  final codec = WorkflowCodec(ValueCodecs.standard());
+  final codec = WorkflowCodec(testValueCodecs());
   late Directory dir;
   late String path;
 
@@ -29,7 +30,7 @@ void main() {
   Future<DurableWorkflowStateStore> openFile({
     DateTime Function()? clock,
     bool interrupt = true,
-  }) async => DurableWorkflowStateStore.open(
+  }) async => openDurable(
     journal: SqliteWorkflowJournal.open(path),
     clock: clock,
     interruptRunningTasks: interrupt,
@@ -40,9 +41,7 @@ void main() {
   group('while running', () {
     test('behaves exactly like the plain in-memory store', () async {
       final plain = await runTurn(InMemoryWorkflowStateStore(), codec);
-      final store = await DurableWorkflowStateStore.open(
-        journal: InMemoryWorkflowJournal(),
-      );
+      final store = await openDurable(journal: InMemoryWorkflowJournal());
 
       final durable = await runTurn(store, codec);
 
@@ -51,7 +50,7 @@ void main() {
 
     test('writes one journal entry per accepted command, in order', () async {
       final journal = InMemoryWorkflowJournal();
-      final store = await DurableWorkflowStateStore.open(journal: journal);
+      final store = await openDurable(journal: journal);
 
       await runTurn(store, codec);
 
@@ -78,7 +77,7 @@ void main() {
       'does not journal a read, and journals a rejection harmlessly',
       () async {
         final journal = InMemoryWorkflowJournal();
-        final store = await DurableWorkflowStateStore.open(journal: journal);
+        final store = await openDurable(journal: journal);
         final p = plan(1);
         await store.start(startRequest(p));
 
@@ -97,7 +96,7 @@ void main() {
 
     test('runs overlapping calls one at a time, in arrival order', () async {
       final journal = InMemoryWorkflowJournal();
-      final store = await DurableWorkflowStateStore.open(journal: journal);
+      final store = await openDurable(journal: journal);
       final p = plan(1);
       final v = turnVersions();
       await store.start(startRequest(p));
@@ -119,7 +118,7 @@ void main() {
         'claim',
         'claim',
       ]);
-      final again = await DurableWorkflowStateStore.open(
+      final again = await openDurable(
         journal: journal,
         interruptRunningTasks: false,
       );
@@ -377,7 +376,7 @@ void main() {
       'the store refuses calls until it is rebuilt from what was stored',
       () async {
         final journal = InMemoryWorkflowJournal();
-        final store = await DurableWorkflowStateStore.open(journal: journal);
+        final store = await openDurable(journal: journal);
         final p = plan(1);
         await store.start(startRequest(p));
         final stored = snapshotText(await store.readSnapshot('turn-1', 1));
@@ -412,7 +411,7 @@ void main() {
 
     test('nothing is announced for a change that was not stored', () async {
       final journal = InMemoryWorkflowJournal();
-      final store = await DurableWorkflowStateStore.open(journal: journal);
+      final store = await openDurable(journal: journal);
       final p = plan(1);
       await store.start(startRequest(p));
       final events = <WorkflowEvent>[];
@@ -436,7 +435,7 @@ void main() {
       'a value type with no codec is refused before anything changes',
       () async {
         final journal = InMemoryWorkflowJournal();
-        final store = await DurableWorkflowStateStore.open(journal: journal);
+        final store = await openDurable(journal: journal);
         final p = plan(1);
         final v = turnVersions();
         await store.start(startRequest(p));
@@ -472,9 +471,9 @@ void main() {
     );
 
     test('a registered type works once its codec is added', () async {
-      final store = await DurableWorkflowStateStore.open(
+      final store = await openDurable(
         journal: InMemoryWorkflowJournal(),
-        values: ValueCodecs.standard(
+        values: testValueCodecs(
           extra: const [TextValueCodec(ValueType('Pest'))],
         ),
       );
@@ -508,9 +507,7 @@ void main() {
     });
 
     test('a value of the wrong class for its type is refused too', () async {
-      final store = await DurableWorkflowStateStore.open(
-        journal: InMemoryWorkflowJournal(),
-      );
+      final store = await openDurable(journal: InMemoryWorkflowJournal());
       final p = plan(1);
       final v = turnVersions();
       await store.start(startRequest(p));
@@ -542,9 +539,7 @@ void main() {
 
   group('events', () {
     test('are announced in order, once each, after they are stored', () async {
-      final store = await DurableWorkflowStateStore.open(
-        journal: InMemoryWorkflowJournal(),
-      );
+      final store = await openDurable(journal: InMemoryWorkflowJournal());
       final events = <WorkflowEvent>[];
       final listening = store.watch('turn-1').listen(events.add);
 
@@ -573,9 +568,7 @@ void main() {
     test(
       'a late listener gets the past and then the present, with no gap',
       () async {
-        final store = await DurableWorkflowStateStore.open(
-          journal: InMemoryWorkflowJournal(),
-        );
+        final store = await openDurable(journal: InMemoryWorkflowJournal());
         final p = plan(1);
         final v = turnVersions();
         await store.start(startRequest(p));
@@ -620,9 +613,7 @@ void main() {
     test(
       'a new revision starts its sequence again without being skipped',
       () async {
-        final store = await DurableWorkflowStateStore.open(
-          journal: InMemoryWorkflowJournal(),
-        );
+        final store = await openDurable(journal: InMemoryWorkflowJournal());
         final p1 = plan(1);
         final v = turnVersions();
         await store.start(startRequest(p1));
@@ -655,9 +646,7 @@ void main() {
     );
 
     test('a rejected command announces nothing', () async {
-      final store = await DurableWorkflowStateStore.open(
-        journal: InMemoryWorkflowJournal(),
-      );
+      final store = await openDurable(journal: InMemoryWorkflowJournal());
       final p = plan(1);
       await store.start(startRequest(p));
       final events = <WorkflowEvent>[];
@@ -676,7 +665,7 @@ void main() {
   group('retention', () {
     test('removes turns that ended before a date and keeps the rest', () async {
       var now = DateTime.utc(2026, 12, 1);
-      final store = await DurableWorkflowStateStore.open(
+      final store = await openDurable(
         journal: SqliteWorkflowJournal.inMemory(),
         clock: () => now,
       );
@@ -697,7 +686,7 @@ void main() {
     });
 
     test('keeps a turn that has not ended, however old', () async {
-      final store = await DurableWorkflowStateStore.open(
+      final store = await openDurable(
         journal: InMemoryWorkflowJournal(),
         clock: () => DateTime.utc(2026, 1, 1),
       );
@@ -774,7 +763,7 @@ void main() {
   group('measurements', () {
     test('append and replay cost for a realistic history', () async {
       final journal = SqliteWorkflowJournal.open(path);
-      var store = await DurableWorkflowStateStore.open(journal: journal);
+      var store = await openDurable(journal: journal);
       final p = plan(1);
       final v = turnVersions();
       final write = Stopwatch()..start();
@@ -808,7 +797,7 @@ void main() {
       await store.close();
 
       final replay = Stopwatch()..start();
-      store = await DurableWorkflowStateStore.open(
+      store = await openDurable(
         journal: SqliteWorkflowJournal.open(path),
         interruptRunningTasks: false,
       );

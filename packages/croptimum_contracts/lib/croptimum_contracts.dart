@@ -21,3 +21,4 @@ export 'src/tasks/weather.dart';
 export 'src/evidence/freshness_policy.dart';
 export 'src/workflow/finalization.dart';
 export 'src/workflow/workflow_event_source.dart';
+export 'src/tasks/value_codec.dart';

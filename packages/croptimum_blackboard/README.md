@@ -16,7 +16,7 @@ Accepted `TaskResult`s carry an `outputDigest` so the store can assign a version
 
 **If a write fails** after a change was applied, the in-memory state is ahead of the stored one. The store refuses every call until `recover()` rebuilds it from the journal, so the stored history stays authoritative. Nothing is announced for a change that was not stored.
 
-**Value codecs.** A task result's value can be any object, so each value type needs a `ValueCodec` to be stored. `ValueCodecs.standard()` covers text values, locations and weather forecasts. A result of any other type is refused **before** it is applied, with `UnregisteredValueTypeException`. An agent that adds a result type must register its codec: `ValueCodecs.standard(extra: [...])`.
+**Value codecs.** A task result's value can be any object, so each value type needs a `ValueCodec` to be stored. `ValueCodecs.standard()` covers the text types (dates, crops, advice). The `ValueCodec` port lives in `croptimum_contracts` ([ADR 0005](../../docs/decisions/0005-value-codec-port-in-contracts.md)); each agent supplies the codec for its own result type (for example `weatherValueCodecs` in `croptimum_agents`) and the app passes them all: `ValueCodecs.standard(extra: [...])`. A result of any other type is refused **before** it is applied, with `UnregisteredValueTypeException`.
 
 **Events.** `watch(turnId, afterRevision, afterSequence)` replays what happened after a position and then streams new events. A new revision restarts the sequence, so a position is a revision and a sequence. Events are published only after the journal write.
 

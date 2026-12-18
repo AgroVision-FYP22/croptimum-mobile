@@ -38,6 +38,7 @@ void main() {
     final fakeHttp = http ?? _Http(now);
     final store = await DurableWorkflowStateStore.open(
       journal: SqliteWorkflowJournal.open(path),
+      values: ValueCodecs.standard(extra: weatherValueCodecs),
       clock: () => now,
     );
     return _Rig(
