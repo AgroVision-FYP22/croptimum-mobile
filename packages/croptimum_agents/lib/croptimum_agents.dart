@@ -1,6 +1,16 @@
 /// Agricultural specialists, synthesis and Judge.
 library;
 
+export 'src/finalization/deterministic_finalizer.dart';
+export 'src/judge/deterministic_judge.dart';
+export 'src/judge/issue.dart';
+export 'src/judge/judge_input.dart';
+export 'src/judge/payload_view.dart';
+export 'src/judge/rules/coverage_rules.dart';
+export 'src/judge/rules/freshness_rules.dart';
+export 'src/judge/rules/grounding_rules.dart';
+export 'src/judge/rules/shape_rules.dart';
+export 'src/judge/verdict.dart';
 export 'src/pest/pest_agent.dart';
 export 'src/synthesis/constants.dart';
 export 'src/synthesis/draft.dart';
