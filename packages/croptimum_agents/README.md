@@ -12,6 +12,8 @@ A specialist implements registered operations over bounded inputs, using a short
 | `synthesis/` | Draft an answer from accepted findings, evidence references, and explicit gaps. |
 | `judge/` | Evaluate the draft and return a verdict for the Workflow Executor. |
 
+`weather/`, `synthesis/` and `judge/` are implemented. Read their guides: [Weather](lib/src/weather/README.md), [Synthesis](lib/src/synthesis/README.md) and [Judge and finalizer](lib/src/judge/README.md). The other modules are planned or owned elsewhere.
+
 Test each operation with short fixtures and failure variants. Choose internal models, tools and thresholds when evaluating each worker. Keep shared worker lifecycle and registry logic in [agent runtime](../croptimum_agent_runtime/README.md).
 
 ## Offline Pest Agent
@@ -34,8 +36,10 @@ Likely pest is black cutworm.
 Source is the offline black cutworm profile.
 ```
 
-## Provisional synthesis and Judge guidelines
+## Synthesis and Judge
 
-**Synthesizer.** Use deterministic templates when they can answer the request from the accepted findings. Allow one bounded SLM call when answering requires interpretation across findings and the available evidence supports it. Report missing evidence as a gap.
+**Synthesizer.** `TemplateSynthesizer` writes the answer from accepted findings with fixed templates, in English, Sinhala and Tamil. Each line is produced with its claim, so the Judge checks structured claims and not wording. It uses no language model. A bounded model-written draft for requests that templates cannot answer is not implemented.
 
-**Judge.** Run deterministic checks on every draft for evidence references, freshness, required findings or explicit gaps, uncertainty, and applicable release rules. Use semantic review selectively when assessing a claim or its relationship to the findings requires interpretation. Return `PASS`, `REVISE` or `ABSTAIN` with enough detail for the Workflow Executor to act.
+**Judge.** `DeterministicJudge` runs fixed rules on every draft for evidence, exact values, freshness, applicability and coverage of gaps, and returns `PASS`, `REVISE` or `ABSTAIN`. `ReviewStage` is the place for a later semantic reviewer, which could only make a verdict stricter. `DeterministicFinalizer` joins both behind the executor's `WorkflowFinalizer` port.
+
+Sinhala and Tamil wording is a draft that a native speaker has not reviewed. Pesticide and dosage rules are not implemented because no template can produce such text yet.
