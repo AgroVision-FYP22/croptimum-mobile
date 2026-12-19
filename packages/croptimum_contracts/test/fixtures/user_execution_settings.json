@@ -1,0 +1,14 @@
+{
+  "preference": "hybrid",
+  "fallbackOrder": [
+    "cloud",
+    "mobile"
+  ],
+  "automaticFallback": false,
+  "dataSaver": true,
+  "sharingPolicy": {
+    "allowPhotoUpload": true,
+    "allowLocation": false,
+    "allowHistory": false
+  }
+}

@@ -1,22 +1,56 @@
 # Croptimum contracts
 
-The Resource Monitor contract defines immutable device and gateway snapshots, sample freshness, and material change notifications. The device runtime implements the monitor, and Android APIs remain behind the app's platform adapter.
+Start here for types that cross package boundaries. It is plain Dart with no dependencies beyond the SDK.
 
-The local SLM contract defines the role, scoped prompt inputs, output budget, optional format constraint, timeout, and cancellation signal. Responses carry output or a typed failure and available measurements. The Local SLM Host provides the implementation, with model and native runtime details behind its adapter.
+The Resource Monitor contract, under `lib/src/device/`, defines immutable device and gateway snapshots, sample freshness, and material change notifications. The device runtime implements the monitor, and Android APIs remain behind the app's platform adapter.
 
-Start here for types that cross package boundaries. This package currently defines `ExecutionMode` and `JudgeDecision`. It is plain Dart.
+The local SLM contract, under `lib/src/inference/`, defines the role, scoped prompt inputs, output budget, optional format constraint, timeout, and cancellation signal. Responses carry output or a typed failure and available measurements. The Local SLM Host provides the implementation, with model and native runtime details behind its adapter.
 
-| Add under `lib/src/` | Shared concepts |
+## Implemented
+
+| Folder under `lib/src/` | Types |
 |---|---|
-| `execution/` | Mode, ownership, execution site, limits and cancellation |
-| `workflow/` | Plan, task identity, turn state and Judge verdict |
-| `tasks/` | Typed requests and results, references, correlation and failure |
-| `agents/` | Operation signatures and capability declarations |
-| `evidence/` | Source identifiers, versions, freshness and uncertainty |
-| `resources/` | Resource observations and device capabilities |
+| `json/` | `JsonReader`, `JsonWrite`, `DecodeException` |
+| `execution/` | `ExecutionMode`, `ModePreference`, `ExecutionSite`, `UserExecutionSettings`, `SharingPolicy`, `ModeDecision`, `Clock`, `SystemClock`, `Deadline`, `CancellationSource`, `CancellationToken` |
+| `resources/` | `PlacementSnapshot` (the placement and mode-resolver input), `ThermalLevel`, `LinkState` |
+| `device/` | `ResourceMonitor`, `ResourceSnapshot`, `ResourceReading`, `ResourceSample`, `ResourceChange`, `ResourceSignal`, `ThermalStatus` |
+| `inference/` | `SlmInference`, `SlmRequest`, `SlmResult`, `SlmRole`, `SlmMetrics`, `SlmCancellation` |
+| `workflow/` | `JudgeDecision` |
+| `domain/` | `Crop` |
+| `domain/disease/` | `DiseasePayload`, `GuidancePayload`, `Candidate`, `DiseaseGate`, `NeedsInput`, `GuidanceSection`, `LookupAspect`, `diseasePayloadDecoders` |
+| `tasks/` | Pest Agent types in `pest.dart` (`PestResult`, `PestCandidate`, `PestEvidence` and others), `Correlation`, `TaskInput` (`TextInput`, `ArtifactInput`, `PayloadInput`), `ArtifactRef`, `TaskRequest`, `TaskResult`, `TaskStatus`, `TaskError`, `TaskErrorCode`, `TaskPayload`, `PayloadDecoders` |
+| `evidence/` | `EvidenceReference`, `EvidenceKind`, `Freshness`, `Claim`, `HasClaims` |
+| `agents/` | `AgentWorker`, `AgentCapabilities`, `ExecutionLane`, `Availability`, `ValidationResult`, `ValidationIssue`, `ExecutionContext` |
+| `ports/` | `LeafImageAnalyzer`, `DiseaseKnowledge` and their value types, `PortException`, `PortErrorCode` |
 
-## Task requests and results
+The fields follow decision D7 of the [implementation plan](../../docs/plans/placement-and-disease-agent/README.md#2-settled-decisions): contracts start minimal, with only what the components being built now need. Input digests and read versions from the [runtime contracts](../../docs/contracts/runtime.md) are added when the Workflow Executor needs them.
 
-Each registered operation declares its input and result types. Workers receive only the typed inputs their operation declares and return a typed result for the runtime to validate. Decide the request and result structure, fields, and compatibility rules with their consumers during development.
+The disease types carry no pesticide or dose information, and guidance has no chemical control section. A candidate or label score is a ranking value, not a probability, unless a `calibrationId` comes with it. The two ports have no implementation yet: `croptimum_local_ai` will implement `LeafImageAnalyzer` and `croptimum_knowledge` will implement `DiseaseKnowledge`. Port value types never leave the running app, so they have no JSON form.
 
-Keep structured domain types independent of the compact Planner notation and the cloud wire format. Add an interface here when packages need a shared boundary. Test serializers with valid data, unknown versions, missing values and invalid references.
+The team has not yet reviewed these contracts.
+
+## Planned
+
+| Folder under `lib/src/` | Shared concepts |
+|---|---|
+| `domain/` | Payloads for the other specialist agents |
+| `resources/` | Device capabilities |
+| `workflow/` | Plan, task identity and turn state |
+
+## Rules
+
+- Types are immutable. Constructors throw `ArgumentError` on invalid values.
+- JSON is used only where data leaves the running app. Decoders are strict: unknown fields, explicit `null`, unknown enum values and out-of-bound values throw `DecodeException` with the JSON path.
+- Field names are `camelCase`; enum wire values are `snake_case`. Absent optional fields are omitted.
+- A new payload type implements `TaskPayload` (and `HasClaims` if it makes claims) and is registered in a `PayloadDecoders`.
+- Keep domain types independent of the Planner notation and the cloud wire format.
+
+## Test
+
+From this folder:
+
+```powershell
+dart test
+```
+
+Each JSON type has a golden file in `test/fixtures/`. A change to a contract needs matching encoder, decoder, fixture and test changes.

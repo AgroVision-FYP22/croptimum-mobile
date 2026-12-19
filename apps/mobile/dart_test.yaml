@@ -1,0 +1,3 @@
+tags:
+  disease_check:
+    skip: "developer check with the real model and pack; see the app README"

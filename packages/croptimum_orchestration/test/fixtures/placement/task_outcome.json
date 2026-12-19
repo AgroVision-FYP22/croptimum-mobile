@@ -1,0 +1,18 @@
+{
+  "type": "task_outcome",
+  "v": 1,
+  "at": "2026-12-15T09:30:15.250Z",
+  "runId": "5b1f6c64-0d3a-4e0f-9a56-3a8c5f2a7c10",
+  "turnId": "turn-1",
+  "taskId": "t1",
+  "attempt": 1,
+  "op": "disease.identify",
+  "implId": "disease.identify-local",
+  "site": "local",
+  "status": "ok",
+  "queueMs": 5,
+  "latencyMs": 420,
+  "energyMj": 310,
+  "gate": "accepted",
+  "topScore": 0.91
+}
