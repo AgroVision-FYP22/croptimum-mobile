@@ -2,7 +2,6 @@
 library;
 
 export 'src/dependency_engine/dependency_engine.dart';
-export 'src/mode_resolver/mode_resolver.dart';
 export 'src/placement/budgets.dart';
 export 'src/placement/gate_rejection.dart';
 export 'src/placement/gates.dart';
@@ -17,6 +16,7 @@ export 'src/placement/mode/reason_codes.dart';
 export 'src/placement/mode/request_facts.dart';
 export 'src/placement/mode/request_profile.dart';
 export 'src/placement/mode/request_profile_builder.dart';
+export 'src/placement/mode/resolved_turn_builder.dart';
 export 'src/placement/option_estimate.dart';
 export 'src/placement/options_builder.dart';
 export 'src/placement/placement_config.dart';

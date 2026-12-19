@@ -20,13 +20,19 @@ The two sides serve different needs. ADR 0003 defines strict, JSON-versioned con
 | L4 | **Plan-level placement keeps the name `PlacementPolicy`.** The per-task `TaskPlacementPolicy` stays behind the Executor's `TaskPlacementCoordinator` port as the interim baseline. |
 | L5 | **Target: the Executor owns digests and consumed versions.** Today a `TaskOutcome` echoes `reads` and `outputDigest` from the runner and the Executor validates them. Once the `TaskRunner`-to-`AgentWorker` adapter exists, the Executor should compute both itself, because the wire `TaskResult` carries neither (AGENTS §6 and §9). |
 | L6 | **Evidence staleness uses `Freshness`.** The Dependency Engine rejects reuse of a result whose evidence is `expired`, `unknown`, or past `validUntil`. `dated` evidence stays reusable, as ADR 0003 D22 requires for reference guidance. Evidence `version`, `taskId` and `sha256` existed only in the workflow layer's `EvidenceReference`. No consumer other than one test read them, and the task is still identified by the result's correlation, so they are dropped. |
+| L7 | **One mode decision-maker.** `ExecutionModeResolver` (`placement/mode/`, ADR 0003 C6) decides the initial mode. Our earlier turn-level resolver was removed. `ResolvedTurnBuilder` derives the `ResolvedTurn` ownership record (coordinator, allowed sites, data permissions) from its `ModeDecision`. The removed resolver's capability-set inputs (`ModeCapabilities`, `TurnRequestProfile`, `ModeResolutionRequest`) are gone; per-need capability fit now comes from the Registry-derived `localCoverage` in `RequestProfile`. |
 
 ## Not yet implemented (known gaps)
 
 - **No adapter from `TaskRunner` to `AgentWorker`.** The Executor calls its own `TaskRunner` port. Nothing yet turns a `TaskInvocation` into a wire `TaskRequest` for a registered worker and the `TaskResult` back into a `TaskOutcome`. Until it exists, the disease and pest workers are not driven by the Executor. This adapter is the next step and belongs in the app composition root or `croptimum_agent_runtime`.
-- **Two mode resolvers.** `ExecutionModeResolver` (`placement/mode/`, decision C6) and the turn-level `ModeResolver` (`mode_resolver/`, produces the `ResolvedTurn` the Planner and Executor consume) overlap. The target is one resolver; `ResolvedTurn` should then be built from `ModeDecision`.
 - **Two placement layers.** The Executor does not call the plan-level `PlacementPolicy`, `PlacementTelemetry` or `RecordingPlacementPolicy`. The Dependency Engine does not yet implement `TaskGraphView`.
 - Main's decision log records (`mode_decision`, `placement_decision`, `task_outcome`) are not written by the Executor.
+
+## Open follow-ups from the mode consolidation
+
+- **Snapshot freshness.** `ExecutionModeResolver` reads no clock, and the removed resolver rejected capability snapshots older than 15 seconds. Whatever builds `PlacementSnapshot` must reject or flag stale readings. That builder is not written yet.
+- **Crop-context sharing.** The removed resolver gated cloud use on a crop-context permission. `SharingPolicy` has no such field, so `ResolvedTurnBuilder` keeps it off unless granted. Whether it needs its own setting is a privacy decision for the team.
+- **Consent offers one mode.** `ModeNeedsConsent.alternatives` now holds the single mode the resolver proposes, not a list of feasible choices.
 
 ## Alternatives considered
 

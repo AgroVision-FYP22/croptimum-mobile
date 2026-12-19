@@ -36,11 +36,11 @@ The monitor's `ResourceSnapshot` is distinct from `PlacementSnapshot` (the Mode 
 | `tasks/` (workflow layer) | `TaskInvocation`, `TaskOutcome`, `TaskCorrelation`, `ConsumedInputVersion`, `TaskFailure`, `TaskState`, `TaskPlacementDecision` |
 | `planning/` | `PlanProposal`, `ValidatedPlan`, `PlanValidationIssue` |
 | `agents/` (workflow layer) | `OperationSpec`, `OperationCatalog`, `ValueType` |
-| `execution/` (workflow layer) | `ResolvedTurn`, `ModeResolutionRequest`, `ExecutionPermissions`, `TurnCoordinator` |
+| `execution/` (workflow layer) | `ResolvedTurn`, `ModeResolutionResult` (`ModeResolved`, `ModeNeedsConsent`, `ModeInfeasible`), `ExecutionPermissions`, `TurnCoordinator` |
 
 The Registry creates a mode-filtered `OperationCatalog` bound to a turn and catalog version. The Planner and Validator use the same catalog snapshot. It lists logical operations, while `ImplementationDescriptor` records concrete implementations. Placement rechecks live availability and resources before dispatch. A valid plan is for a mobile-coordinated Mobile or Hybrid turn; Cloud-owned turns go through the cloud coordinator.
 
-`ModeResolutionRequest` carries an explicit preference, request profile, permissions and timestamped `ModeCapabilities` snapshot. The Mode Resolver returns a `ResolvedTurn`, consent-required alternatives, or infeasibility reasons. A resolved mode fixes coordinator ownership and allowed sites; both Hybrid delegation and Cloud ownership require explicit cloud authorization. The capability snapshot is only preflight evidence and does not replace live Registry checks during per-task placement.
+The Execution Mode Resolver (`ExecutionModeResolver`, in `croptimum_orchestration`) returns a `ModeDecision`. `ResolvedTurnBuilder` turns it into a `ModeResolutionResult`: a `ResolvedTurn`, a `ModeNeedsConsent` when the user must agree first, or a `ModeInfeasible` with reason codes. A `ResolvedTurn` fixes coordinator ownership, the allowed sites and the data permissions for the turn. Both Hybrid delegation and Cloud ownership require cloud delegation permission. The resolver's snapshot is preflight evidence and does not replace live Registry checks during per-task placement.
 
 `TaskRecordSnapshot.retryAt` (implemented) is the earliest time a retryable failed task may be claimed again. The Executor chooses it (`RecordTaskFailureRequest.retryAt`) and the Blackboard persists it and refuses to re-claim before it; `claimTaskAttempt` clears it. `ConsumedInputVersion` validates `key`, `version` and `digest` with `ArgumentError` in all build modes, so it no longer has a `const` constructor.
 

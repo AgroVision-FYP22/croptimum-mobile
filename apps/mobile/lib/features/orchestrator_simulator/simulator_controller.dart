@@ -150,22 +150,34 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       final now = DateTime.now();
       final turnId = 'simulator-$_runNumber';
       _activeTurnId = turnId;
-      final modeResult = ModeResolver().resolve(
-        ModeResolutionRequest(
-          turnId: turnId,
-          preference: ModePreference.mobile,
-          profile: const TurnRequestProfile(),
-          permissions: const ExecutionPermissions(),
-          capabilities: ModeCapabilities(
-            observedAt: now,
-            localCoordinatorAvailable: true,
-            localPlannerAvailable: true,
-            cloudGatewayReachable: false,
-            cloudCoordinatorAvailable: false,
-            localOperationIds: const {'weather.forecast', 'soil.assess'},
-          ),
-          now: now,
+      // The simulator plans with a scripted backend that loads no model, so it
+      // is marked as needing no planning model; real device gates would not
+      // apply to it. The gateway is not configured, so only Mobile is feasible.
+      final settings = UserExecutionSettings();
+      final decision = ExecutionModeResolver(ModeConfig()).resolve(
+        RequestProfile(
+          hasImage: false,
+          imageBytes: 0,
+          likelyOps: const {'weather.forecast', 'soil.assess'},
+          liveDataNeeds: const {},
+          cachedDataOps: const {},
+          contextComplete: true,
+          localCoverage: 1,
+          fastPathEligible: true,
+          historyRequested: false,
+          hasPoint: false,
         ),
+        settings,
+        PlacementSnapshot(takenAt: now.toUtc()),
+        planning: PlanningCapability(
+          fastPathEligible: true,
+          slmInstalled: false,
+        ),
+      );
+      final modeResult = const ResolvedTurnBuilder().build(
+        turnId: turnId,
+        decision: decision,
+        settings: settings,
       );
       if (modeResult is! ModeResolved) {
         throw StateError(

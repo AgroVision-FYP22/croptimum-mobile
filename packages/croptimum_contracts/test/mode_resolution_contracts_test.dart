@@ -2,29 +2,6 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('ModeCapabilities snapshots are immutable', () {
-    final local = <ModeCapability>{ModeCapability.currentData};
-    final operations = <String>{'weather.forecast'};
-    final capabilities = ModeCapabilities(
-      observedAt: DateTime.utc(2026),
-      localCoordinatorAvailable: true,
-      localPlannerAvailable: true,
-      cloudGatewayReachable: false,
-      cloudCoordinatorAvailable: false,
-      localCapabilities: local,
-      localOperationIds: operations,
-    );
-    local.clear();
-    operations.clear();
-
-    expect(capabilities.localCapabilities, {ModeCapability.currentData});
-    expect(capabilities.localOperationIds, {'weather.forecast'});
-    expect(
-      () => capabilities.localOperationIds.add('soil.test'),
-      throwsUnsupportedError,
-    );
-  });
-
   test('ModeNeedsConsent requires alternatives and actionable reasons', () {
     expect(
       () => ModeNeedsConsent(alternatives: const [], reasons: const ['no']),

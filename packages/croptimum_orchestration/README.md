@@ -9,7 +9,6 @@ The mobile orchestrator manages the lifecycle of phone-owned Mobile and Hybrid t
 | [workflow_executor](lib/src/workflow_executor/README.md) | Turn lifecycle, scheduling, dispatch, result handling, retries and finalization |
 | [dependency_engine](lib/src/dependency_engine/README.md) | Readiness, version tracking and selective recomputation |
 | [placement](lib/src/placement/README.md) | Initial mode resolution (`placement/mode/`), plan-level `PlacementPolicy` with gates, baselines and decision logging, and the Executor-facing per-task baseline (`TaskPlacementPolicy`). Cost estimates, lookahead search and budgets are planned |
-| [mode_resolver](lib/src/mode_resolver/README.md) | Turn ownership and allowed sites for the Planner and Executor (`ResolvedTurn`). Overlaps `placement/mode/`; see ADR 0004 for the planned consolidation |
 
 
 Keep policy and execution independent of Flutter UI. Depend on shared contracts or the agent runtime for boundaries. Test orchestration with fake workers, a fake Planner and controllable device and network observations.
@@ -18,7 +17,7 @@ Keep policy and execution independent of Flutter UI. Depend on shared contracts 
 
 | Module | What exists |
 |---|---|
-| `placement/mode/` | `ExecutionModeResolver`, `RequestProfileBuilder`, `RequestProfile`, `RequestFacts`, `PlanningCapability`, `ModeConfig`, `ReasonCodes`. The resolver is a pure function of a request profile, the user's settings and a resource snapshot. It makes no model call and reads no clock. In phase 1 `ModeConfig.gatewayConfigured` is false, so Cloud and Hybrid are infeasible: the resolver returns Mobile when Mobile is feasible, and otherwise no mode with reason codes, for example `live_data_unavailable` for market prices, `low_coverage` or `cannot_plan` |
+| `placement/mode/` | `ExecutionModeResolver`, `ResolvedTurnBuilder` (turns its `ModeDecision` into the `ResolvedTurn` ownership record: coordinator, allowed sites and data permissions), `RequestProfileBuilder`, `RequestProfile`, `RequestFacts`, `PlanningCapability`, `ModeConfig`, `ReasonCodes`. The resolver is a pure function of a request profile, the user's settings and a resource snapshot. It makes no model call and reads no clock. In phase 1 `ModeConfig.gatewayConfigured` is false, so Cloud and Hybrid are infeasible: the resolver returns Mobile when Mobile is feasible, and otherwise no mode with reason codes, for example `live_data_unavailable` for market prices, `low_coverage` or `cannot_plan` |
 | `placement/` | `TaskGraphView` (read-only graph the Dependency Engine will implement) with an in-memory version, `PlacementContext`, `PlacementPlan`, `PlacementPolicy`, `PlacementConfig` (strict loader for `config/placement_config.v1.json`, which also derives the Mode Resolver's `ModeConfig`), `Gates` (the feasibility gates of methodology A6.2), `PlacementOptionsBuilder`, the baselines `AlwaysLocal`, `AlwaysCloud` and `StaticRules`, and decision logging: `PlacementTelemetry`, `PlacementLogSink`, `RecordingPlacementPolicy`, `JsonlFileSink` (in the separate entry point `jsonl_log_sink.dart`) and the `mode_decision`, `placement_decision` and `task_outcome` records. Estimates are unknown, so no policy yet weighs cost or quality |
 
 The request profile's keyword lexicon is English only. Sinhala and Tamil terms are a later addition.
