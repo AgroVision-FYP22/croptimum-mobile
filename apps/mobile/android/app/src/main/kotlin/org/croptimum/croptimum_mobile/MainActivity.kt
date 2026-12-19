@@ -3,7 +3,6 @@ package org.croptimum.croptimum_mobile
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private var resourceBridge: AndroidResourceBridge? = null

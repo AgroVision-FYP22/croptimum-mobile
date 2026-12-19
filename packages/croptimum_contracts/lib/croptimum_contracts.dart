@@ -6,7 +6,7 @@ export 'src/agents/agent_worker.dart';
 export 'src/agents/availability.dart';
 export 'src/agents/execution_context.dart';
 export 'src/agents/validation_result.dart';
-export 'src/device/placement_snapshot.dart';
+export 'src/device/resource_snapshot.dart';
 export 'src/domain/crop.dart';
 export 'src/domain/disease/candidate.dart';
 export 'src/domain/disease/disease_gate.dart';

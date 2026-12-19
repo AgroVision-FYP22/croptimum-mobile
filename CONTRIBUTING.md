@@ -30,12 +30,19 @@ Do not add FastAPI servers, Python/LangGraph cloud orchestration, cloud agents o
 
 ## 3. Development setup
 
-Use Flutter with Dart 3.13.5 or newer. The starter was generated with Flutter 3.47.6. Configure the Android SDK and an Android device or emulator. From the repository root, resolve the shared workspace and analyze the Dart code.
+Use Flutter 3.50.3 with its bundled Dart 3.14.3 SDK. Select that Flutter SDK in your editor and terminal. The workspace enforces Flutter 3.50.3 as its minimum version. The committed `pubspec.lock` records the shared dependency versions for the app and packages.
+
+Configure Android SDK platform 36 and Java 17. The Android build uses Android Gradle Plugin 9.1.1, Kotlin 2.4.10 and Gradle 9.3.1. Prepare the Pest Agent bundle as described in [the app guide](apps/mobile/README.md#offline-pest-analysis) before building Android.
+
+Kotlin incremental compilation is disabled because the LiteRT plugin cache fails when the checkout and Pub cache are on different Windows drives. Kotlin sources are recompiled when needed, which can increase rebuild time.
+
+From the repository root, verify the SDK, install the locked workspace dependencies and analyze the Dart code.
 
 ```bash
+flutter --version
 flutter doctor
-flutter pub get
-dart analyze
+flutter pub get --enforce-lockfile
+flutter analyze
 ```
 
 Run the Flutter app and its smoke test from the app directory.

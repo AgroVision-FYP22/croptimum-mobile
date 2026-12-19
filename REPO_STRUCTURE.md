@@ -30,4 +30,4 @@ Import a package through `package:<name>/<name>.dart`. Keep internals under `lib
 
 Most planned modules have a path in their package README. Add smaller directories alongside the corresponding code as components grow. Keep generated packs, caches, on-device databases and model binaries out of source control.
 
-The root `pubspec.yaml` defines one [Dart Pub workspace](https://dart.dev/tools/pub/workspaces) with a shared `pubspec.lock`. The Flutter SDK supplies Dart. The starter uses Flutter 3.47.6 and Dart 3.13.5.
+The root `pubspec.yaml` defines one [Dart Pub workspace](https://dart.dev/tools/pub/workspaces) with a shared `pubspec.lock`. Use Flutter 3.50.3 and its bundled Dart 3.14.3 SDK. Run `flutter pub get --enforce-lockfile` at the root to install the shared dependency versions. See [development setup](CONTRIBUTING.md#3-development-setup) for the Android build requirements.
