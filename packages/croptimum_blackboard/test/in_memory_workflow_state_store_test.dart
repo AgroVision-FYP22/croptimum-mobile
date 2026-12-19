@@ -203,7 +203,7 @@ void main() {
         _claim(plan, 'weather', sequence: 0, reads: reads),
       );
       final validResult = _result(plan, 'weather', reads: reads);
-      final wrongAttempt = TaskResult(
+      final wrongAttempt = TaskOutcome(
         correlation: _correlation(plan, 'weather', attempt: 2),
         status: validResult.status,
         payload: validResult.payload,
@@ -618,7 +618,7 @@ TaskCorrelation _correlation(
   policyVersion: plan.turn.policyVersion,
 );
 
-TaskResult _result(
+TaskOutcome _result(
   ValidatedPlan plan,
   String taskId, {
   required List<ConsumedInputVersion> reads,
@@ -631,7 +631,7 @@ TaskResult _result(
     'soil.assess' || 'disease.lookup' => const ValueType('Advice'),
     _ => throw StateError('Unknown fixture operation'),
   };
-  return TaskResult(
+  return TaskOutcome(
     correlation: _correlation(plan, taskId),
     status: TaskResultStatus.succeeded,
     payload: TypedValue(type: type, value: 'value-$taskId'),

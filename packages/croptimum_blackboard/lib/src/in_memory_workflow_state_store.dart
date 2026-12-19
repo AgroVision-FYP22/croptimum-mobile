@@ -120,7 +120,7 @@ class InMemoryWorkflowStateStore implements WorkflowStateStore {
     }
 
     final records = <String, _TaskRecord>{};
-    final results = <String, TaskResult>{};
+    final results = <String, TaskOutcome>{};
     for (final task in nextPlan.tasks) {
       final result = request.reusableResults[task.id];
       records[task.id] = _TaskRecord(
@@ -594,7 +594,7 @@ class InMemoryWorkflowStateStore implements WorkflowStateStore {
       left.policyVersion == right.policyVersion;
 
   bool _isAccepted(
-    TaskResult result,
+    TaskOutcome result,
     _TaskRecord record,
     String turnId,
     int currentRevision,
@@ -711,7 +711,7 @@ class _StoredRevision {
     required this.sequence,
     required Map<String, ConsumedInputVersion> inputVersions,
     required this.records,
-    Map<String, TaskResult> results = const {},
+    Map<String, TaskOutcome> results = const {},
   }) : inputVersions = Map.of(inputVersions),
        results = Map.of(results);
 
@@ -721,7 +721,7 @@ class _StoredRevision {
   int sequence;
   final Map<String, ConsumedInputVersion> inputVersions;
   final Map<String, _TaskRecord> records;
-  final Map<String, TaskResult> results;
+  final Map<String, TaskOutcome> results;
   TurnOutcome? outcome;
 }
 

@@ -153,7 +153,7 @@ class DependencyEngine {
       }
     }
 
-    final reusable = <String, TaskResult>{};
+    final reusable = <String, TaskOutcome>{};
     final rejected = <String, String>{};
     for (final task in plan.tasks) {
       final result = previousSnapshot.acceptedResults[task.id];
@@ -219,7 +219,7 @@ class DependencyEngine {
         if (affected.add(dependent)) queue.add(dependent);
       }
     }
-    final reusable = <String, TaskResult>{};
+    final reusable = <String, TaskOutcome>{};
     final rejected = <String, String>{};
     for (final task in plan.tasks) {
       final result = previousSnapshot.acceptedResults[task.id];
@@ -252,7 +252,7 @@ class DependencyEngine {
 
   String? _reuseRejection({
     required ValidatedTask task,
-    required TaskResult result,
+    required TaskOutcome result,
     required WorkflowSnapshot previousSnapshot,
     required TaskRecordSnapshot previousRecord,
     required ResolvedTurn previousTurn,
@@ -301,8 +301,8 @@ class DependencyEngine {
       }
     }
     for (final evidence in result.evidence) {
-      if (evidence.freshness == EvidenceFreshness.expired ||
-          evidence.freshness == EvidenceFreshness.unknown ||
+      if (evidence.freshness == Freshness.expired ||
+          evidence.freshness == Freshness.unknown ||
           (evidence.validUntil != null && evidence.validUntil!.isBefore(now))) {
         return 'The prior result contains stale or unverified evidence.';
       }
@@ -486,13 +486,13 @@ class SettledGap {
 class CorrectionImpact {
   CorrectionImpact({
     required Set<String> affectedTaskIds,
-    required Map<String, TaskResult> reusableResults,
+    required Map<String, TaskOutcome> reusableResults,
     required Map<String, String> rejectedResults,
   }) : affectedTaskIds = Set.unmodifiable(affectedTaskIds),
        reusableResults = Map.unmodifiable(reusableResults),
        rejectedResults = Map.unmodifiable(rejectedResults);
 
   final Set<String> affectedTaskIds;
-  final Map<String, TaskResult> reusableResults;
+  final Map<String, TaskOutcome> reusableResults;
   final Map<String, String> rejectedResults;
 }

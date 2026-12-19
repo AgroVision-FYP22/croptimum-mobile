@@ -1,0 +1,12 @@
+{
+  "crop": "tomato",
+  "candidates": [
+    {"subjectId": "TOM_EARLY_BLIGHT", "visualLabel": "Tomato___Early_blight", "score": 0.5, "calibrationId": "cal-1"},
+    {"subjectId": "TOM_LATE_BLIGHT", "visualLabel": "Tomato___Late_blight", "score": 0.25, "calibrationId": "cal-1"}
+  ],
+  "gate": "uncertain",
+  "symptomIds": [],
+  "findings": [{"id": "c1", "text": "Claim c1.", "evidenceIds": ["ev-1"]}],
+  "pestSuspected": true,
+  "discriminator": {"id": "c2", "text": "Claim c2.", "evidenceIds": ["ev-1"]}
+}

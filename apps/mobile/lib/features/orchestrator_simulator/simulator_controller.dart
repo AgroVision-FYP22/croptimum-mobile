@@ -431,7 +431,7 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       onMemoryDerived: (detail) => _append('Memory estimate', detail),
     );
     final placement = PolicyTaskPlacementCoordinator(
-      policy: PlacementPolicy(),
+      policy: TaskPlacementPolicy(),
       requestProvider: CatalogPlacementRequestProvider(contextSource),
       implementationResolver: contextSource,
     );
@@ -1078,7 +1078,7 @@ final class _ScriptedTaskRunner implements TaskRunner {
   final Duration delay;
 
   @override
-  Future<TaskResult> run(TaskRequest request) async {
+  Future<TaskOutcome> run(TaskInvocation request) async {
     final taskId = request.correlation.taskId;
     onTaskStarted(taskId);
     if (delay > Duration.zero) await Future<void>.delayed(delay);
@@ -1088,7 +1088,7 @@ final class _ScriptedTaskRunner implements TaskRunner {
       _ => throw StateError('Unsupported simulator operation.'),
     };
     onTaskCompleted(taskId);
-    return TaskResult(
+    return TaskOutcome(
       correlation: request.correlation,
       status: TaskResultStatus.succeeded,
       payload: TypedValue(

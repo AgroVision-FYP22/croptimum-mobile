@@ -5,22 +5,24 @@ version: 0.1.0+1
 
 environment:
   sdk: ^3.13.5
+  flutter: ">=3.50.3"
 
 resolution: workspace
 
 dependencies:
+  croptimum_agent_runtime: ^0.1.0
+  croptimum_agents: ^0.1.0
+  croptimum_blackboard: ^0.1.0
+  croptimum_contracts: ^0.1.0
   croptimum_device_runtime: ^0.1.0
-  croptimum_agent_runtime: any
-  croptimum_agents: any
-  croptimum_contracts: any
-  croptimum_knowledge: any
-  croptimum_local_ai: any
-  croptimum_blackboard: any
-  croptimum_orchestration: any
+  croptimum_knowledge: ^0.1.0
+  croptimum_local_ai: ^0.1.0
+  croptimum_orchestration: ^0.1.0
   flutter:
     sdk: flutter
 
 dev_dependencies:
+  crypto: ^3.0.8
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter

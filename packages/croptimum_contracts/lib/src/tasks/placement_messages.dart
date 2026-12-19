@@ -110,8 +110,8 @@ class ImplementationCostEstimate {
 
 enum PlacementStatus { selected, wait, unavailable }
 
-class PlacementDecision {
-  PlacementDecision({
+class TaskPlacementDecision {
+  TaskPlacementDecision({
     required this.status,
     this.implementationId,
     this.site,

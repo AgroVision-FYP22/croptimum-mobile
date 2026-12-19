@@ -237,7 +237,7 @@ void main() {
           ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
         ],
       );
-      final expiredResult = TaskResult(
+      final expiredResult = TaskOutcome(
         correlation: base.correlation,
         status: base.status,
         payload: base.payload,
@@ -246,16 +246,13 @@ void main() {
         evidence: [
           EvidenceReference(
             id: 'e1',
-            version: 1,
-            taskId: 'disease',
             sourceId: 'source-1',
             sourceVersion: 'v1',
             kind: EvidenceKind.document,
             locator: 'knowledge://source-1',
-            sha256: 'digest',
             retrievedAt: DateTime.utc(2026, 12, 1),
             validUntil: DateTime.utc(2026, 12, 10),
-            freshness: EvidenceFreshness.expired,
+            freshness: Freshness.expired,
           ),
         ],
         producedAt: base.producedAt,

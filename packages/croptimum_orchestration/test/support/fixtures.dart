@@ -137,7 +137,7 @@ ValidatedPlan validatedPlan({int revision = 1}) {
 WorkflowSnapshot snapshotFor(
   ValidatedPlan plan, {
   Map<String, TaskState> states = const {},
-  Map<String, TaskResult> results = const {},
+  Map<String, TaskOutcome> results = const {},
   int sequence = 0,
 }) => WorkflowSnapshot(
   turnId: plan.turn.turnId,
@@ -179,7 +179,7 @@ TaskCorrelation correlationFor(
   policyVersion: plan.turn.policyVersion,
 );
 
-TaskResult succeededResult(
+TaskOutcome succeededResult(
   ValidatedPlan plan,
   String taskId, {
   int revision = 1,
@@ -188,7 +188,7 @@ TaskResult succeededResult(
 }) {
   final task = plan.tasks.firstWhere((task) => task.id == taskId);
   final output = catalogFor(plan.turn).operation(task.operationId)!.outputType;
-  return TaskResult(
+  return TaskOutcome(
     correlation: correlationFor(plan, taskId, revision: revision),
     status: TaskResultStatus.succeeded,
     payload: TypedValue(type: output, value: 'result:$taskId'),

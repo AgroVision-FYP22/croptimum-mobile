@@ -1,0 +1,68 @@
+{
+  "configVersion": 1,
+  "maxTasks": 8,
+  "searchTimeLimitMs": 50,
+  "gatewayConfigured": false,
+  "limits": {
+    "batteryCritical": 0.1,
+    "thermalGate": "severe",
+    "memoryMargin": 0.2,
+    "rttLimitMs": 1500,
+    "failureLimit": 0.3,
+    "coverageMin": 0.8
+  },
+  "staticRules": {
+    "lowBatteryLevel": 0.2
+  },
+  "operations": {
+    "disease.identify": {
+      "criticality": 0.9,
+      "qualityFloor": 0.6,
+      "sensitiveInputs": ["photo"]
+    },
+    "disease.lookup": {
+      "criticality": 0.9,
+      "qualityFloor": 0.6,
+      "sensitiveInputs": ["history"]
+    },
+    "pest.identify": {
+      "criticality": 0.9,
+      "qualityFloor": 0.6,
+      "sensitiveInputs": ["photo"]
+    },
+    "pest.lookup": {
+      "criticality": 0.9,
+      "qualityFloor": 0.6,
+      "sensitiveInputs": ["history"]
+    },
+    "weather.forecast": {
+      "criticality": 0.6,
+      "qualityFloor": 0.5,
+      "sensitiveInputs": ["location"],
+      "freshness": {
+        "maxAgeHours": 6,
+        "cachedAllowedWithFlag": true
+      }
+    },
+    "soil.profile": {
+      "criticality": 0.6,
+      "qualityFloor": 0.5,
+      "sensitiveInputs": ["location"]
+    },
+    "history.read": {
+      "criticality": 0.3,
+      "qualityFloor": 0.3,
+      "sensitiveInputs": []
+    },
+    "synthesis.compose": {
+      "criticality": 1.0,
+      "qualityFloor": 0.6,
+      "sensitiveInputs": []
+    },
+    "judge.evaluate": {
+      "criticality": 1.0,
+      "qualityFloor": 0.6,
+      "sensitiveInputs": []
+    }
+  }
+}

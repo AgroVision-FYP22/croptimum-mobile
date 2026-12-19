@@ -106,8 +106,8 @@ class TaskCorrelation {
   final String policyVersion;
 }
 
-class TaskRequest {
-  TaskRequest({
+class TaskInvocation {
+  TaskInvocation({
     required this.correlation,
     required Map<String, TypedValue> inputs,
     required List<ConsumedInputVersion> reads,
@@ -157,8 +157,8 @@ enum TaskFailureCode {
   cancelled,
 }
 
-class TaskResult {
-  TaskResult({
+class TaskOutcome {
+  TaskOutcome({
     required this.correlation,
     required this.status,
     this.payload,

@@ -132,8 +132,8 @@ enum ValidationIssueCode {
   malformedProposal,
 }
 
-class ValidationIssue {
-  const ValidationIssue({
+class PlanValidationIssue {
+  const PlanValidationIssue({
     required this.code,
     required this.path,
     this.taskId,
@@ -191,7 +191,7 @@ class PlanValidationResult {
     required this.status,
     this.plan,
     List<String> missingInputs = const [],
-    List<ValidationIssue> issues = const [],
+    List<PlanValidationIssue> issues = const [],
   }) : missingInputs = List.unmodifiable(missingInputs),
        issues = List.unmodifiable(issues) {
     final consistent = switch (status) {
@@ -210,5 +210,5 @@ class PlanValidationResult {
   final PlanValidationStatus status;
   final ValidatedPlan? plan;
   final List<String> missingInputs;
-  final List<ValidationIssue> issues;
+  final List<PlanValidationIssue> issues;
 }

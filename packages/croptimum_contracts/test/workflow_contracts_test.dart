@@ -115,11 +115,11 @@ void main() {
     });
   });
 
-  group('TaskResult', () {
+  group('TaskOutcome', () {
     test('requires a payload on success and a failure on terminal failure', () {
       final correlation = _correlation();
       expect(
-        () => TaskResult(
+        () => TaskOutcome(
           correlation: correlation,
           status: TaskResultStatus.succeeded,
           payload: const TypedValue(type: ValueType('Advice'), value: 'advice'),
@@ -129,7 +129,7 @@ void main() {
         throwsArgumentError,
       );
       expect(
-        () => TaskResult(
+        () => TaskOutcome(
           correlation: correlation,
           status: TaskResultStatus.failed,
           producedAt: DateTime.now(),
@@ -140,7 +140,7 @@ void main() {
     });
 
     test('partial results carry a payload and at least one explicit gap', () {
-      final result = TaskResult(
+      final result = TaskOutcome(
         correlation: _correlation(),
         status: TaskResultStatus.partial,
         payload: const TypedValue(
@@ -159,7 +159,7 @@ void main() {
 
     test('rejects a partial result that hides its gap', () {
       expect(
-        () => TaskResult(
+        () => TaskOutcome(
           correlation: _correlation(),
           status: TaskResultStatus.partial,
           payload: const TypedValue(
@@ -175,14 +175,14 @@ void main() {
     });
   });
 
-  group('PlacementDecision', () {
+  group('TaskPlacementDecision', () {
     test('requires a compatible implementation for selected placement', () {
       expect(
-        () => PlacementDecision(status: PlacementStatus.selected),
+        () => TaskPlacementDecision(status: PlacementStatus.selected),
         throwsArgumentError,
       );
       expect(
-        () => PlacementDecision(
+        () => TaskPlacementDecision(
           status: PlacementStatus.wait,
           implementationId: 'worker',
           site: ExecutionSite.local,
@@ -194,7 +194,7 @@ void main() {
 
     test('only a wait decision can request reconsideration', () {
       expect(
-        () => PlacementDecision(
+        () => TaskPlacementDecision(
           status: PlacementStatus.unavailable,
           reason: 'No compatible implementation.',
           retryWhenConditionsChange: true,

@@ -10,7 +10,7 @@ Implemented behaviour of `InMemoryWorkflowStateStore` that callers rely on:
 - **Turn-scoped cancellation.** A turn is one workflow across revisions. `cancelTurn` for any known revision cancels the head revision and records the cancelled outcome on it. Earlier revisions are left unchanged. An unknown revision still throws `StateError`.
 - **Per-turn identity tracking.** Request and invocation IDs used to reject duplicate claims are kept per turn (inside the stored turn), so memory is bounded by live turns instead of growing for the process lifetime. IDs only need to be unique within a turn.
 
-Accepted `TaskResult`s carry an `outputDigest` so the store can assign a version to each task output. The task-runner boundary must compute this digest from a canonical typed serialization and verify it before commit; the in-memory store treats the digest as supplied metadata and does not calculate or cryptographically authenticate it.
+Accepted `TaskOutcome`s carry an `outputDigest` so the store can assign a version to each task output. The task-runner boundary must compute this digest from a canonical typed serialization and verify it before commit; the in-memory store treats the digest as supplied metadata and does not calculate or cryptographically authenticate it.
 
 ## Store findings once
 

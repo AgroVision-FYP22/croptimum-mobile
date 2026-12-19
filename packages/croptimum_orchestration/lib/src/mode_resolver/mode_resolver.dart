@@ -33,7 +33,7 @@ class ModeResolver {
       ModePreference.mobile => const [ExecutionMode.mobile],
       ModePreference.hybrid => const [ExecutionMode.hybrid],
       ModePreference.cloud => const [ExecutionMode.cloud],
-      ModePreference.automatic => automaticModeOrder,
+      ModePreference.auto => automaticModeOrder,
     };
     final reasonsByMode = <ExecutionMode, List<String>>{
       for (final mode in modes) mode: _reasonsFor(request, mode),
@@ -43,7 +43,7 @@ class ModeResolver {
         if (reasonsByMode[mode]!.isEmpty) mode,
     ];
 
-    if (request.preference == ModePreference.automatic) {
+    if (request.preference == ModePreference.auto) {
       if (feasible.isEmpty) {
         return ModeInfeasible(
           reasons: [

@@ -280,7 +280,7 @@ void main() {
       () {
         final result = ModeResolver().resolve(
           _request(
-            preference: ModePreference.automatic,
+            preference: ModePreference.auto,
             permissions: _cloudPermissions(),
             capabilities: _capabilities(
               cloudGateway: true,
@@ -295,7 +295,7 @@ void main() {
     test('falls back to Cloud then Mobile only when earlier automatic options fail', () {
       final cloud = ModeResolver().resolve(
         _request(
-          preference: ModePreference.automatic,
+          preference: ModePreference.auto,
           permissions: _cloudPermissions(),
           capabilities: _capabilities(
             localCoordinator: false,
@@ -309,7 +309,7 @@ void main() {
 
       final mobile = ModeResolver().resolve(
         _request(
-          preference: ModePreference.automatic,
+          preference: ModePreference.auto,
           capabilities: _capabilities(
             localCoordinator: true,
             localPlanner: true,
@@ -324,7 +324,7 @@ void main() {
       () {
         final result = ModeResolver().resolve(
           _request(
-            preference: ModePreference.automatic,
+            preference: ModePreference.auto,
             capabilities: _capabilities(
               localCoordinator: false,
               localPlanner: false,

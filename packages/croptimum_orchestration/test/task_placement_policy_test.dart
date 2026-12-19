@@ -6,9 +6,9 @@ final _now = DateTime.utc(2026, 12, 16, 10);
 const _op = OperationId('weather.forecast');
 
 void main() {
-  group('PlacementPolicy candidate selection', () {
+  group('TaskPlacementPolicy candidate selection', () {
     test('selects the lowest normalized feasible cost deterministically', () {
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(
           candidates: [_local('z-local'), _cloud('a-cloud')],
           turn: _hybridTurn(),
@@ -34,7 +34,7 @@ void main() {
         'b-cloud',
         latency: const Duration(seconds: 2),
       );
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(
           candidates: [_cloud('b-cloud'), _cloud('a-cloud')],
           turn: _hybridTurn(),
@@ -53,7 +53,7 @@ void main() {
     test(
       'keeps a previous feasible implementation within the hysteresis band',
       () {
-        final result = PlacementPolicy().select(
+        final result = TaskPlacementPolicy().select(
           _request(
             candidates: [_local('local'), _cloud('cloud')],
             turn: _hybridTurn(),
@@ -75,7 +75,7 @@ void main() {
     test(
       'does not retain a previous implementation outside the time window',
       () {
-        final result = PlacementPolicy().select(
+        final result = TaskPlacementPolicy().select(
           _request(
             candidates: [_local('local'), _cloud('cloud')],
             turn: _hybridTurn(),
@@ -94,7 +94,7 @@ void main() {
     test(
       'does not let hysteresis retain a candidate that fails a hard gate',
       () {
-        final result = PlacementPolicy().select(
+        final result = TaskPlacementPolicy().select(
           _request(
             candidates: [_local('local'), _cloud('cloud')],
             turn: _hybridTurn(),
@@ -108,9 +108,9 @@ void main() {
     );
   });
 
-  group('PlacementPolicy hard constraints', () {
+  group('TaskPlacementPolicy hard constraints', () {
     test('mobile mode never selects a cloud candidate', () {
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(candidates: [_cloud('cloud')]),
       );
       expect(result.status, PlacementStatus.unavailable);
@@ -118,7 +118,7 @@ void main() {
     });
 
     test('cloud-owned turns are left to the cloud coordinator', () {
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(
           candidates: [_local('local')],
           turn: _turn(mode: ExecutionMode.cloud),
@@ -150,7 +150,7 @@ void main() {
       'requires explicit permission for location, crop context and image',
       () {
         for (final privacy in ['location', 'crop_context', 'image']) {
-          final result = PlacementPolicy().select(
+          final result = TaskPlacementPolicy().select(
             _request(
               candidates: [_cloud('cloud')],
               requiredPrivacy: {privacy},
@@ -169,7 +169,7 @@ void main() {
     );
 
     test('fails closed for unknown cloud privacy classes', () {
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(
           candidates: [
             _candidate(
@@ -192,7 +192,7 @@ void main() {
     test(
       'rejects a candidate that does not accept required privacy classes',
       () {
-        final result = PlacementPolicy().select(
+        final result = TaskPlacementPolicy().select(
           _request(
             candidates: [
               _candidate('local', ExecutionSite.local, privacy: const {}),
@@ -209,7 +209,7 @@ void main() {
         {'networkConnected': false},
         {'networkAge': const Duration(seconds: 20)},
       ]) {
-        final result = PlacementPolicy().select(
+        final result = TaskPlacementPolicy().select(
           _request(
             candidates: [_cloud('cloud')],
             turn: _turn(
@@ -231,13 +231,13 @@ void main() {
         const Duration(seconds: 20),
         const Duration(seconds: -1),
       ]) {
-        final result = PlacementPolicy().select(
+        final result = TaskPlacementPolicy().select(
           _request(candidates: [_local('local')], resourceAge: age),
         );
         expect(result.status, PlacementStatus.wait);
         expect(result.reason, contains('resource observation'));
       }
-      final readiness = PlacementPolicy().select(
+      final readiness = TaskPlacementPolicy().select(
         _request(
           candidates: [_local('local')],
           availabilityAge: const Duration(seconds: 20),
@@ -245,7 +245,7 @@ void main() {
       );
       expect(readiness.status, PlacementStatus.wait);
       expect(readiness.reason, contains('readiness observation is stale'));
-      final estimate = PlacementPolicy().select(
+      final estimate = TaskPlacementPolicy().select(
         _request(
           candidates: [_local('local')],
           estimateAge: const Duration(seconds: 20),
@@ -258,11 +258,11 @@ void main() {
     test(
       'rejects missing, unavailable, and mismatched estimate/readiness records',
       () {
-        final missing = PlacementPolicy().select(
+        final missing = TaskPlacementPolicy().select(
           _request(candidates: [_local('local')], estimates: const {}),
         );
         expect(missing.reason, contains('no calibrated cost estimate'));
-        final unavailable = PlacementPolicy().select(
+        final unavailable = TaskPlacementPolicy().select(
           _request(candidates: [_local('local')], ready: false),
         );
         expect(unavailable.reason, contains('worker warming'));
@@ -270,7 +270,7 @@ void main() {
     );
 
     test('rejects incompatible operation, contract version, and locale', () {
-      final wrongOperation = PlacementPolicy().select(
+      final wrongOperation = TaskPlacementPolicy().select(
         _request(
           candidates: [
             _candidate(
@@ -282,7 +282,7 @@ void main() {
         ),
       );
       expect(wrongOperation.reason, contains('operation does not match'));
-      final wrongVersion = PlacementPolicy().select(
+      final wrongVersion = TaskPlacementPolicy().select(
         _request(
           candidates: [
             _candidate('bad', ExecutionSite.local, contractVersion: 2),
@@ -290,7 +290,7 @@ void main() {
         ),
       );
       expect(wrongVersion.reason, contains('contract version'));
-      final wrongLocale = PlacementPolicy().select(
+      final wrongLocale = TaskPlacementPolicy().select(
         _request(
           candidates: [
             _candidate('bad', ExecutionSite.local, locales: {'en'}),
@@ -304,7 +304,7 @@ void main() {
     test(
       'rejects over-quality-loss estimates and conservative deadline misses',
       () {
-        final quality = PlacementPolicy().select(
+        final quality = TaskPlacementPolicy().select(
           _request(
             candidates: [_local('local')],
             maximumQualityLoss: 0.1,
@@ -312,7 +312,7 @@ void main() {
           ),
         );
         expect(quality.reason, contains('quality loss'));
-        final deadline = PlacementPolicy().select(
+        final deadline = TaskPlacementPolicy().select(
           _request(
             candidates: [_local('local')],
             estimates: {
@@ -330,19 +330,19 @@ void main() {
     test(
       'enforces current memory, memory budget, transfer budget, and attempts',
       () {
-        final noMemory = PlacementPolicy().select(
+        final noMemory = TaskPlacementPolicy().select(
           _request(candidates: [_local('local')], availableMemory: 10),
         );
         expect(noMemory.reason, contains('currently available memory'));
-        final noBudgetMemory = PlacementPolicy().select(
+        final noBudgetMemory = TaskPlacementPolicy().select(
           _request(candidates: [_local('local')], remainingMemory: 10),
         );
         expect(noBudgetMemory.reason, contains('remaining turn budget'));
-        final noTransfer = PlacementPolicy().select(
+        final noTransfer = TaskPlacementPolicy().select(
           _request(candidates: [_local('local')], remainingTransfer: 1),
         );
         expect(noTransfer.reason, contains('remaining data budget'));
-        final noAttempts = PlacementPolicy().select(
+        final noAttempts = TaskPlacementPolicy().select(
           _request(candidates: [_local('local')], remainingAttempts: 0),
         );
         expect(noAttempts.reason, contains('no execution attempts'));
@@ -351,7 +351,7 @@ void main() {
 
     test('waits before local work during severe or critical thermal state', () {
       for (final thermal in [ThermalState.severe, ThermalState.critical]) {
-        final result = PlacementPolicy().select(
+        final result = TaskPlacementPolicy().select(
           _request(candidates: [_local('local')], thermalState: thermal),
         );
         expect(result.status, PlacementStatus.wait);
@@ -362,7 +362,7 @@ void main() {
     test('returns wait when all candidates are temporarily unavailable', () {
       // The policy reports an unavailable snapshot; the request provider may
       // map that transient reason to a wait decision when conditions can change.
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(candidates: [_local('local')], ready: false),
       );
       expect(result.status, PlacementStatus.wait);
@@ -372,7 +372,7 @@ void main() {
     test(
       'rejects duplicate implementation registrations deterministically',
       () {
-        final result = PlacementPolicy().select(
+        final result = TaskPlacementPolicy().select(
           _request(candidates: [_local('local'), _local('local')]),
         );
         expect(result.status, PlacementStatus.selected);
@@ -381,11 +381,11 @@ void main() {
     );
   });
 
-  group('PlacementPolicy scoring basis', () {
+  group('TaskPlacementPolicy scoring basis', () {
     test('a candidate missing an energy estimate does not beat one that reports it', () {
       // Both have identical latency/transfer. Previously the candidate
       // without energy was scored on fewer terms and won on the average.
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(
           candidates: [_local('z-local'), _local('a-local')],
           estimates: {
@@ -404,7 +404,7 @@ void main() {
     });
 
     test('uses the energy term when every feasible candidate reports it', () {
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(
           candidates: [_local('a-local'), _local('b-local')],
           estimates: {
@@ -419,7 +419,7 @@ void main() {
     test(
       'uses the failure-rate term when every feasible candidate reports it',
       () {
-        final result = PlacementPolicy().select(
+        final result = TaskPlacementPolicy().select(
           _request(
             candidates: [_local('a-local'), _local('b-local')],
             estimates: {
@@ -433,7 +433,7 @@ void main() {
     );
 
     test('an infeasible candidate does not change the scoring basis', () {
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(
           candidates: [_local('a-local'), _local('b-local'), _local('c-stale')],
           estimates: {
@@ -448,11 +448,11 @@ void main() {
     });
   });
 
-  group('PlacementPolicy infeasibility reasons', () {
+  group('TaskPlacementPolicy infeasibility reasons', () {
     test('a privacy-policy reason that mentions "stale" is not waitable', () {
       // Previously matched by substring, so a class name containing "stale"
       // turned a permanent policy failure into a wait.
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(
           candidates: [
             _candidate(
@@ -471,14 +471,14 @@ void main() {
     });
 
     test('keeps the diagnostic message texts', () {
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(candidates: [_local('local')], ready: false),
       );
       expect(
         result.reason,
         'local: implementation is not ready: worker warming',
       );
-      final locale = PlacementPolicy().select(
+      final locale = TaskPlacementPolicy().select(
         _request(
           candidates: [
             _candidate('loc', ExecutionSite.local, locales: const {'en'}),
@@ -493,7 +493,7 @@ void main() {
     });
 
     test('waits only when every rejected candidate is waitable', () {
-      final result = PlacementPolicy().select(
+      final result = TaskPlacementPolicy().select(
         _request(
           candidates: [
             _local('busy'),
@@ -515,7 +515,7 @@ void main() {
         final request = _request(candidates: [candidate]);
         final resolver = _FakeImplementationResolver({'local': candidate});
         final coordinator = PolicyTaskPlacementCoordinator(
-          policy: PlacementPolicy(),
+          policy: TaskPlacementPolicy(),
           requestProvider: _FakePlacementRequestProvider(request),
           implementationResolver: resolver,
         );
@@ -547,7 +547,7 @@ void main() {
           acceptedResults: const {},
         );
         final coordinator = PolicyTaskPlacementCoordinator(
-          policy: PlacementPolicy(),
+          policy: TaskPlacementPolicy(),
           requestProvider: _FakePlacementRequestProvider(request),
           implementationResolver: _FakeImplementationResolver(const {}),
         );

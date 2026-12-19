@@ -289,7 +289,7 @@ void main() {
     test(
       'rejects a worker reply whose correlation belongs to another attempt',
       () async {
-        runner.mutateResult = (request, result) => TaskResult(
+        runner.mutateResult = (request, result) => TaskOutcome(
           correlation: TaskCorrelation(
             turnId: result.correlation.turnId,
             revision: result.correlation.revision + 1,
@@ -336,7 +336,7 @@ void main() {
     test(
       'rejects a result with wrong output type or consumed input version',
       () async {
-        runner.mutateResult = (request, result) => TaskResult(
+        runner.mutateResult = (request, result) => TaskOutcome(
           correlation: result.correlation,
           status: result.status,
           payload: TypedValue(type: const ValueType('WrongType'), value: 'bad'),
@@ -817,7 +817,7 @@ void main() {
 class _FakeStateStore implements WorkflowStateStore {
   ValidatedPlan? _plan;
   final Map<String, TaskRecordSnapshot> _records = {};
-  final Map<String, TaskResult> _results = {};
+  final Map<String, TaskOutcome> _results = {};
   final Map<String, ConsumedInputVersion> _currentInputVersions = {};
   TurnOutcome? _outcome;
   int _sequence = 0;
@@ -1096,7 +1096,7 @@ class _FakePlacement implements TaskPlacementCoordinator {
   final Map<String, ImplementationDescriptor> _implementations = {};
 
   @override
-  Future<PlacementDecision> place(
+  Future<TaskPlacementDecision> place(
     ValidatedTask task,
     WorkflowSnapshot snapshot,
   ) async {
@@ -1112,14 +1112,14 @@ class _FakePlacement implements TaskPlacementCoordinator {
         implementationVersion: '1.0',
       );
       placementByTask[task.id] = id;
-      return PlacementDecision(
+      return TaskPlacementDecision(
         status: PlacementStatus.selected,
         implementationId: id,
         site: ExecutionSite.cloud,
       );
     }
     if (waitTaskIds.contains(task.id)) {
-      return PlacementDecision(
+      return TaskPlacementDecision(
         status: PlacementStatus.wait,
         reason: 'Waiting for local resources.',
         retryWhenConditionsChange: true,
@@ -1134,7 +1134,7 @@ class _FakePlacement implements TaskPlacementCoordinator {
       contractVersion: catalog.operation(task.operationId)!.contractVersion,
       implementationVersion: '1.0',
     );
-    return PlacementDecision(
+    return TaskPlacementDecision(
       status: PlacementStatus.selected,
       implementationId: id,
       site: ExecutionSite.local,
@@ -1189,7 +1189,7 @@ class _FakeRunner implements TaskRunner {
   final completedTaskIds = <String>[];
   final locales = <String>[];
   final attempts = <String, int>{};
-  TaskResult Function(TaskRequest, TaskResult)? mutateResult;
+  TaskOutcome Function(TaskInvocation, TaskOutcome)? mutateResult;
   TaskFailure? Function(String, int)? failureForTask;
   bool waitForCancellation = false;
   bool neverComplete = false;
@@ -1204,7 +1204,7 @@ class _FakeRunner implements TaskRunner {
       (_started[taskId] ??= Completer<void>()).future;
 
   @override
-  Future<TaskResult> run(TaskRequest request) async {
+  Future<TaskOutcome> run(TaskInvocation request) async {
     final taskId = request.correlation.taskId;
     _active++;
     if (_active > maxConcurrent) maxConcurrent = _active;
@@ -1221,12 +1221,12 @@ class _FakeRunner implements TaskRunner {
     final gate = gates[taskId];
     if (gate != null) await gate;
     if (neverComplete) {
-      return Completer<TaskResult>().future;
+      return Completer<TaskOutcome>().future;
     }
     if (waitForCancellation) {
       await request.cancellation;
       _active--;
-      return TaskResult(
+      return TaskOutcome(
         correlation: request.correlation,
         status: TaskResultStatus.cancelled,
         failure: const TaskFailure(
@@ -1242,7 +1242,7 @@ class _FakeRunner implements TaskRunner {
     final failure = failureForTask?.call(taskId, request.correlation.attempt);
     if (failure != null) {
       _active--;
-      return TaskResult(
+      return TaskOutcome(
         correlation: request.correlation,
         status: TaskResultStatus.failed,
         failure: failure,
@@ -1252,7 +1252,7 @@ class _FakeRunner implements TaskRunner {
       );
     }
     final operation = catalog.operation(request.correlation.operationId)!;
-    var result = TaskResult(
+    var result = TaskOutcome(
       correlation: request.correlation,
       status: TaskResultStatus.succeeded,
       payload: TypedValue(type: operation.outputType, value: 'result:$taskId'),

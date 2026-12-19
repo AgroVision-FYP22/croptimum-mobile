@@ -1,7 +1,7 @@
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import '../workflow_executor/workflow_executor.dart';
-import 'placement_policy.dart';
+import 'task_placement_policy.dart';
 
 /// Assembles current registry, resource, network and estimate snapshots for a
 /// validated task. Implementations belong to the app composition/runtime.
@@ -25,12 +25,12 @@ class PolicyTaskPlacementCoordinator implements TaskPlacementCoordinator {
     required this.implementationResolver,
   });
 
-  final PlacementPolicy policy;
+  final TaskPlacementPolicy policy;
   final PlacementRequestProvider requestProvider;
   final PlacementImplementationResolver implementationResolver;
 
   @override
-  Future<PlacementDecision> place(
+  Future<TaskPlacementDecision> place(
     ValidatedTask task,
     WorkflowSnapshot snapshot,
   ) async {

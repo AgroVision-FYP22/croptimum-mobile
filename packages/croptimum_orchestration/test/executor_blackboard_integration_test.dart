@@ -304,11 +304,11 @@ Map<String, ConsumedInputVersion> _inputs(int dateVersion) => {
   'topic': ConsumedInputVersion(key: 'topic', version: 1, digest: 'topic-v1'),
 };
 
-TaskResult _failure(
-  TaskRequest request,
+TaskOutcome _failure(
+  TaskInvocation request,
   TaskFailureCode code, {
   required bool retryable,
-}) => TaskResult(
+}) => TaskOutcome(
   correlation: request.correlation,
   status: TaskResultStatus.failed,
   reads: request.reads,
@@ -323,13 +323,13 @@ class _Placement implements TaskPlacementCoordinator {
   final Map<String, Object> errorFor;
 
   @override
-  Future<PlacementDecision> place(
+  Future<TaskPlacementDecision> place(
     ValidatedTask task,
     WorkflowSnapshot snapshot,
   ) async {
     final error = errorFor[task.id];
     if (error != null) throw error;
-    return PlacementDecision(
+    return TaskPlacementDecision(
       status: PlacementStatus.selected,
       implementationId: 'impl-${task.id}',
       site: ExecutionSite.local,
@@ -395,7 +395,7 @@ class _Resolver implements TaskInputResolver {
 }
 
 class _Runner implements TaskRunner {
-  Future<TaskResult?> Function(TaskRequest request)? behaviour;
+  Future<TaskOutcome?> Function(TaskInvocation request)? behaviour;
   final runs = <String>[];
   final completed = <String>[];
   final startTimes = <String, List<DateTime>>{};
@@ -405,7 +405,7 @@ class _Runner implements TaskRunner {
       (_started['$taskId@$revision'] ??= Completer<void>()).future;
 
   @override
-  Future<TaskResult> run(TaskRequest request) async {
+  Future<TaskOutcome> run(TaskInvocation request) async {
     final id = request.correlation.taskId;
     final revision = request.correlation.revision;
     runs.add('$id@$revision');
@@ -426,7 +426,7 @@ class _Runner implements TaskRunner {
       ),
     ).operation(request.correlation.operationId)!;
     completed.add(id);
-    return TaskResult(
+    return TaskOutcome(
       correlation: request.correlation,
       status: TaskResultStatus.succeeded,
       payload: TypedValue(type: operation.outputType, value: 'result:$id'),

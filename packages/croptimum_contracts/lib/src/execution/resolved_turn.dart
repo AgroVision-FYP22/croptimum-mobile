@@ -1,6 +1,12 @@
-import 'execution_mode.dart';
+import 'execution_site.dart';
+import 'mode_preference.dart';
 
-enum ModePreference { mobile, hybrid, cloud, automatic }
+// Main's wire enums are the canonical definitions; re-exported for the
+// workflow-layer contracts that already import this library.
+export 'execution_site.dart';
+export 'mode_preference.dart';
+
+import 'execution_mode.dart';
 
 class TurnRequestProfile {
   const TurnRequestProfile({
@@ -81,7 +87,6 @@ class ModeResolutionRequest {
 }
 
 /// A physical site at which an operation implementation can execute.
-enum ExecutionSite { local, cloud }
 
 /// The coordinator that owns a turn's lifecycle.
 enum TurnCoordinator { mobile, cloud }

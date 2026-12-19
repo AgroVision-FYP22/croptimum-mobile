@@ -1,0 +1,16 @@
+{
+  "takenAt": "2026-12-14T10:00:00.000Z",
+  "batteryLevel": 0.42,
+  "charging": false,
+  "batterySaver": true,
+  "thermal": "moderate",
+  "thermalHeadroom": 0.8,
+  "availableMemoryBytes": 1500000000,
+  "lowMemory": false,
+  "link": "degraded",
+  "metered": true,
+  "rttMsEwma": 320.5,
+  "failureRateEwma": 0.05,
+  "upKbpsEstimate": 900.0,
+  "downKbpsEstimate": 4200.0
+}

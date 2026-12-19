@@ -6,7 +6,7 @@ import '../dependency_engine/dependency_engine.dart';
 import 'constants.dart';
 
 abstract interface class TaskPlacementCoordinator {
-  Future<PlacementDecision> place(
+  Future<TaskPlacementDecision> place(
     ValidatedTask task,
     WorkflowSnapshot snapshot,
   );
@@ -23,7 +23,7 @@ abstract interface class TaskInputResolver {
 }
 
 abstract interface class TaskRunner {
-  Future<TaskResult> run(TaskRequest request);
+  Future<TaskOutcome> run(TaskInvocation request);
 }
 
 abstract interface class RequestIdentityGenerator {
@@ -484,7 +484,7 @@ class WorkflowExecutor {
       );
       return null;
     }
-    PlacementDecision decision;
+    TaskPlacementDecision decision;
     try {
       decision = await placement.place(task, current);
     } on Exception {
@@ -614,7 +614,7 @@ class WorkflowExecutor {
         taskId: taskId,
         correlation: correlation,
         implementation: impl,
-        request: TaskRequest(
+        request: TaskInvocation(
           correlation: correlation,
           inputs: inputs.values,
           reads: inputs.reads,
@@ -907,10 +907,10 @@ class WorkflowExecutor {
     DateTime deadline,
     Completer<void> cancellation,
   ) async {
-    TaskResult result;
+    TaskOutcome result;
     try {
       result =
-          await Future.any<TaskResult>([
+          await Future.any<TaskOutcome>([
             taskRunner.run(claimed.request),
             cancellation.future.then(
               (_) => _failedResult(
@@ -1005,7 +1005,7 @@ class WorkflowExecutor {
   Future<void> _commitResult(
     ValidatedPlan plan,
     _ClaimedTask claimed,
-    TaskResult result,
+    TaskOutcome result,
     Completer<void> cancellation,
   ) async {
     Future<CommitTaskResultResponse> commitOnce() =>
@@ -1096,7 +1096,7 @@ class WorkflowExecutor {
   }
 
   String? _validateResult(
-    TaskResult result,
+    TaskOutcome result,
     _ClaimedTask claimed,
     ValidatedPlan plan,
     OperationCatalog turnCatalog,
@@ -1222,8 +1222,8 @@ class WorkflowExecutor {
     return null;
   }
 
-  TaskResult _failedResult(_ClaimedTask task, TaskFailure failure) =>
-      TaskResult(
+  TaskOutcome _failedResult(_ClaimedTask task, TaskFailure failure) =>
+      TaskOutcome(
         correlation: task.correlation,
         status: TaskResultStatus.failed,
         reads: task.request.reads,
@@ -1361,5 +1361,5 @@ class _ClaimedTask {
   final String taskId;
   final TaskCorrelation correlation;
   final ImplementationDescriptor implementation;
-  final TaskRequest request;
+  final TaskInvocation request;
 }
