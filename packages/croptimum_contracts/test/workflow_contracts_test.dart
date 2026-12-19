@@ -203,6 +203,43 @@ void main() {
       );
     });
   });
+  test('ConsumedInputVersion validates with ArgumentError, not assert', () {
+    expect(
+      () => ConsumedInputVersion(key: '', version: 1, digest: 'd'),
+      throwsArgumentError,
+    );
+    expect(
+      () => ConsumedInputVersion(key: 'k', version: 0, digest: 'd'),
+      throwsArgumentError,
+    );
+    expect(
+      () => ConsumedInputVersion(key: 'k', version: 1, digest: ''),
+      throwsArgumentError,
+    );
+    final valid = ConsumedInputVersion(key: 'k', version: 1, digest: 'd');
+    expect(valid.key, 'k');
+  });
+
+  test('TaskRecordSnapshot carries an optional retryAt', () {
+    final retryAt = DateTime.utc(2026, 12, 16, 10);
+    final record = TaskRecordSnapshot(
+      taskId: 'weather',
+      state: TaskState.waiting,
+      dependencies: const [],
+      consumedInputs: const [],
+      retryAt: retryAt,
+    );
+    expect(record.retryAt, retryAt);
+    expect(
+      TaskRecordSnapshot(
+        taskId: 'weather',
+        state: TaskState.pending,
+        dependencies: const [],
+        consumedInputs: const [],
+      ).retryAt,
+      isNull,
+    );
+  });
 }
 
 ResolvedTurn _mobileTurn({int revision = 1}) => ResolvedTurn(

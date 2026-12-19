@@ -86,7 +86,7 @@ void main() {
         final diseaseResult = succeededResult(
           previousPlan,
           'disease',
-          reads: const [
+          reads: [
             ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
             ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
           ],
@@ -111,15 +111,15 @@ void main() {
       final previousPlan = validatedPlan();
       final nextPlan = validatedPlan(revision: 2);
       final weatherReads = [
-        const ConsumedInputVersion(key: 'date', version: 1, digest: 'd1'),
+        ConsumedInputVersion(key: 'date', version: 1, digest: 'd1'),
       ];
       final soilReads = [
-        const ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
-        const ConsumedInputVersion(key: 'weather', version: 1, digest: 'w1'),
+        ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
+        ConsumedInputVersion(key: 'weather', version: 1, digest: 'w1'),
       ];
       final diseaseReads = [
-        const ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
-        const ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
+        ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
+        ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
       ];
       final snapshot = snapshotFor(
         previousPlan,
@@ -150,7 +150,7 @@ void main() {
             previousSnapshot: snapshot,
             previousTurn: previousPlan.turn,
             changedInputSlots: const {'date', 'crop'},
-            currentInputVersions: const {
+            currentInputVersions: {
               'crop': ConsumedInputVersion(
                 key: 'crop',
                 version: 1,
@@ -176,8 +176,8 @@ void main() {
         final previousPlan = validatedPlan();
         final nextPlan = validatedPlan(revision: 2);
         final reads = [
-          const ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
-          const ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
+          ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
+          ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
         ];
         final snapshot = snapshotFor(
           previousPlan,
@@ -195,7 +195,7 @@ void main() {
           previousSnapshot: snapshot,
           previousTurn: previousPlan.turn,
           changedInputSlots: const {'date'},
-          currentInputVersions: const {
+          currentInputVersions: {
             'crop': ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
             'topic': ConsumedInputVersion(
               key: 'topic',
@@ -209,7 +209,7 @@ void main() {
           previousSnapshot: snapshot,
           previousTurn: previousPlan.turn,
           changedInputSlots: const {'date'},
-          currentInputVersions: const {
+          currentInputVersions: {
             'crop': ConsumedInputVersion(key: 'crop', version: 2, digest: 'c2'),
             'topic': ConsumedInputVersion(
               key: 'topic',
@@ -232,7 +232,7 @@ void main() {
       final base = succeededResult(
         previousPlan,
         'disease',
-        reads: const [
+        reads: [
           ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
           ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
         ],
@@ -274,7 +274,7 @@ void main() {
             previousSnapshot: snapshot,
             previousTurn: previousPlan.turn,
             changedInputSlots: const {'date'},
-            currentInputVersions: const {
+            currentInputVersions: {
               'crop': ConsumedInputVersion(
                 key: 'crop',
                 version: 1,
@@ -291,6 +291,209 @@ void main() {
 
       expect(impact.reusableResults, isEmpty);
       expect(impact.rejectedResults['disease'], contains('evidence'));
+    });
+
+    test('a changed slot that no task consumes affects nothing and is not an error', () {
+      final previousPlan = validatedPlan();
+      final nextPlan = validatedPlan(revision: 2);
+      final snapshot = snapshotFor(
+        previousPlan,
+        states: const {
+          'weather': TaskState.succeeded,
+          'soil': TaskState.succeeded,
+          'disease': TaskState.succeeded,
+        },
+        results: {
+          'weather': succeededResult(
+            previousPlan,
+            'weather',
+            reads: [
+              ConsumedInputVersion(key: 'date', version: 1, digest: 'd1'),
+            ],
+          ),
+          'soil': succeededResult(
+            previousPlan,
+            'soil',
+            reads: [
+              ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
+              ConsumedInputVersion(key: 'weather', version: 1, digest: 'w1'),
+            ],
+          ),
+          'disease': succeededResult(
+            previousPlan,
+            'disease',
+            reads: [
+              ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
+              ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
+            ],
+          ),
+        },
+      );
+      final impact =
+          DependencyEngine(
+            plan: nextPlan,
+            catalog: catalogFor(nextPlan.turn),
+          ).analyzeCorrection(
+            previousSnapshot: snapshot,
+            previousTurn: previousPlan.turn,
+            changedInputSlots: const {'location'},
+            currentInputVersions: {
+              'date': ConsumedInputVersion(
+                key: 'date',
+                version: 1,
+                digest: 'd1',
+              ),
+              'crop': ConsumedInputVersion(
+                key: 'crop',
+                version: 1,
+                digest: 'c1',
+              ),
+              'topic': ConsumedInputVersion(
+                key: 'topic',
+                version: 1,
+                digest: 't1',
+              ),
+              'weather': ConsumedInputVersion(
+                key: 'weather',
+                version: 1,
+                digest: 'w1',
+              ),
+            },
+            now: DateTime.utc(2026, 12, 16),
+          );
+      expect(impact.affectedTaskIds, isEmpty);
+      expect(impact.reusableResults.keys, {'weather', 'soil', 'disease'});
+    });
+
+    test('reuses a result carried forward more than one revision deep', () {
+      final rev1 = validatedPlan();
+      final rev2 = validatedPlan(revision: 2);
+      final rev3 = validatedPlan(revision: 3);
+      // Revision 2 exposes disease's revision-1 result (carried forward).
+      final snapshot = snapshotFor(
+        rev2,
+        states: const {'disease': TaskState.succeeded},
+        results: {
+          'disease': succeededResult(
+            rev1,
+            'disease',
+            revision: 1,
+            reads: [
+              ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
+              ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
+            ],
+          ),
+        },
+      );
+      final impact =
+          DependencyEngine(
+            plan: rev3,
+            catalog: catalogFor(rev3.turn),
+          ).analyzeCorrection(
+            previousSnapshot: snapshot,
+            previousTurn: rev2.turn,
+            changedInputSlots: const {'date'},
+            currentInputVersions: {
+              'crop': ConsumedInputVersion(
+                key: 'crop',
+                version: 1,
+                digest: 'c1',
+              ),
+              'topic': ConsumedInputVersion(
+                key: 'topic',
+                version: 1,
+                digest: 't1',
+              ),
+            },
+            now: DateTime.utc(2026, 12, 16),
+          );
+      expect(impact.reusableResults.keys, contains('disease'));
+      expect(impact.rejectedResults.keys, isNot(contains('disease')));
+    });
+
+    test('rejects reuse when the result is not the one the previous revision exposes', () {
+      final rev1 = validatedPlan();
+      final rev2 = validatedPlan(revision: 2);
+      final rev3 = validatedPlan(revision: 3);
+      final reads = [
+        ConsumedInputVersion(key: 'crop', version: 1, digest: 'c1'),
+        ConsumedInputVersion(key: 'topic', version: 1, digest: 't1'),
+      ];
+      final base = snapshotFor(
+        rev2,
+        states: const {'disease': TaskState.succeeded},
+        results: {
+          'disease': succeededResult(
+            rev1,
+            'disease',
+            revision: 1,
+            reads: reads,
+          ),
+        },
+      );
+      // The record claims revision 2 produced the active result, but the
+      // accepted result is from revision 1: inconsistent lineage.
+      final snapshot = WorkflowSnapshot(
+        turnId: base.turnId,
+        revision: base.revision,
+        sequence: base.sequence,
+        tasks: [
+          for (final record in base.tasks)
+            TaskRecordSnapshot(
+              taskId: record.taskId,
+              state: record.state,
+              dependencies: record.dependencies,
+              consumedInputs: record.consumedInputs,
+              activeResultRevision: record.taskId == 'disease'
+                  ? 2
+                  : record.activeResultRevision,
+            ),
+        ],
+        acceptedResults: base.acceptedResults,
+      );
+      expect(
+        () => DependencyEngine(plan: rev3, catalog: catalogFor(rev3.turn))
+            .analyzeCorrection(
+              previousSnapshot: snapshot,
+              previousTurn: rev2.turn,
+              changedInputSlots: const {'date'},
+              currentInputVersions: {for (final r in reads) r.key: r},
+              now: DateTime.utc(2026, 12, 16),
+            ),
+        throwsArgumentError,
+        reason: 'inconsistent snapshots are a contract violation',
+      );
+    });
+
+    test('reports claimed and running tasks as in flight, never terminal', () {
+      final plan = validatedPlan();
+      final engine = DependencyEngine(
+        plan: plan,
+        catalog: catalogFor(plan.turn),
+      );
+      for (final state in [TaskState.dispatching, TaskState.running]) {
+        final assessment = engine.assess(
+          snapshotFor(
+            plan,
+            states: {'weather': TaskState.failed, 'disease': state},
+          ),
+        );
+        expect(assessment.inFlightTaskIds, ['disease']);
+        expect(assessment.readyTaskIds, isEmpty);
+        expect(assessment.isTerminal, isFalse);
+      }
+      final settled = engine.assess(
+        snapshotFor(
+          plan,
+          states: const {
+            'weather': TaskState.failed,
+            'disease': TaskState.succeeded,
+          },
+          results: {'disease': succeededResult(plan, 'disease')},
+        ),
+      );
+      expect(settled.inFlightTaskIds, isEmpty);
+      expect(settled.isTerminal, isTrue);
     });
   });
 }

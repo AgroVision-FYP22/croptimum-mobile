@@ -13,4 +13,7 @@ dependencies:
     path: ../croptimum_contracts
 
 dev_dependencies:
+  # Integration tests run the Executor against the real in-memory Blackboard.
+  croptimum_blackboard:
+    path: ../croptimum_blackboard
   test: ^1.26.2

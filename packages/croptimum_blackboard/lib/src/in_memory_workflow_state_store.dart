@@ -7,9 +7,16 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 /// is useful for app composition, deterministic tests and prototyping; state
 /// does not survive process restart and it is not a substitute for SQLite.
 class InMemoryWorkflowStateStore implements WorkflowStateStore {
+  /// [clock] is injectable so retry-time behaviour can be tested
+  /// deterministically; it defaults to [DateTime.now].
+  InMemoryWorkflowStateStore({DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
+
+  /// Request and invocation identifiers are tracked per turn (inside
+  /// [_StoredTurn]) so memory is bounded by live turns, not process lifetime.
   final Map<String, _StoredTurn> _turns = {};
-  final Set<String> _seenRequestIds = {};
-  final Set<String> _seenInvocationIds = {};
 
   @override
   Future<WorkflowSnapshot> start(StartTurnRequest request) async {
@@ -152,7 +159,8 @@ class InMemoryWorkflowStateStore implements WorkflowStateStore {
     ClaimTaskAttemptRequest request,
   ) async {
     final correlation = request.correlation;
-    final state = _findRevision(correlation.turnId, request.expectedRevision);
+    final turn = _turns[correlation.turnId];
+    final state = turn?.revisions[request.expectedRevision];
     if (state == null ||
         !_isHead(correlation.turnId, request.expectedRevision) ||
         request.expectedRevision != correlation.revision ||
@@ -172,6 +180,10 @@ class InMemoryWorkflowStateStore implements WorkflowStateStore {
         snapshotSequence: state.sequence,
       );
     }
+    final retryAt = record.retryAt;
+    if (retryAt != null && _clock().isBefore(retryAt)) {
+      return _claimNotReady(state, 'Task retry time has not been reached.');
+    }
     if (!_canClaim(record.state) ||
         !_dependenciesAccepted(record, state) ||
         !_taskOutputInputsAvailable(
@@ -185,8 +197,8 @@ class InMemoryWorkflowStateStore implements WorkflowStateStore {
         correlation.policyVersion != state.plan.turn.policyVersion ||
         !state.plan.turn.allowedSites.contains(correlation.site) ||
         correlation.attempt != record.attemptCount + 1 ||
-        _seenRequestIds.contains(correlation.requestId) ||
-        _seenInvocationIds.contains(correlation.invocationId)) {
+        turn!.seenRequestIds.contains(correlation.requestId) ||
+        turn.seenInvocationIds.contains(correlation.invocationId)) {
       return _claimNotReady(
         state,
         'Attempt identity or execution site is invalid.',
@@ -203,9 +215,10 @@ class InMemoryWorkflowStateStore implements WorkflowStateStore {
       ..consumedInputs = List.of(request.inputs)
       ..attemptCount = record.attemptCount + 1
       ..activeAttempt = correlation
+      ..retryAt = null
       ..blockedReason = null;
-    _seenRequestIds.add(correlation.requestId);
-    _seenInvocationIds.add(correlation.invocationId);
+    turn.seenRequestIds.add(correlation.requestId);
+    turn.seenInvocationIds.add(correlation.invocationId);
     state.sequence++;
     return ClaimTaskAttemptResponse(
       status: ClaimTaskAttemptStatus.claimed,
@@ -268,6 +281,7 @@ class InMemoryWorkflowStateStore implements WorkflowStateStore {
     record
       ..state = nextState
       ..activeAttempt = null
+      ..retryAt = request.retryAt
       ..blockedReason = request.failure.safeDetail ?? request.failure.code.name;
     state.sequence++;
     return _snapshot(state);
@@ -396,9 +410,15 @@ class InMemoryWorkflowStateStore implements WorkflowStateStore {
 
   @override
   Future<WorkflowSnapshot> cancelTurn(CancelTurnRequest request) async {
-    final state = _findRevision(request.turnId, request.revision);
+    var state = _findRevision(request.turnId, request.revision);
     if (state == null) return _throwUnknown(request.turnId, request.revision);
-    if (!_isHead(request.turnId, request.revision)) return _snapshot(state);
+    // A turn is one workflow across revisions, so cancelling any revision
+    // cancels the head revision (e.g. a Judge REVISE re-run opened meanwhile).
+    final turn = _turns[request.turnId]!;
+    final headRevision = turn.headRevision;
+    if (headRevision != request.revision) {
+      state = turn.revisions[headRevision]!;
+    }
     if (state.outcome?.status == TurnOutcomeStatus.cancelled) {
       return _snapshot(state);
     }
@@ -413,12 +433,13 @@ class InMemoryWorkflowStateStore implements WorkflowStateStore {
       record
         ..state = TaskState.cancelled
         ..activeAttempt = null
+        ..retryAt = null
         ..blockedReason = 'Turn cancelled.';
     }
     state
       ..outcome = TurnOutcome(
         turnId: request.turnId,
-        revision: request.revision,
+        revision: headRevision,
         status: TurnOutcomeStatus.cancelled,
         safeReason: 'Cancelled.',
       )
@@ -678,6 +699,8 @@ class _StoredTurn {
 
   int headRevision;
   final Map<int, _StoredRevision> revisions;
+  final Set<String> seenRequestIds = {};
+  final Set<String> seenInvocationIds = {};
 }
 
 class _StoredRevision {
@@ -719,6 +742,7 @@ class _TaskRecord {
   int? activeResultRevision;
   TaskCorrelation? activeAttempt;
   String? blockedReason;
+  DateTime? retryAt;
 
   TaskRecordSnapshot snapshot() => TaskRecordSnapshot(
     taskId: taskId,
@@ -729,5 +753,6 @@ class _TaskRecord {
     activeResultRevision: activeResultRevision,
     activeAttempt: activeAttempt,
     blockedReason: blockedReason,
+    retryAt: retryAt,
   );
 }

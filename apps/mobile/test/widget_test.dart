@@ -1,4 +1,5 @@
 import 'package:croptimum_mobile/app/croptimum_app.dart';
+import 'package:croptimum_mobile/features/home/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,25 @@ void main() {
       find.text('Offline pest analysis is unavailable on this device.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('hides the simulator tile when no simulator is offered', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: HomeScreen(openPest: () => const SizedBox())),
+    );
+
+    expect(find.text('Orchestrator simulator'), findsNothing);
+    expect(find.text('Pest analysis'), findsOneWidget);
+  });
+
+  testWidgets('offers the simulator tile in non-release builds', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CroptimumApp());
+
+    expect(find.text('Orchestrator simulator'), findsOneWidget);
   });
 
   testWidgets('opens and runs the orchestrator simulator', (tester) async {

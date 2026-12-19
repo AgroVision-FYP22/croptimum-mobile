@@ -4,7 +4,7 @@ Use versioned inputs and a reverse dependency index for the first version. `Depe
 
 ## Track inputs and readiness
 
-Build the reverse index from the validated plan. Map each declared input source, such as a turn field or a task result, to the tasks that consume it. At dispatch, record the bound source and version for each declared input alongside the attempt and returned result. Keep operation inputs narrow so changes to unrelated turn context leave the task reusable. `analyzeCorrection` treats supplied changed slot names as authoritative and does not infer semantic equivalence from changed values.
+Build the reverse index from the validated plan. Map each declared input source, such as a turn field or a task result, to the tasks that consume it. At dispatch, record the bound source and version for each declared input alongside the attempt and returned result. Keep operation inputs narrow so changes to unrelated turn context leave the task reusable. `analyzeCorrection` treats supplied changed slot names as authoritative and does not infer semantic equivalence from changed values. A changed slot that no task consumes affects nothing and is not an error. `assess` reports `dispatching`/`running` tasks as in flight (`inFlightTaskIds`), which are neither ready nor settled. A carried-forward result keeps the revision that produced it, so reuse chains across successive corrections as long as the previous revision still exposes that result for the task.
 
 Expose a read-only view of the remaining graph, ready tasks and fixed running or completed work for placement. Determine readiness from the operation's declared input contract.
 

@@ -381,6 +381,132 @@ void main() {
     );
   });
 
+  group('PlacementPolicy scoring basis', () {
+    test('a candidate missing an energy estimate does not beat one that reports it', () {
+      // Both have identical latency/transfer. Previously the candidate
+      // without energy was scored on fewer terms and won on the average.
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [_local('z-local'), _local('a-local')],
+          estimates: {
+            'z-local': _estimate('z-local', energy: null, failureRate: null),
+            'a-local': _estimate(
+              'a-local',
+              energy: 900000000,
+              failureRate: 0.9,
+            ),
+          },
+        ),
+      );
+      // Energy and failure terms are dropped for both, so scores tie and the
+      // stable implementation-ID order decides.
+      expect(result.implementationId, 'a-local');
+    });
+
+    test('uses the energy term when every feasible candidate reports it', () {
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [_local('a-local'), _local('b-local')],
+          estimates: {
+            'a-local': _estimate('a-local', energy: 900000000),
+            'b-local': _estimate('b-local', energy: 1000),
+          },
+        ),
+      );
+      expect(result.implementationId, 'b-local');
+    });
+
+    test(
+      'uses the failure-rate term when every feasible candidate reports it',
+      () {
+        final result = PlacementPolicy().select(
+          _request(
+            candidates: [_local('a-local'), _local('b-local')],
+            estimates: {
+              'a-local': _estimate('a-local', failureRate: 0.8),
+              'b-local': _estimate('b-local', failureRate: 0.01),
+            },
+          ),
+        );
+        expect(result.implementationId, 'b-local');
+      },
+    );
+
+    test('an infeasible candidate does not change the scoring basis', () {
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [_local('a-local'), _local('b-local'), _local('c-stale')],
+          estimates: {
+            'a-local': _estimate('a-local', energy: 900000000),
+            'b-local': _estimate('b-local', energy: 1000),
+            // Infeasible (too much memory) and missing energy.
+            'c-stale': _estimate('c-stale', energy: null, memory: 100000),
+          },
+        ),
+      );
+      expect(result.implementationId, 'b-local');
+    });
+  });
+
+  group('PlacementPolicy infeasibility reasons', () {
+    test('a privacy-policy reason that mentions "stale" is not waitable', () {
+      // Previously matched by substring, so a class name containing "stale"
+      // turned a permanent policy failure into a wait.
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [
+            _candidate(
+              'cloud',
+              ExecutionSite.cloud,
+              privacy: const {'stale_data'},
+            ),
+          ],
+          requiredPrivacy: {'stale_data'},
+          turn: _hybridTurn(),
+        ),
+      );
+      expect(result.status, PlacementStatus.unavailable);
+      expect(result.retryWhenConditionsChange, isFalse);
+      expect(result.reason, contains('cloud sharing policy is undefined'));
+    });
+
+    test('keeps the diagnostic message texts', () {
+      final result = PlacementPolicy().select(
+        _request(candidates: [_local('local')], ready: false),
+      );
+      expect(
+        result.reason,
+        'local: implementation is not ready: worker warming',
+      );
+      final locale = PlacementPolicy().select(
+        _request(
+          candidates: [
+            _candidate('loc', ExecutionSite.local, locales: const {'en'}),
+          ],
+          locale: 'si-LK',
+        ),
+      );
+      expect(
+        locale.reason,
+        'loc: implementation does not support locale si-LK',
+      );
+    });
+
+    test('waits only when every rejected candidate is waitable', () {
+      final result = PlacementPolicy().select(
+        _request(
+          candidates: [
+            _local('busy'),
+            _candidate('wrong-locale', ExecutionSite.local, locales: {'en'}),
+          ],
+          ready: false,
+          locale: 'si-LK',
+        ),
+      );
+      expect(result.status, PlacementStatus.unavailable);
+    });
+  });
+
   group('PolicyTaskPlacementCoordinator', () {
     test(
       'builds the decision through the policy and resolves selected workers',

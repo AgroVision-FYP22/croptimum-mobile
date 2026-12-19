@@ -112,7 +112,7 @@ void main() {
   test('rejects stale input reads and stale attempt responses', () async {
     final started = await store.start(_startRequest(plan, versions));
     final badReads = [
-      const ConsumedInputVersion(key: 'date', version: 1, digest: 'old-date'),
+      ConsumedInputVersion(key: 'date', version: 1, digest: 'old-date'),
     ];
     final rejectedClaim = await store.claimTaskAttempt(
       _claim(plan, 'weather', sequence: started.sequence, reads: badReads),
@@ -300,7 +300,7 @@ void main() {
           result: result,
         ),
       );
-      final changedCrop = const ConsumedInputVersion(
+      final changedCrop = ConsumedInputVersion(
         key: 'crop',
         version: 2,
         digest: 'crop-v2',
@@ -402,6 +402,159 @@ void main() {
       expect(replay.snapshotSequence, completed.snapshotSequence);
     },
   );
+
+  group('retry timing', () {
+    test('persists retryAt and refuses to claim before it passes', () async {
+      var now = DateTime.utc(2026, 12, 16, 10);
+      store = InMemoryWorkflowStateStore(clock: () => now);
+      final started = await store.start(_startRequest(plan, versions));
+      final reads = [versions['date']!];
+      final claim = await store.claimTaskAttempt(
+        _claim(plan, 'weather', sequence: started.sequence, reads: reads),
+      );
+      final retryAt = now.add(const Duration(seconds: 5));
+      final failed = await store.recordTaskFailure(
+        RecordTaskFailureRequest(
+          expectedRevision: 1,
+          expectedSnapshotSequence: claim.snapshotSequence,
+          correlation: _correlation(plan, 'weather'),
+          failure: const TaskFailure(
+            code: TaskFailureCode.network,
+            retryable: true,
+          ),
+          retryAt: retryAt,
+        ),
+      );
+      final record = failed.tasks.firstWhere((t) => t.taskId == 'weather');
+      expect(record.state, TaskState.waiting);
+      expect(record.retryAt, retryAt);
+
+      now = retryAt.subtract(const Duration(milliseconds: 1));
+      final early = await store.claimTaskAttempt(
+        _claim(
+          plan,
+          'weather',
+          attempt: 2,
+          sequence: failed.sequence,
+          reads: reads,
+        ),
+      );
+      expect(early.status, ClaimTaskAttemptStatus.notReady);
+
+      now = retryAt;
+      final onTime = await store.claimTaskAttempt(
+        _claim(
+          plan,
+          'weather',
+          attempt: 2,
+          sequence: failed.sequence,
+          reads: reads,
+        ),
+      );
+      expect(onTime.status, ClaimTaskAttemptStatus.claimed);
+      final claimed = await store.readSnapshot('turn-1', 1);
+      expect(
+        claimed.tasks.firstWhere((t) => t.taskId == 'weather').retryAt,
+        isNull,
+        reason: 'retryAt is cleared once the task is claimed again',
+      );
+    });
+  });
+
+  group('turn-scoped state', () {
+    test('cancelling an earlier revision cancels the head revision', () async {
+      final first = await store.start(_startRequest(plan, versions));
+      final nextPlan = _plan(2);
+      await store.startRevision(
+        StartRevisionRequest(
+          nextTurn: _startRequest(nextPlan, versions),
+          expectedTurnId: 'turn-1',
+          expectedPreviousRevision: 1,
+          currentInputVersions: first.currentInputVersions,
+          affectedTaskIds: {for (final task in nextPlan.tasks) task.id},
+          reusableResults: const {},
+          invalidatedResultReasons: const {},
+        ),
+      );
+
+      final cancelled = await store.cancelTurn(
+        const CancelTurnRequest(turnId: 'turn-1', revision: 1),
+      );
+
+      expect(cancelled.revision, 2);
+      expect(cancelled.outcome?.status, TurnOutcomeStatus.cancelled);
+      expect(cancelled.outcome?.revision, 2);
+      expect(
+        cancelled.tasks.every((task) => task.state == TaskState.cancelled),
+        isTrue,
+      );
+      final old = await store.readSnapshot('turn-1', 1);
+      expect(
+        old.outcome,
+        isNull,
+        reason: 'the superseded revision is untouched',
+      );
+      await expectLater(
+        store.cancelTurn(
+          const CancelTurnRequest(turnId: 'turn-1', revision: 9),
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('request and invocation ids are scoped to their own turn', () async {
+      await store.start(_startRequest(plan, versions));
+      final otherPlan = _plan(1, turnId: 'turn-2');
+      await store.start(_startRequest(otherPlan, versions));
+      final reads = [versions['date']!];
+
+      final a = await store.claimTaskAttempt(
+        _claim(plan, 'weather', sequence: 0, reads: reads),
+      );
+      // Same request/invocation ids in a different turn are not duplicates.
+      final b = await store.claimTaskAttempt(
+        _claim(otherPlan, 'weather', sequence: 0, reads: reads),
+      );
+      expect(a.status, ClaimTaskAttemptStatus.claimed);
+      expect(b.status, ClaimTaskAttemptStatus.claimed);
+
+      // Within one turn a reused request id is still refused.
+      await store.recordTaskFailure(
+        RecordTaskFailureRequest(
+          expectedRevision: 1,
+          expectedSnapshotSequence: a.snapshotSequence,
+          correlation: _correlation(plan, 'weather'),
+          failure: const TaskFailure(
+            code: TaskFailureCode.network,
+            retryable: true,
+          ),
+          retryAt: DateTime.utc(2000),
+        ),
+      );
+      final replay = await store.claimTaskAttempt(
+        ClaimTaskAttemptRequest(
+          expectedRevision: 1,
+          expectedSnapshotSequence: 2,
+          correlation: TaskCorrelation(
+            turnId: 'turn-1',
+            revision: 1,
+            taskId: 'weather',
+            invocationId: 'weather-invocation-2',
+            requestId: 'weather-request-1',
+            attempt: 2,
+            operationId: const OperationId('weather.forecast'),
+            implementationId: 'local-worker',
+            site: ExecutionSite.local,
+            inputDigest: 'inputs-weather-2',
+            contractVersion: 1,
+            policyVersion: 'policy-1',
+          ),
+          inputs: reads,
+        ),
+      );
+      expect(replay.status, ClaimTaskAttemptStatus.notReady);
+    });
+  });
 }
 
 StartTurnRequest _startRequest(
@@ -415,7 +568,7 @@ StartTurnRequest _startRequest(
   initialInputVersions: versions,
 );
 
-Map<String, ConsumedInputVersion> _turnVersions() => const {
+Map<String, ConsumedInputVersion> _turnVersions() => {
   'date': ConsumedInputVersion(key: 'date', version: 1, digest: 'date-v1'),
   'crop': ConsumedInputVersion(key: 'crop', version: 1, digest: 'crop-v1'),
   'topic': ConsumedInputVersion(key: 'topic', version: 1, digest: 'topic-v1'),
@@ -489,9 +642,9 @@ TaskResult _result(
   );
 }
 
-ValidatedPlan _plan(int revision) {
+ValidatedPlan _plan(int revision, {String turnId = 'turn-1'}) {
   final turn = ResolvedTurn(
-    turnId: 'turn-1',
+    turnId: turnId,
     revision: revision,
     mode: ExecutionMode.mobile,
     coordinator: TurnCoordinator.mobile,

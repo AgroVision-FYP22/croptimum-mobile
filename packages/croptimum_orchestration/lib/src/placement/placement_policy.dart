@@ -66,24 +66,49 @@ class PlacementPolicy {
     }
 
     final ids = <String>{};
-    final feasible = <_ScoredCandidate>[];
+    final feasibleCandidates = <_FeasibleCandidate>[];
     final rejected = <String>[];
     final waitable = <bool>[];
     for (final candidate in request.candidates) {
       if (!ids.add(candidate.implementationId)) {
-        rejected.add('${candidate.implementationId}: duplicate registry entry');
-        waitable.add(false);
+        rejected.add(
+          '${candidate.implementationId}: '
+          '${_Infeasibility.duplicateRegistryEntry.message}',
+        );
+        waitable.add(_Infeasibility.duplicateRegistryEntry.waitable);
         continue;
       }
       final reason = _infeasibility(request, candidate);
       if (reason != null) {
-        rejected.add('${candidate.implementationId}: $reason');
-        waitable.add(_isWaitable(reason));
+        rejected.add('${candidate.implementationId}: ${reason.message}');
+        waitable.add(reason.reason.waitable);
         continue;
       }
       final estimate = request.estimates[candidate.implementationId]!;
-      feasible.add(_ScoredCandidate(candidate, estimate, _score(estimate)));
+      feasibleCandidates.add(_FeasibleCandidate(candidate, estimate));
     }
+    // Score every feasible candidate of this decision on one basis: an
+    // optional term (energy, failure rate) counts only if EVERY feasible
+    // candidate reports it. Otherwise a candidate that omits an estimate would
+    // be scored on fewer terms and could look better than one that reports it.
+    final useEnergy = feasibleCandidates.every(
+      (candidate) => candidate.estimate.estimatedEnergyMicrojoules != null,
+    );
+    final useFailureRate = feasibleCandidates.every(
+      (candidate) => candidate.estimate.failureRate != null,
+    );
+    final feasible = [
+      for (final candidate in feasibleCandidates)
+        _ScoredCandidate(
+          candidate.implementation,
+          candidate.estimate,
+          _score(
+            candidate.estimate,
+            useEnergy: useEnergy,
+            useFailureRate: useFailureRate,
+          ),
+        ),
+    ];
 
     if (feasible.isEmpty) {
       final reason = rejected.isEmpty
@@ -130,25 +155,25 @@ class PlacementPolicy {
     );
   }
 
-  String? _infeasibility(
+  _InfeasibleCandidate? _infeasibility(
     PlacementRequest request,
     ImplementationDescriptor candidate,
   ) {
     if (candidate.operationId != request.task.operationId) {
-      return 'operation does not match the validated task';
+      return const _InfeasibleCandidate(_Infeasibility.operationMismatch);
     }
     if (candidate.contractVersion != request.contractVersion) {
-      return 'implementation contract version does not match the task';
+      return const _InfeasibleCandidate(_Infeasibility.contractVersionMismatch);
     }
     if (!request.turn.allowedSites.contains(candidate.site)) {
-      return 'execution site is excluded by the fixed turn mode';
+      return const _InfeasibleCandidate(_Infeasibility.siteExcluded);
     }
     if (candidate.site == ExecutionSite.cloud &&
         !request.turn.permissions.allowCloudDelegation) {
-      return 'cloud delegation is not authorized';
+      return const _InfeasibleCandidate(_Infeasibility.cloudNotAuthorized);
     }
     if (!candidate.privacyClasses.containsAll(request.requiredPrivacyClasses)) {
-      return 'implementation does not accept every required input privacy class';
+      return const _InfeasibleCandidate(_Infeasibility.privacyClassNotAccepted);
     }
     if (candidate.site == ExecutionSite.cloud) {
       final privacyReason = _cloudPrivacyReason(
@@ -157,81 +182,95 @@ class PlacementPolicy {
       );
       if (privacyReason != null) return privacyReason;
       if (!_isFresh(request.network.observedAt, request.now)) {
-        return 'network observation is stale';
+        return const _InfeasibleCandidate(_Infeasibility.networkStale);
       }
-      if (!request.network.connected) return 'cloud gateway is unreachable';
+      if (!request.network.connected) {
+        return const _InfeasibleCandidate(_Infeasibility.cloudUnreachable);
+      }
     }
     if (candidate.supportedLocales.isNotEmpty &&
         !_supportsLocale(candidate.supportedLocales, request.locale)) {
-      return 'implementation does not support locale ${request.locale}';
+      return _InfeasibleCandidate(
+        _Infeasibility.localeUnsupported,
+        'implementation does not support locale ${request.locale}',
+      );
     }
     final availability = request.availability[candidate.implementationId];
-    if (availability == null) return 'readiness was not reported';
+    if (availability == null) {
+      return const _InfeasibleCandidate(_Infeasibility.readinessNotReported);
+    }
     if (availability.implementationId != candidate.implementationId) {
-      return 'readiness record has a mismatched implementation ID';
+      return const _InfeasibleCandidate(_Infeasibility.readinessIdMismatch);
     }
     if (!_isFresh(availability.observedAt, request.now)) {
-      return 'implementation readiness observation is stale';
+      return const _InfeasibleCandidate(_Infeasibility.readinessStale);
     }
     if (!availability.ready) {
-      return 'implementation is not ready: ${availability.reason ?? 'readiness unavailable'}';
+      return _InfeasibleCandidate(
+        _Infeasibility.notReady,
+        'implementation is not ready: ${availability.reason ?? 'readiness unavailable'}',
+      );
     }
     final estimate = request.estimates[candidate.implementationId];
-    if (estimate == null) return 'no calibrated cost estimate is available';
+    if (estimate == null) {
+      return const _InfeasibleCandidate(_Infeasibility.estimateMissing);
+    }
     if (estimate.implementationId != candidate.implementationId) {
-      return 'cost estimate has a mismatched implementation ID';
+      return const _InfeasibleCandidate(_Infeasibility.estimateIdMismatch);
     }
     if (!_isFresh(estimate.observedAt, request.now)) {
-      return 'cost estimate is stale';
+      return const _InfeasibleCandidate(_Infeasibility.estimateStale);
     }
     if (estimate.qualityLoss > request.maximumQualityLoss) {
-      return 'estimated quality loss exceeds the operation quality limit';
+      return const _InfeasibleCandidate(_Infeasibility.qualityLossTooHigh);
     }
     if (request.now
         .add(estimate.conservativeLatency)
         .isAfter(request.budget.deadline)) {
-      return 'conservative latency estimate exceeds the task deadline';
+      return const _InfeasibleCandidate(_Infeasibility.latencyExceedsDeadline);
     }
     if (candidate.site == ExecutionSite.local) {
       if (!_isFresh(request.resources.observedAt, request.now)) {
-        return 'device resource observation is stale';
+        return const _InfeasibleCandidate(_Infeasibility.resourcesStale);
       }
       if (estimate.estimatedPeakMemoryBytes >
           request.resources.availableMemoryBytes) {
-        return 'estimated peak memory exceeds currently available memory';
+        return const _InfeasibleCandidate(_Infeasibility.deviceMemoryLow);
       }
     }
     if (estimate.estimatedPeakMemoryBytes >
         request.budget.remainingMemoryBytes) {
-      return 'estimated peak memory exceeds the remaining turn budget';
+      return const _InfeasibleCandidate(_Infeasibility.memoryBudgetExceeded);
     }
     if (estimate.estimatedTransferBytes >
         request.budget.remainingTransferBytes) {
-      return 'estimated transfer exceeds the remaining data budget';
+      return const _InfeasibleCandidate(_Infeasibility.transferBudgetExceeded);
     }
     if (candidate.site == ExecutionSite.local &&
         (request.resources.thermalState == ThermalState.severe ||
             request.resources.thermalState == ThermalState.critical)) {
-      return 'device thermal state is severe or critical';
+      return const _InfeasibleCandidate(_Infeasibility.thermalState);
     }
     return null;
   }
 
-  String? _cloudPrivacyReason(
+  _InfeasibleCandidate? _cloudPrivacyReason(
     ExecutionPermissions permissions,
     Set<String> classes,
   ) {
     if (classes.contains(placementLocationPrivacyClass) &&
         !permissions.shareLocation) {
-      return 'location sharing is not authorized';
+      return const _InfeasibleCandidate(_Infeasibility.locationSharingDenied);
     }
     if (classes.contains(placementCropContextPrivacyClass) &&
         !permissions.shareCropContext) {
-      return 'crop context sharing is not authorized';
+      return const _InfeasibleCandidate(
+        _Infeasibility.cropContextSharingDenied,
+      );
     }
     if (classes.contains(placementImagePrivacyClass) &&
         !permissions.shareImage) {
-      return 'image sharing is not authorized';
+      return const _InfeasibleCandidate(_Infeasibility.imageSharingDenied);
     }
     final unknown = classes.difference({
       placementPublicPrivacyClass,
@@ -240,12 +279,19 @@ class PlacementPolicy {
       placementImagePrivacyClass,
     });
     if (unknown.isNotEmpty) {
-      return 'cloud sharing policy is undefined for: ${unknown.toList()..sort()}';
+      return _InfeasibleCandidate(
+        _Infeasibility.cloudSharingPolicyUndefined,
+        'cloud sharing policy is undefined for: ${unknown.toList()..sort()}',
+      );
     }
     return null;
   }
 
-  double _score(ImplementationCostEstimate estimate) {
+  double _score(
+    ImplementationCostEstimate estimate, {
+    required bool useEnergy,
+    required bool useFailureRate,
+  }) {
     var weightedCost =
         config.timeWeight *
             _ratio(
@@ -258,7 +304,7 @@ class PlacementPolicy {
               config.referenceTransferBytes,
             );
     var activeWeight = config.timeWeight + config.transferWeight;
-    if (estimate.estimatedEnergyMicrojoules != null) {
+    if (useEnergy) {
       weightedCost +=
           config.energyWeight *
           _ratio(
@@ -267,7 +313,7 @@ class PlacementPolicy {
           );
       activeWeight += config.energyWeight;
     }
-    if (estimate.failureRate != null) {
+    if (useFailureRate) {
       weightedCost += config.failureWeight * estimate.failureRate!;
       activeWeight += config.failureWeight;
     }
@@ -292,13 +338,6 @@ class PlacementPolicy {
     });
   }
 
-  bool _isWaitable(String reason) =>
-      reason.contains('stale') ||
-      reason.contains('not ready') ||
-      reason.contains('unreachable') ||
-      reason.contains('currently available memory') ||
-      reason.contains('thermal state');
-
   PlacementDecision _unavailable(String reason) =>
       PlacementDecision(status: PlacementStatus.unavailable, reason: reason);
 }
@@ -309,4 +348,84 @@ class _ScoredCandidate {
   final ImplementationDescriptor implementation;
   final ImplementationCostEstimate estimate;
   final double score;
+}
+
+class _FeasibleCandidate {
+  const _FeasibleCandidate(this.implementation, this.estimate);
+
+  final ImplementationDescriptor implementation;
+  final ImplementationCostEstimate estimate;
+}
+
+/// Why a candidate cannot be selected. [waitable] marks transient conditions
+/// that can change (stale observations, readiness, memory, thermal, network),
+/// so the Executor may wait instead of failing the task.
+enum _Infeasibility {
+  duplicateRegistryEntry(false, 'duplicate registry entry'),
+  operationMismatch(false, 'operation does not match the validated task'),
+  contractVersionMismatch(
+    false,
+    'implementation contract version does not match the task',
+  ),
+  siteExcluded(false, 'execution site is excluded by the fixed turn mode'),
+  cloudNotAuthorized(false, 'cloud delegation is not authorized'),
+  privacyClassNotAccepted(
+    false,
+    'implementation does not accept every required input privacy class',
+  ),
+  locationSharingDenied(false, 'location sharing is not authorized'),
+  cropContextSharingDenied(false, 'crop context sharing is not authorized'),
+  imageSharingDenied(false, 'image sharing is not authorized'),
+  cloudSharingPolicyUndefined(false, 'cloud sharing policy is undefined'),
+  networkStale(true, 'network observation is stale'),
+  cloudUnreachable(true, 'cloud gateway is unreachable'),
+  localeUnsupported(false, 'implementation does not support the locale'),
+  readinessNotReported(false, 'readiness was not reported'),
+  readinessIdMismatch(
+    false,
+    'readiness record has a mismatched implementation ID',
+  ),
+  readinessStale(true, 'implementation readiness observation is stale'),
+  notReady(true, 'implementation is not ready'),
+  estimateMissing(false, 'no calibrated cost estimate is available'),
+  estimateIdMismatch(false, 'cost estimate has a mismatched implementation ID'),
+  estimateStale(true, 'cost estimate is stale'),
+  qualityLossTooHigh(
+    false,
+    'estimated quality loss exceeds the operation quality limit',
+  ),
+  latencyExceedsDeadline(
+    false,
+    'conservative latency estimate exceeds the task deadline',
+  ),
+  resourcesStale(true, 'device resource observation is stale'),
+  deviceMemoryLow(
+    true,
+    'estimated peak memory exceeds currently available memory',
+  ),
+  memoryBudgetExceeded(
+    false,
+    'estimated peak memory exceeds the remaining turn budget',
+  ),
+  transferBudgetExceeded(
+    false,
+    'estimated transfer exceeds the remaining data budget',
+  ),
+  thermalState(true, 'device thermal state is severe or critical');
+
+  const _Infeasibility(this.waitable, this.message);
+
+  final bool waitable;
+  final String message;
+}
+
+/// A rejected candidate. [detail] overrides the generic message when the
+/// diagnostic carries a dynamic part (locale, readiness reason, classes).
+class _InfeasibleCandidate {
+  const _InfeasibleCandidate(this.reason, [String? detail]) : _detail = detail;
+
+  final _Infeasibility reason;
+  final String? _detail;
+
+  String get message => _detail ?? reason.message;
 }

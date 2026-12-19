@@ -22,6 +22,8 @@ The Registry creates a mode-filtered `OperationCatalog` bound to a turn and cata
 
 `ModeResolutionRequest` carries an explicit preference, request profile, permissions and timestamped `ModeCapabilities` snapshot. The Mode Resolver returns a `ResolvedTurn`, consent-required alternatives, or infeasibility reasons. A resolved mode fixes coordinator ownership and allowed sites; both Hybrid delegation and Cloud ownership require explicit cloud authorization. The capability snapshot is only preflight evidence and does not replace live Registry checks during per-task placement.
 
+`TaskRecordSnapshot.retryAt` (implemented) is the earliest time a retryable failed task may be claimed again. The Executor chooses it (`RecordTaskFailureRequest.retryAt`) and the Blackboard persists it and refuses to re-claim before it; `claimTaskAttempt` clears it. `ConsumedInputVersion` validates `key`, `version` and `digest` with `ArgumentError` in all build modes, so it no longer has a `const` constructor.
+
 `WorkflowSnapshot` identifies the revision of each active task result separately from the current workflow revision. This preserves original attempt provenance when an unchanged result is carried forward. The Blackboard adapter owns atomic start/revision/claim/commit/failure/completion operations; orchestration supplies policy and validated state-transition requests.
 
 ## Task requests and results

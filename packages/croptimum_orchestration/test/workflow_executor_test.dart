@@ -340,7 +340,7 @@ void main() {
           correlation: result.correlation,
           status: result.status,
           payload: TypedValue(type: const ValueType('WrongType'), value: 'bad'),
-          reads: const [
+          reads: [
             ConsumedInputVersion(key: 'stale', version: 9, digest: 'wrong'),
           ],
           outputDigest: 'sha256:bad',
@@ -410,11 +410,14 @@ void main() {
               .map((task) => task.taskId),
           containsAll(['weather', 'disease']),
         );
+        // Updated: a dependent of a settled failure is now recorded as
+        // `blocked` (it was left `pending`, which the real Blackboard treats
+        // as unsettled and rejects at completeTurn).
         expect(
           report.snapshot.tasks
               .firstWhere((task) => task.taskId == 'soil')
               .state,
-          TaskState.pending,
+          TaskState.blocked,
         );
       },
     );
@@ -444,11 +447,24 @@ void main() {
       },
     );
 
-    test('bounds retries and does not retry the same failed task twice in one advance', () async {
-      runner.failureForTask = (taskId, attempt) =>
-          TaskFailure(code: TaskFailureCode.unavailable, retryable: true);
+    test('retries a retryable failure inside one advance after retryDelay and bounds attempts', () async {
+      // Previously encoded buggy behaviour: the failed task stayed in the
+      // advance's dispatched set, so a second manual advance was required.
+      const delay = Duration(milliseconds: 40);
+      executor = WorkflowExecutor(
+        stateStore: store,
+        catalogProvider: (plan) => catalogFor(plan.turn),
+        placement: placement,
+        inputResolver: _FakeInputResolver(catalog),
+        taskRunner: runner,
+        identityGenerator: _FakeIdentityGenerator(),
+        retryDelay: delay,
+      );
+      runner.failureForTask = (taskId, attempt) => taskId == 'weather'
+          ? TaskFailure(code: TaskFailureCode.unavailable, retryable: true)
+          : null;
 
-      final first = await executor.start(
+      final report = await executor.start(
         StartTurnRequest(
           plan: plan,
           deadline: DateTime.now().add(const Duration(seconds: 5)),
@@ -456,33 +472,316 @@ void main() {
           initialSnapshotSequence: 0,
         ),
       );
-      expect(first.status, WorkflowAdvanceStatus.progressed);
-      expect(runner.attempts['weather'], 1);
-      expect(
-        first.snapshot.tasks
-            .firstWhere((task) => task.taskId == 'weather')
-            .state,
-        TaskState.waiting,
-      );
 
-      final second = await executor.advance(
-        plan,
-        DateTime.now().add(const Duration(seconds: 5)),
-        locale: 'en-LK',
-      );
-
-      expect(runner.attempts['weather'], 2);
+      expect(runner.attempts['weather'], 2, reason: 'maxTaskAttempts is 2');
+      final gap = runner.startTimes['weather']!;
       expect(
-        second.snapshot.tasks
+        gap.last.difference(gap.first),
+        greaterThanOrEqualTo(delay),
+        reason: 'the second attempt must wait for the configured delay',
+      );
+      expect(
+        report.snapshot.tasks
             .firstWhere((task) => task.taskId == 'weather')
             .state,
         TaskState.failed,
       );
+      expect(report.status, WorkflowAdvanceStatus.readyToFinalize);
       expect(
-        second.assessment.settledGaps.map((gap) => gap.taskId),
+        report.assessment.settledGaps.map((gap) => gap.taskId),
         contains('soil'),
       );
     });
+
+    test(
+      'does not retry before retryAt and honours a longer retryAfter',
+      () async {
+        executor = WorkflowExecutor(
+          stateStore: store,
+          catalogProvider: (plan) => catalogFor(plan.turn),
+          placement: placement,
+          inputResolver: _FakeInputResolver(catalog),
+          taskRunner: runner,
+          identityGenerator: _FakeIdentityGenerator(),
+          retryDelay: Duration.zero,
+        );
+        runner.failureForTask = (taskId, attempt) =>
+            taskId == 'weather' && attempt == 1
+            ? TaskFailure(
+                code: TaskFailureCode.rateLimited,
+                retryable: true,
+                retryAfter: const Duration(milliseconds: 60),
+              )
+            : null;
+
+        final report = await executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(seconds: 5)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        );
+
+        final times = runner.startTimes['weather']!;
+        expect(times, hasLength(2));
+        expect(
+          times.last.difference(times.first),
+          greaterThanOrEqualTo(const Duration(milliseconds: 60)),
+        );
+        expect(report.snapshot.acceptedResults.keys, contains('soil'));
+      },
+    );
+
+    test(
+      'does not wait for a retry that would land after the deadline',
+      () async {
+        executor = WorkflowExecutor(
+          stateStore: store,
+          catalogProvider: (plan) => catalogFor(plan.turn),
+          placement: placement,
+          inputResolver: _FakeInputResolver(catalog),
+          taskRunner: runner,
+          identityGenerator: _FakeIdentityGenerator(),
+          retryDelay: const Duration(seconds: 30),
+        );
+        runner.failureForTask = (taskId, attempt) => taskId == 'weather'
+            ? TaskFailure(code: TaskFailureCode.network, retryable: true)
+            : null;
+
+        final report = await executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(seconds: 2)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        );
+
+        expect(runner.attempts['weather'], 1);
+        expect(
+          report.snapshot.tasks
+              .firstWhere((task) => task.taskId == 'weather')
+              .state,
+          TaskState.failed,
+        );
+      },
+    );
+
+    test('starts a dependent as soon as its prerequisite commits, before an unrelated slow sibling finishes', () async {
+      final slowGate = Completer<void>();
+      runner.gates['disease'] = slowGate.future;
+      final report = executor.start(
+        StartTurnRequest(
+          plan: plan,
+          deadline: DateTime.now().add(const Duration(seconds: 5)),
+          locale: 'en-LK',
+          initialSnapshotSequence: 0,
+        ),
+      );
+      // soil depends on weather only; disease is held open.
+      await runner.waitForStart('soil');
+      expect(
+        runner.completedTaskIds,
+        isNot(contains('disease')),
+        reason: 'the dependent must not wait for the unrelated slow task',
+      );
+      slowGate.complete();
+      final done = await report;
+      expect(done.status, WorkflowAdvanceStatus.readyToFinalize);
+      expect(
+        done.snapshot.acceptedResults.keys,
+        containsAll(['weather', 'soil', 'disease']),
+      );
+    });
+
+    test('propagates programming errors from the placement port', () async {
+      placement.errorForTask['weather'] = StateError('broken placement');
+      await expectLater(
+        executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(seconds: 5)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('treats a runtime Exception from placement as transient', () async {
+      placement.errorForTask['weather'] = const FormatException('transient');
+      final report = await executor.start(
+        StartTurnRequest(
+          plan: plan,
+          deadline: DateTime.now().add(const Duration(seconds: 5)),
+          locale: 'en-LK',
+          initialSnapshotSequence: 0,
+        ),
+      );
+      expect(report.deferredTaskIds, contains('weather'));
+      expect(
+        report.snapshot.tasks
+            .firstWhere((task) => task.taskId == 'weather')
+            .state,
+        TaskState.waiting,
+      );
+    });
+
+    test(
+      'propagates an Error thrown by the worker after settling the attempt',
+      () async {
+        runner.throwForTask['disease'] = StateError('worker bug');
+        await expectLater(
+          executor.start(
+            StartTurnRequest(
+              plan: plan,
+              deadline: DateTime.now().add(const Duration(seconds: 5)),
+              locale: 'en-LK',
+              initialSnapshotSequence: 0,
+            ),
+          ),
+          throwsStateError,
+        );
+        final snapshot = await store.readSnapshot(plan.turn.turnId, 1);
+        final disease = snapshot.tasks.firstWhere(
+          (task) => task.taskId == 'disease',
+        );
+        expect(disease.state, TaskState.failed);
+        expect(disease.activeAttempt, isNull);
+      },
+    );
+
+    test(
+      'treats a runtime Exception from the worker as a retryable failure',
+      () async {
+        runner.throwForTask['disease'] = const FormatException('network');
+        executor = WorkflowExecutor(
+          stateStore: store,
+          catalogProvider: (plan) => catalogFor(plan.turn),
+          placement: placement,
+          inputResolver: _FakeInputResolver(catalog),
+          taskRunner: runner,
+          identityGenerator: _FakeIdentityGenerator(),
+          retryDelay: Duration.zero,
+        );
+        final report = await executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(seconds: 5)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        );
+        expect(runner.attempts['disease'], 2);
+        expect(
+          report.snapshot.tasks
+              .firstWhere((task) => task.taskId == 'disease')
+              .state,
+          TaskState.failed,
+        );
+      },
+    );
+
+    test(
+      'settles a task whose commit the store rejects instead of throwing',
+      () async {
+        store.rejectCommitFor.add('weather');
+        final report = await executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(seconds: 5)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        );
+        final weather = report.snapshot.tasks.firstWhere(
+          (task) => task.taskId == 'weather',
+        );
+        expect(weather.state, TaskState.failed);
+        expect(weather.activeAttempt, isNull);
+        expect(report.status, WorkflowAdvanceStatus.readyToFinalize);
+        expect(report.assessment.inFlightTaskIds, isEmpty);
+      },
+    );
+
+    test('throws when the store leaves a failed attempt in flight', () async {
+      store.ignoreFailureRecords = true;
+      runner.failureForTask = (taskId, attempt) => taskId == 'disease'
+          ? TaskFailure(code: TaskFailureCode.invalidInput, retryable: false)
+          : null;
+      await expectLater(
+        executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(seconds: 5)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('in flight'),
+          ),
+        ),
+      );
+    });
+
+    test(
+      'keeps an in-flight task from making the turn look terminal',
+      () async {
+        final gate = Completer<void>();
+        runner.gates['disease'] = gate.future;
+        executor = executorWithFinalizer([
+          FinalizationProposal(decision: JudgeDecision.pass, finalText: 'ok'),
+        ]);
+        var finalized = false;
+        final advancing = executor
+            .start(
+              StartTurnRequest(
+                plan: plan,
+                deadline: DateTime.now().add(const Duration(seconds: 5)),
+                locale: 'en-LK',
+                initialSnapshotSequence: 0,
+              ),
+            )
+            .then((report) {
+              finalized = true;
+              return report;
+            });
+        await runner.waitForStart('soil');
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(finalized, isFalse, reason: 'disease is still running');
+        gate.complete();
+        expect((await advancing).status, WorkflowAdvanceStatus.completed);
+      },
+    );
+
+    test(
+      'reports the plan of the revision it describes after a Judge REVISE',
+      () async {
+        executor = executorWithFinalizer([
+          FinalizationProposal(
+            decision: JudgeDecision.revise,
+            taskIdsToRevise: const {'weather'},
+          ),
+          FinalizationProposal(decision: JudgeDecision.pass, finalText: 'ok'),
+        ]);
+        final report = await executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(seconds: 5)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        );
+        expect(report.plan.turn.revision, 2);
+        expect(report.snapshot.revision, report.plan.turn.revision);
+      },
+    );
 
     test('cancels a running mobile-owned turn and returns a cancelled outcome state', () async {
       runner.waitForCancellation = true;
@@ -523,6 +822,8 @@ class _FakeStateStore implements WorkflowStateStore {
   TurnOutcome? _outcome;
   int _sequence = 0;
   final claimedTaskIds = <String>[];
+  final rejectCommitFor = <String>{};
+  bool ignoreFailureRecords = false;
 
   @override
   Future<WorkflowSnapshot> start(StartTurnRequest request) async {
@@ -651,6 +952,7 @@ class _FakeStateStore implements WorkflowStateStore {
     RecordTaskFailureRequest request,
   ) async {
     final task = _records[request.correlation.taskId]!;
+    if (ignoreFailureRecords) return _snapshot();
     final retry = request.retryAt != null;
     _records[task.taskId] = TaskRecordSnapshot(
       taskId: task.taskId,
@@ -665,6 +967,7 @@ class _FakeStateStore implements WorkflowStateStore {
       consumedInputs: task.consumedInputs,
       attemptCount: task.attemptCount,
       blockedReason: request.failure.safeDetail ?? request.failure.code.name,
+      retryAt: request.retryAt,
     );
     _sequence++;
     return _snapshot();
@@ -682,8 +985,9 @@ class _FakeStateStore implements WorkflowStateStore {
       );
     }
     final task = _records[request.result.correlation.taskId]!;
-    if (task.activeAttempt?.invocationId !=
-        request.result.correlation.invocationId) {
+    if (rejectCommitFor.contains(task.taskId) ||
+        task.activeAttempt?.invocationId !=
+            request.result.correlation.invocationId) {
       return CommitTaskResultResponse(
         status: CommitTaskResultStatus.rejected,
         snapshotSequence: _sequence,
@@ -788,6 +1092,7 @@ class _FakePlacement implements TaskPlacementCoordinator {
   final waitTaskIds = <String>{};
   final forceCloudTaskIds = <String>{};
   final placementByTask = <String, String>{};
+  final errorForTask = <String, Object>{};
   final Map<String, ImplementationDescriptor> _implementations = {};
 
   @override
@@ -795,6 +1100,8 @@ class _FakePlacement implements TaskPlacementCoordinator {
     ValidatedTask task,
     WorkflowSnapshot snapshot,
   ) async {
+    final error = errorForTask[task.id];
+    if (error != null) throw error;
     if (forceCloudTaskIds.contains(task.id)) {
       final id = 'impl-cloud-${task.id}';
       _implementations[id] = ImplementationDescriptor(
@@ -886,8 +1193,15 @@ class _FakeRunner implements TaskRunner {
   TaskFailure? Function(String, int)? failureForTask;
   bool waitForCancellation = false;
   bool neverComplete = false;
+  final gates = <String, Future<void>>{};
+  final throwForTask = <String, Object>{};
+  final startTimes = <String, List<DateTime>>{};
+  final _started = <String, Completer<void>>{};
   int _active = 0;
   int maxConcurrent = 0;
+
+  Future<void> waitForStart(String taskId) =>
+      (_started[taskId] ??= Completer<void>()).future;
 
   @override
   Future<TaskResult> run(TaskRequest request) async {
@@ -895,7 +1209,17 @@ class _FakeRunner implements TaskRunner {
     _active++;
     if (_active > maxConcurrent) maxConcurrent = _active;
     attempts[taskId] = (attempts[taskId] ?? 0) + 1;
+    startTimes.putIfAbsent(taskId, () => []).add(DateTime.now());
+    final started = _started[taskId] ??= Completer<void>();
+    if (!started.isCompleted) started.complete();
     locales.add(request.locale);
+    final thrown = throwForTask[taskId];
+    if (thrown != null) {
+      _active--;
+      throw thrown;
+    }
+    final gate = gates[taskId];
+    if (gate != null) await gate;
     if (neverComplete) {
       return Completer<TaskResult>().future;
     }

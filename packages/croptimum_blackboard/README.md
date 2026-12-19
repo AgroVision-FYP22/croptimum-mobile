@@ -4,6 +4,12 @@ Share turn context, task state, structured findings, and evidence across workflo
 
 `WorkflowStateStore` is the shared port declared in `croptimum_contracts`; Blackboard owns its concrete state and persistence implementations. `InMemoryWorkflowStateStore` provides synchronous, process-local state transitions for deterministic composition and tests. It is a reference implementation and loses state when the process exits. A durable SQLite adapter is still required for restart recovery; the SQL design in `docs/architecture/blackboard.sql` is a proposal and is not yet an implemented adapter.
 
+Implemented behaviour of `InMemoryWorkflowStateStore` that callers rely on:
+
+- **Retry time.** `recordTaskFailure` with a `retryAt` moves the task to `waiting` and persists `retryAt` on the task record (`TaskRecordSnapshot.retryAt`). `claimTaskAttempt` returns `notReady` while the store clock is before `retryAt`; claiming clears it. The constructor accepts an injectable `clock` (default `DateTime.now`) for deterministic tests. The Executor decides the retry time; the store only enforces it.
+- **Turn-scoped cancellation.** A turn is one workflow across revisions. `cancelTurn` for any known revision cancels the head revision and records the cancelled outcome on it. Earlier revisions are left unchanged. An unknown revision still throws `StateError`.
+- **Per-turn identity tracking.** Request and invocation IDs used to reject duplicate claims are kept per turn (inside the stored turn), so memory is bounded by live turns instead of growing for the process lifetime. IDs only need to be unique within a turn.
+
 Accepted `TaskResult`s carry an `outputDigest` so the store can assign a version to each task output. The task-runner boundary must compute this digest from a canonical typed serialization and verify it before commit; the in-memory store treats the digest as supplied metadata and does not calculate or cryptographically authenticate it.
 
 ## Store findings once
