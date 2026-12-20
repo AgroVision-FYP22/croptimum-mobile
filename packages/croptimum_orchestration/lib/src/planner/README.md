@@ -1,5 +1,9 @@
 # Planner
 
+The `LocalSlmPlanner` makes one bounded inference call through the shared `SlmInference` contract, using the Planner role and a JSON output constraint. It receives a turn-bound, mode-filtered operation catalog and visible input slot names/types/presence, then decodes a versioned JSON proposal. The decoder rejects oversized output, duplicate object keys, unknown fields and malformed bindings. The resulting proposal remains untrusted until `PlanValidator` accepts it. The app composition root supplies the shared Local SLM Host; orchestration depends on the contract, not the native runtime.
+
+The current wire shape supports `dispatch` and a slot-based `clarify` response. Direct replies and structured app actions should use reviewed templates or build a plan through deterministic app logic; they are not free-form Planner prose.
+
 For each free-text query in a phone-owned Mobile or Hybrid turn, use one local SLM call to interpret the request and propose the specialist tasks together. A structured app action already carries intent and can construct a plan directly. Keep input context focused on the current request, relevant field or image references, recent context needed for a follow-up and the registered operations. The same call can propose clarification if the user must supply an input.
 
 Aim for short structured output. For example, `["p",["di"],["wf","tom"]]` could request photo diagnosis and tomorrow's forecast. `["p",["wf","tom"],["si","@0"]]` could request a soil interpretation that consumes the forecast. These examples illustrate the idea and have no committed wire format. Use operation signatures to supply known inputs and include explicit arguments where the question specifies a different field, date or condition. A short scoped qualifier can preserve information that the operation arguments cannot express.

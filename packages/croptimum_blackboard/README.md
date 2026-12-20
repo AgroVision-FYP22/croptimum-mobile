@@ -2,6 +2,16 @@
 
 Share turn context, task state, structured findings, and evidence across workflow stages. Give workers read access to their declared inputs. The [Workflow Executor](../croptimum_orchestration/lib/src/workflow_executor/README.md) validates and commits accepted results.
 
+`WorkflowStateStore` is the shared port declared in `croptimum_contracts`; Blackboard owns its concrete state and persistence implementations. `InMemoryWorkflowStateStore` provides synchronous, process-local state transitions for deterministic composition and tests. It is a reference implementation and loses state when the process exits. A durable SQLite adapter is still required for restart recovery; the SQL design in `docs/architecture/blackboard.sql` is a proposal and is not yet an implemented adapter.
+
+Implemented behaviour of `InMemoryWorkflowStateStore` that callers rely on:
+
+- **Retry time.** `recordTaskFailure` with a `retryAt` moves the task to `waiting` and persists `retryAt` on the task record (`TaskRecordSnapshot.retryAt`). `claimTaskAttempt` returns `notReady` while the store clock is before `retryAt`; claiming clears it. The constructor accepts an injectable `clock` (default `DateTime.now`) for deterministic tests. The Executor decides the retry time; the store only enforces it.
+- **Turn-scoped cancellation.** A turn is one workflow across revisions. `cancelTurn` for any known revision cancels the head revision and records the cancelled outcome on it. Earlier revisions are left unchanged. An unknown revision still throws `StateError`.
+- **Per-turn identity tracking.** Request and invocation IDs used to reject duplicate claims are kept per turn (inside the stored turn), so memory is bounded by live turns instead of growing for the process lifetime. IDs only need to be unique within a turn.
+
+Accepted `TaskOutcome`s carry an `outputDigest` so the store can assign a version to each task output. The task-runner boundary must compute this digest from a canonical typed serialization and verify it before commit; the in-memory store treats the digest as supplied metadata and does not calculate or cryptographically authenticate it.
+
 ## Store findings once
 
 Keep active state in memory and use SQLite for the state needed after a restart. Store one compact record per accepted result version, with its typed finding, consumed input versions, and evidence references. Keep large assets such as photos in private files and store their references. Keep derived state such as the ready queue in memory.
@@ -11,6 +21,8 @@ Version independently consumed inputs such as crop, field location, and forecast
 ## Replace the active result on a rerun
 
 Each task has at most one active accepted result in a revision. When a correction makes a result stale, exclude it from the new revision's active view. Once the rerun succeeds, commit the new result version, its consumed input versions, and its active reference together. Check the revision, attempt, and input versions at commit time to reject late results from superseded attempts.
+
+The task snapshot's active-result revision identifies the source revision of a carried-forward result. This lets the current workflow use a verified earlier finding while preserving the original attempt correlation for provenance.
 
 Keep earlier versions available while a previous answer still references them. An unaffected task can carry its existing result reference forward if it passes the reuse checks. If a required result stays unavailable, its consumers stay blocked and synthesis and Judge receive the settled gap.
 

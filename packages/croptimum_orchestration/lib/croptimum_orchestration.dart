@@ -1,6 +1,7 @@
 /// Planning, validation and deterministic workflow execution.
 library;
 
+export 'src/dependency_engine/dependency_engine.dart';
 export 'src/placement/budgets.dart';
 export 'src/placement/gate_rejection.dart';
 export 'src/placement/gates.dart';
@@ -15,6 +16,7 @@ export 'src/placement/mode/reason_codes.dart';
 export 'src/placement/mode/request_facts.dart';
 export 'src/placement/mode/request_profile.dart';
 export 'src/placement/mode/request_profile_builder.dart';
+export 'src/placement/mode/resolved_turn_builder.dart';
 export 'src/placement/option_estimate.dart';
 export 'src/placement/options_builder.dart';
 export 'src/placement/placement_config.dart';
@@ -22,6 +24,7 @@ export 'src/placement/placement_context.dart';
 export 'src/placement/placement_decision.dart';
 export 'src/placement/placement_plan.dart';
 export 'src/placement/placement_policy.dart';
+export 'src/placement/placement_request_provider.dart';
 export 'src/placement/placement_telemetry.dart';
 export 'src/placement/plan_estimate.dart';
 export 'src/placement/policies/always_cloud.dart';
@@ -33,3 +36,8 @@ export 'src/placement/replan_trigger.dart';
 export 'src/placement/runner_up.dart';
 export 'src/placement/sensitive_data.dart';
 export 'src/placement/task_graph_view.dart';
+export 'src/placement/task_placement_coordinator.dart';
+export 'src/plan_validation/plan_validator.dart';
+export 'src/planner/planner.dart';
+export 'src/workflow_executor/workflow_executor.dart';
+export 'src/placement/task_placement_policy.dart';

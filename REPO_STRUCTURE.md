@@ -1,6 +1,6 @@
 # Repository structure
 
-The Flutter app is the composition root. The nine runtime packages have distinct ownership so model, platform and cloud adapters can evolve alongside a small deterministic runtime. The package manifests and public Dart library entry points are present. Most runtime packages start as empty libraries with a design guide. Shared contracts currently expose the three execution modes and the three Judge outcomes.
+The Flutter app is the composition root. The nine runtime packages have distinct ownership so model, platform and cloud adapters can evolve alongside a small deterministic runtime. The package manifests and public Dart library entry points are present. Most runtime packages start as empty libraries with a design guide. Shared contracts define the initial mode, operation catalog, planning, validation, task, evidence, placement, and workflow message types; orchestration execution logic is being added incrementally.
 
 ## Application and packages
 

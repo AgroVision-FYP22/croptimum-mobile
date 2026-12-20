@@ -42,7 +42,9 @@ final class ScriptedSlmBackend implements SlmBackend {
       throw StateError('Generation requires available model state.');
     }
     _hasActiveSequence = true;
-    return await _respond(request, cancellation);
+    final result = await _respond(request, cancellation);
+    request.onOutput?.call(result.output);
+    return result;
   }
 
   @override

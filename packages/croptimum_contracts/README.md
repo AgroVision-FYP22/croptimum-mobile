@@ -6,6 +6,16 @@ The Resource Monitor contract, under `lib/src/device/`, defines immutable device
 
 The local SLM contract, under `lib/src/inference/`, defines the role, scoped prompt inputs, output budget, optional format constraint, timeout, and cancellation signal. Responses carry output or a typed failure and available measurements. The Local SLM Host provides the implementation, with model and native runtime details behind its adapter.
 
+The contracts form two layers that meet at the Executor's `TaskRunner` port:
+
+- **Worker wire layer** (from the placement and disease work, ADR 0003): `Correlation`, `TaskRequest`, `TaskResult`, `TaskInput`, `TaskPayload`, `TaskError`, `EvidenceReference`, `ExecutionSite`, `ModePreference`, `AgentWorker`. Strict JSON codecs. This is the boundary workers and the cloud bridge use.
+- **Workflow layer** (Executor, Dependency Engine, Blackboard): `TaskInvocation`, `TaskOutcome`, `TaskCorrelation`, `ConsumedInputVersion`, `TaskState`, `WorkflowSnapshot`, `TaskRecordSnapshot`, `PlanValidationIssue`, `TaskPlacementDecision` and the planning and mode-resolution messages. Plain in-process values; versions and digests are owned by the Executor.
+
+Where both layers needed the same name, the wire layer keeps it and the workflow type has a distinct name (ADR 0004). `ExecutionSite`, `ModePreference` and `EvidenceReference` are shared, single definitions.
+
+The monitor's `ResourceSnapshot` is distinct from `PlacementSnapshot` (the Mode Resolver and placement input) and from `PlacementResourceSnapshot`, the compact input of the per-task placement baseline. An adapter translates fresh monitor readings into placement observations without coupling policy to platform signals.
+
+
 ## Implemented
 
 | Folder under `lib/src/` | Types |
@@ -22,6 +32,25 @@ The local SLM contract, under `lib/src/inference/`, defines the role, scoped pro
 | `evidence/` | `EvidenceReference`, `EvidenceKind`, `Freshness`, `Claim`, `HasClaims` |
 | `agents/` | `AgentWorker`, `AgentCapabilities`, `ExecutionLane`, `Availability`, `ValidationResult`, `ValidationIssue`, `ExecutionContext` |
 | `ports/` | `LeafImageAnalyzer`, `DiseaseKnowledge` and their value types, `PortException`, `PortErrorCode` |
+| `workflow/` (workflow layer) | `WorkflowSnapshot`, `TaskRecordSnapshot`, state-store requests and responses, `WorkflowEvent`, `JudgeDecision` |
+| `tasks/` (workflow layer) | `TaskInvocation`, `TaskOutcome`, `TaskCorrelation`, `ConsumedInputVersion`, `TaskFailure`, `TaskState`, `TaskPlacementDecision` |
+| `planning/` | `PlanProposal`, `ValidatedPlan`, `PlanValidationIssue` |
+| `agents/` (workflow layer) | `OperationSpec`, `OperationCatalog`, `ValueType` |
+| `execution/` (workflow layer) | `ResolvedTurn`, `ModeResolutionResult` (`ModeResolved`, `ModeNeedsConsent`, `ModeInfeasible`), `ExecutionPermissions`, `TurnCoordinator` |
+
+The Registry creates a mode-filtered `OperationCatalog` bound to a turn and catalog version. The Planner and Validator use the same catalog snapshot. It lists logical operations, while `ImplementationDescriptor` records concrete implementations. Placement rechecks live availability and resources before dispatch. A valid plan is for a mobile-coordinated Mobile or Hybrid turn; Cloud-owned turns go through the cloud coordinator.
+
+The Execution Mode Resolver (`ExecutionModeResolver`, in `croptimum_orchestration`) returns a `ModeDecision`. `ResolvedTurnBuilder` turns it into a `ModeResolutionResult`: a `ResolvedTurn`, a `ModeNeedsConsent` when the user must agree first, or a `ModeInfeasible` with reason codes. A `ResolvedTurn` fixes coordinator ownership, the allowed sites and the data permissions for the turn. Both Hybrid delegation and Cloud ownership require cloud delegation permission. The resolver's snapshot is preflight evidence and does not replace live Registry checks during per-task placement.
+
+`TaskRecordSnapshot.retryAt` (implemented) is the earliest time a retryable failed task may be claimed again. The Executor chooses it (`RecordTaskFailureRequest.retryAt`) and the Blackboard persists it and refuses to re-claim before it; `claimTaskAttempt` clears it. `ConsumedInputVersion` validates `key`, `version` and `digest` with `ArgumentError` in all build modes, so it no longer has a `const` constructor.
+
+`WorkflowSnapshot` identifies the revision of each active task result separately from the current workflow revision. This preserves original attempt provenance when an unchanged result is carried forward. The Blackboard adapter owns atomic start/revision/claim/commit/failure/completion operations; orchestration supplies policy and validated state-transition requests.
+
+## Workflow-layer task invocations and outcomes
+
+Each registered operation declares its input and result types. Workers receive only the typed inputs their operation declares and return a correlated typed result for the runtime to validate. Correlation includes the turn revision, task invocation, attempt, operation, implementation, site, contract version, policy version, and input digest. Results also carry consumed input versions and evidence references so stale or duplicate replies can be rejected.
+
+Keep structured domain types independent of compact Planner notation and cloud wire formats. Test serializers with valid data, unknown versions, missing values and invalid references. The Chat Repository owns the UI-facing conversation and session API. The Blackboard owns versioned workflow state. Neither owns planning or scheduling policy. Result messages keep evidence provenance and consumed versions; resource messages contain observations and cost estimates, not cache handles. The Executor owns admission, while the Local SLM Host and KV controller apply inference/cache actions.
 
 The fields follow decision D7 of the [implementation plan](../../docs/plans/placement-and-disease-agent/README.md#2-settled-decisions): contracts start minimal, with only what the components being built now need. Input digests and read versions from the [runtime contracts](../../docs/contracts/runtime.md) are added when the Workflow Executor needs them.
 

@@ -1,4 +1,5 @@
 import 'package:croptimum_mobile/app/croptimum_app.dart';
+import 'package:croptimum_mobile/features/home/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,75 @@ void main() {
       find.text('Offline pest analysis is unavailable on this device.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('hides the simulator tile when no simulator is offered', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: HomeScreen(openPest: () => const SizedBox())),
+    );
+
+    expect(find.text('Orchestrator simulator'), findsNothing);
+    expect(find.text('Pest analysis'), findsOneWidget);
+  });
+
+  testWidgets('offers the simulator tile in non-release builds', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CroptimumApp());
+
+    expect(find.text('Orchestrator simulator'), findsOneWidget);
+  });
+
+  testWidgets('opens and runs the orchestrator simulator', (tester) async {
+    await tester.pumpWidget(const CroptimumApp());
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      find.text(
+        'Edge (phone-owned) • Scripted Planner • Simulated local workers',
+      ),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.textContaining('2 GB RSS'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('2 GB RSS'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Run simulation'),
+      -300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Run simulation'));
+    for (var attempt = 0; attempt < 40; attempt++) {
+      await tester.pump(const Duration(milliseconds: 250));
+      if (find.text('Workflow completed').evaluate().isNotEmpty ||
+          find.text('Run did not complete').evaluate().isNotEmpty) {
+        break;
+      }
+    }
+    await tester.scrollUntilVisible(
+      find.text('Workflow completed'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Workflow completed'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('SIMULATED RESULT'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('SIMULATED RESULT'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Live Planner output'),
+      -300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('weather.forecast'), findsWidgets);
   });
 
   testWidgets('photo and named lookup reach the pest agent', (tester) async {
