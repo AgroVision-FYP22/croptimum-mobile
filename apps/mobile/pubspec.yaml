@@ -18,13 +18,13 @@ dependencies:
   croptimum_knowledge: ^0.1.0
   croptimum_local_ai: ^0.1.0
   croptimum_orchestration: ^0.1.0
+  crypto: ^3.0.8
   flutter:
     sdk: flutter
   geolocator: ^14.2.0
   path_provider: ^2.1.7
 
 dev_dependencies:
-  crypto: ^3.0.8
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter

@@ -96,6 +96,9 @@ void main() {
       expect(inference.requests.single.role, SlmRole.planner);
       expect(inference.requests.single.maxOutputTokens, 512);
       expect(inference.requests.single.outputConstraint, 'json');
+      final grammar = inference.requests.single.outputGrammar;
+      expect(grammar, contains('weather.forecast'));
+      expect(grammar, isNot(contains('tomato field tomorrow')));
       expect(
         inference.requests.single.instructions,
         contains('Allowed operations'),

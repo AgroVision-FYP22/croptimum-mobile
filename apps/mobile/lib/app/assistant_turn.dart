@@ -3,14 +3,18 @@ import 'dart:io';
 
 import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_local_ai/croptimum_local_ai.dart';
 import 'package:croptimum_orchestration/croptimum_orchestration.dart';
+import 'package:flutter/foundation.dart';
 
+import 'android_local_model.dart';
 import 'assistant_text.dart';
 import 'fallback_plan.dart';
 import 'placement_observations.dart';
 import 'turn_composition.dart';
 import 'turn_inputs/turn_input_builder.dart';
 import 'turn_inputs/turn_inputs.dart';
+import 'turn_timing.dart';
 
 /// What the farmer asked for in one turn.
 class AssistantRequest {
@@ -121,6 +125,7 @@ class AssistantTurnService {
     required this.store,
     required this.inputBuilder,
     this.inference,
+    this.localModel,
     this.observations = const FixedPlacementObservations(),
     this.readiness,
     this.identities,
@@ -136,6 +141,7 @@ class AssistantTurnService {
   final WorkflowStateStore store;
   final TurnInputBuilder inputBuilder;
   final SlmInference? inference;
+  final AndroidLocalModel? localModel;
   final PlacementObservationSource observations;
   final ImplementationReadiness? readiness;
   final RequestIdentityGenerator? identities;
@@ -155,6 +161,22 @@ class AssistantTurnService {
   String? _activeTurnId;
   int _activeRevision = 1;
   Completer<void>? _planningCancel;
+  bool _chatOpen = false;
+  int _activeQuestions = 0;
+
+  void setChatOpen(bool open) {
+    _chatOpen = open;
+    _updateModelActivity();
+  }
+
+  void _updateModelActivity() {
+    if (inference case final LocalSlmHost host) {
+      host.updateActivity((
+        chatOpen: _chatOpen,
+        turnActive: _activeQuestions > 0,
+      ));
+    }
+  }
 
   /// Stops the question being answered. A turn already planned is cancelled
   /// in the store.
@@ -172,6 +194,29 @@ class AssistantTurnService {
 
   /// [onUpdate] is called with the task list as the turn progresses.
   Future<AssistantAnswer> ask(
+    AssistantRequest request, {
+    void Function(List<AssistantTask> tasks)? onUpdate,
+  }) async {
+    final timer = traceTurnTiming ? (Stopwatch()..start()) : null;
+    _activeQuestions++;
+    _updateModelActivity();
+    try {
+      final answer = await _ask(request, onUpdate: onUpdate);
+      if (timer != null) {
+        logTurnTiming('turn', {
+          'elapsedUs': timer.elapsedMicroseconds,
+          'source': answer.planSource?.name,
+          'status': answer.status.name,
+        });
+      }
+      return answer;
+    } finally {
+      _activeQuestions--;
+      _updateModelActivity();
+    }
+  }
+
+  Future<AssistantAnswer> _ask(
     AssistantRequest request, {
     void Function(List<AssistantTask> tasks)? onUpdate,
   }) async {
@@ -314,26 +359,42 @@ class AssistantTurnService {
         );
 
     final model = inference;
-    if (model != null) {
+    if (model != null && (await localModel?.isInstalled() ?? true)) {
       try {
-        final proposal = await LocalSlmPlanner(inference: model).propose(
-          PlanningRequest(
-            turn: turn,
-            question: request.question.trim(),
-            catalog: catalog,
-            inputs: slots,
-            locale: request.locale,
-            // The planner measures its deadline on the real clock.
-            deadline: DateTime.now().add(planningTimeout),
-            cancellation: cancellation.future,
-          ),
-        );
+        final proposal =
+            await LocalSlmPlanner(
+              inference: model,
+              onMetrics: traceTurnTiming ? logPlannerTiming : null,
+            ).propose(
+              PlanningRequest(
+                turn: turn,
+                question: request.question.trim(),
+                catalog: catalog,
+                inputs: slots,
+                locale: request.locale,
+                // The planner measures its deadline on the real clock.
+                deadline: DateTime.now().add(planningTimeout),
+                cancellation: cancellation.future,
+              ),
+            );
         final result = validate(proposal);
         if (result.status != PlanValidationStatus.invalid) {
           return (result: result, source: PlanSource.languageModel);
         }
+        if (kDebugMode && localModel != null) {
+          debugPrint(
+            'Local Planner validation: '
+            '${result.issues.map((issue) => issue.code.name).join(', ')}',
+          );
+        }
       } on PlannerException catch (error) {
         if (error.code == PlannerFailureCode.cancelled) return null;
+        if (kDebugMode && localModel != null) {
+          debugPrint(
+            'Local Planner fallback: ${error.code.name} '
+            '(${error.inferenceFailureReason?.name ?? 'no inference failure'})',
+          );
+        }
         // Any other planner failure falls through to the keyword plan.
       }
     }

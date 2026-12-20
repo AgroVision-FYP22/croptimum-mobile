@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'constants.dart';
+import 'output_grammar.dart';
 import 'prompts.dart';
 
 abstract interface class Planner {
@@ -19,6 +20,7 @@ class LocalSlmPlanner implements Planner {
     this.maxOutputTokens = defaultPlannerMaxOutputTokens,
     this.maxResponseBytes = defaultPlannerMaxResponseBytes,
     this.onOutput,
+    this.onMetrics,
   }) {
     if (maxOutputTokens < 1 || maxResponseBytes < 1) {
       throw ArgumentError('Planner output limits must be positive.');
@@ -29,6 +31,7 @@ class LocalSlmPlanner implements Planner {
   final int maxOutputTokens;
   final int maxResponseBytes;
   final void Function(String text)? onOutput;
+  final void Function(SlmMetrics metrics)? onMetrics;
   final PlannerPromptBuilder _promptBuilder = const PlannerPromptBuilder();
   final PlannerProposalDecoder _decoder = const PlannerProposalDecoder();
 
@@ -47,6 +50,7 @@ class LocalSlmPlanner implements Planner {
       input: prompt.input,
       maxOutputTokens: maxOutputTokens,
       outputConstraint: 'json',
+      outputGrammar: plannerOutputGrammar(request),
       timeout: remaining,
       cancellation: cancellation,
       onOutput: onOutput,
@@ -62,6 +66,7 @@ class LocalSlmPlanner implements Planner {
           onTimeout: () =>
               throw const PlannerException(PlannerFailureCode.deadlineExceeded),
         );
+    onMetrics?.call(result.metrics);
     return switch (result) {
       SlmSuccess(:final output) => _decoder.decode(
         output,

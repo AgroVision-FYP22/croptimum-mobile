@@ -21,6 +21,7 @@ class _AssistantLauncherState extends State<AssistantLauncher> {
 
   @override
   void dispose() {
+    _controller?.service.setChatOpen(false);
     _controller?.dispose();
     super.dispose();
   }
@@ -52,7 +53,7 @@ class _AssistantLauncherState extends State<AssistantLauncher> {
           );
         }
         final controller = _controller ??= AssistantController(
-          service: service,
+          service: service..setChatOpen(true),
           pickPhoto: widget.pickPhoto,
         );
         return AssistantScreen(controller: controller);

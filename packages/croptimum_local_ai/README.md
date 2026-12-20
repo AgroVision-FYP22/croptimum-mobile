@@ -54,7 +54,25 @@ flutter test --tags model --run-skipped
 
 ## Local SLM Host implementation guide
 
-The Dart host, runtime adapter interface, and deterministic KV policy are available. The scripted adapter exercises the same inference entry point in tests and the benchmark smoke run. A native backend can be selected and bound after the model and runtime probes. [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)
+The Assistant uses **LFM2-700M Q4_K_M** for local planning on Android. The CPU backend uses llama.cpp b12780, two threads, a 2,048-token context and greedy decoding. A grammar constrains the Planner to compact versioned JSON proposals. The deterministic decoder and validator still check the operation catalog, bindings and graph. The template Synthesizer and Judge remain deterministic. [Official model card and license](https://huggingface.co/LiquidAI/LFM2-700M-GGUF) · [Pinned llama.cpp source and license](https://github.com/ggml-org/llama.cpp/tree/09c1410642fa0395ca234571980093bc5c7f2ef5) · [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)
+
+### Install the model on Android
+
+Open **Ask Croptimum** and tap **Download local Planner model (469 MB)**. The app downloads the pinned GGUF to app-private no-backup storage. It verifies the byte count and SHA-256 before replacing the temporary download with the usable model. The next question can use LFM2 without a model download or a cloud planning request. Keyword planning remains available if the model is absent or local planning fails. The app uses the same Workflow Executor and validator for both paths.
+
+Android builds fetch the pinned runtime source via CMake and verify its archive checksum. LFM2 uses 64-bit Android ABIs `arm64-v8a` and `x86_64`. The independent Pest build option still applies. To build a keyword-only debug APK from `apps/mobile/android`, run:
+
+```powershell
+.\gradlew.bat :app:assembleDebug -PincludeLocalSlm=false -PincludePestBundle=false
+```
+
+For x86-64 emulator benchmarking, `-PlocalSlmEmulatorAvx2=true` enables AVX2, FMA and F16C. Use this option only when the emulator reports support for those instructions. Record it with benchmark results.
+
+The Assistant uses a provisional 60-second local planning deadline. One Weather smoke test completed in about 35 seconds end to end on the x86-64 Android emulator with AVX2 and the default deadline. The app reported that it used the local plan. Phone latency and model quality still need to be measured. Override the deadline for development comparisons with `--dart-define=CROPTIMUM_PLANNER_TIMEOUT_SECONDS=90` and record the setting with each result.
+
+For phase measurements, build in debug or profile mode with `--dart-define=CROPTIMUM_TRACE_TIMINGS=true` and filter Android logs for `CroptimumTiming`. The JSON events report microseconds for model load, prefill, generation, worker execution and the turn. They omit the question and location. Weather HTTP requests can overlap. Restart the app for an unloaded model, then repeat the same question with the Assistant still open for a resident-model measurement. Restarting the app leaves the OS file cache uncontrolled.
+
+The Dart adapter hands off UTF-8 prompt parts to the Android worker and receives token counts and inference timings. The worker keeps model weights resident through active turns and while the Assistant is open. Each generation starts with fresh inference state, and the host clears the state before reusing the worker. Adaptive cross-request cache reuse is a separate milestone.
 
 ### Shared model and chat lifecycle
 
@@ -85,7 +103,7 @@ The implemented KV policy is a decision function. At actual dispatch, it compare
 ## Android implementation and evaluation order
 
 1. **Wire a fake host first.** Exercise serialization, bounded output, timeout and cancellation, and reuse of one loaded model across roles. Include a turn that continues after the chat closes and a chat that reopens during the idle grace period.
-2. **Run one physical-device baseline.** Probe a pinned CPU build of `llama.cpp` behind a thin C interface via Dart FFI. Start with the proposed four-bit Qwen3-0.6B GGUF model. Compare a cold model load with a second call using warm weights and fresh prefill. Record load, queue, prefill and decode time, token counts, peak whole-app memory, and whether the Planner selected the right operations and arguments.
+2. **Run one physical-device baseline.** Use the selected LFM2-700M Q4_K_M build. Compare a cold model load with a second call using warm weights and fresh prefill. Record load, queue, prefill and decode time, token counts, peak whole-app memory, and whether the Planner selected the right operations and arguments.
 3. **Qualify native KV operations.** Compare fresh prefill, verified RAM reuse, and static-prefix restore where supported. Hold model residency, prompts, and decoding settings constant across these comparisons. Test a changed prefix, a failed restore, and cancellation followed by a clean request. Measure memory during restore and after checkpoint release, and record physical memory separately from available KV slots. Measure energy when the setup supports it.
 4. **Select the runtime and cache policy from the pilot.** Keep the runtime build, model and quantization, context size, thread settings, and cache limits provisional. Compare a stronger model if the first candidate misses the task or language quality targets. Consider LiteRT-LM if the CPU baseline misses device targets, and check the cache operations required for the study before switching.
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/assistant_turn.dart';
 import 'assistant_controller.dart';
+import 'local_model_setup.dart';
 
 /// A question box, an optional photo, the tasks as they run, and the answer.
 class AssistantScreen extends StatefulWidget {
@@ -51,6 +52,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
           builder: (context, _) => ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (controller.service.localModel case final model?)
+                LocalModelSetup(model: model, enabled: !controller.isRunning),
               SegmentedButton<String>(
                 segments: const [
                   ButtonSegment(value: 'en-LK', label: Text('English')),

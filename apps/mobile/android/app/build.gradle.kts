@@ -5,6 +5,8 @@ plugins {
 }
 
 val pestBundle = file("pest_bundle")
+val includeLocalSlm = providers.gradleProperty("includeLocalSlm")
+    .orNull?.toBooleanStrictOrNull() ?: true
 // Local simulator/debug builds may opt out with -PincludePestBundle=false.
 val includePestBundle = providers.gradleProperty("includePestBundle")
     .orNull?.toBooleanStrictOrNull() ?: true
@@ -48,12 +50,30 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
+        if (includeLocalSlm) {
+            externalNativeBuild.cmake {
+                abiFilters += listOf("arm64-v8a", "x86_64")
+                providers.gradleProperty("localSlmLlamaSource").orNull?.let {
+                    arguments += "-DFETCHCONTENT_SOURCE_DIR_LLAMA_CPP=$it"
+                }
+                if (providers.gradleProperty("localSlmEmulatorAvx2").orNull == "true") {
+                    arguments += "-DCROPTIMUM_SLM_X86_AVX2=ON"
+                }
+            }
+        }
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    if (includeLocalSlm) {
+        externalNativeBuild.cmake {
+            path = file("src/main/cpp/slm/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     buildTypes {

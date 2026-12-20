@@ -9,6 +9,7 @@ import 'package:croptimum_orchestration/croptimum_orchestration.dart';
 import 'placement_observations.dart';
 import 'turn_inputs/turn_input_resolver.dart';
 import 'turn_inputs/turn_inputs.dart';
+import 'turn_timing.dart';
 
 /// Version names recorded in turn and placement requests.
 const turnPolicyVersion = 'policy-1';
@@ -100,7 +101,12 @@ WorkflowExecutor buildWorkflowExecutor({
       [
         for (final registration in registrations)
           for (final spec in registration.specs)
-            MapEntry(spec.id, registration.runner),
+            MapEntry(
+              spec.id,
+              traceTurnTiming
+                  ? TimedTaskRunner(registration.runner)
+                  : registration.runner,
+            ),
       ],
       clock: now,
       onRunnerError: onRunnerError,
