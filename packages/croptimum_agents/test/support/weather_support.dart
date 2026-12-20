@@ -89,14 +89,14 @@ SocketException get socketError => const SocketException('no route');
 TimeoutException get timeoutError => TimeoutException('slow');
 
 /// A request for `weather.forecast`.
-TaskRequest weatherRequest({
+TaskInvocation weatherRequest({
   GeoLocation? location,
   String date = '2026-12-19',
   DateTime? deadline,
   Future<void>? cancellation,
   Map<String, TypedValue>? inputs,
   String operation = 'weather.forecast',
-}) => TaskRequest(
+}) => TaskInvocation(
   correlation: TaskCorrelation(
     turnId: 'turn-1',
     revision: 1,
@@ -121,7 +121,7 @@ TaskRequest weatherRequest({
         ),
         weatherDatePort: TypedValue(type: dateValueType, value: date),
       },
-  reads: const [
+  reads: [
     ConsumedInputVersion(key: 'location', version: 1, digest: 'location-1'),
   ],
   deadline: deadline ?? testNow.add(const Duration(seconds: 60)),

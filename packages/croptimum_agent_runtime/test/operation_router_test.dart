@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 void main() {
   final now = DateTime.utc(2026, 12, 18, 12);
 
-  TaskRequest request(String operation) => TaskRequest(
+  TaskInvocation request(String operation) => TaskInvocation(
     correlation: TaskCorrelation(
       turnId: 'turn-1',
       revision: 1,
@@ -21,9 +21,7 @@ void main() {
       policyVersion: 'policy-1',
     ),
     inputs: const {},
-    reads: const [
-      ConsumedInputVersion(key: 'date', version: 1, digest: 'date-1'),
-    ],
+    reads: [ConsumedInputVersion(key: 'date', version: 1, digest: 'date-1')],
     deadline: now.add(const Duration(minutes: 1)),
     locale: 'en-LK',
     cancellation: Future<void>.value().then(
@@ -152,9 +150,9 @@ class _Fixed implements TaskRunner {
   int calls = 0;
 
   @override
-  Future<TaskResult> run(TaskRequest request) async {
+  Future<TaskOutcome> run(TaskInvocation request) async {
     calls++;
-    return TaskResult(
+    return TaskOutcome(
       correlation: request.correlation,
       status: TaskResultStatus.failed,
       failure: const TaskFailure(
@@ -173,5 +171,5 @@ class _Throwing implements TaskRunner {
   final Object error;
 
   @override
-  Future<TaskResult> run(TaskRequest request) => throw error;
+  Future<TaskOutcome> run(TaskInvocation request) => throw error;
 }

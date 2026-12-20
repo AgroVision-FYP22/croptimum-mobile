@@ -10,7 +10,7 @@ void main() {
   const judge = DeterministicJudge();
   final synthesizer = TemplateSynthesizer();
 
-  late TaskResult result;
+  late TaskOutcome result;
   late WorkflowSnapshot snapshot;
   late Draft draft;
 
@@ -317,7 +317,7 @@ void main() {
         draft,
         text: 'a$emoji',
         claims: [
-          Claim(
+          DraftClaim(
             id: 'c1',
             kind: ClaimKind.limitation,
             start: 0,
@@ -369,7 +369,7 @@ void main() {
           Citation(
             evidenceId: evidence.id,
             evidenceVersion: 1,
-            shownAs: EvidenceFreshness.current,
+            shownAs: Freshness.current,
             shownIssuedAt: evidence.issuedAt,
           ),
         ],
@@ -424,7 +424,7 @@ void main() {
       final onlyLimit = copyDraft(
         draft,
         claims: [
-          Claim(
+          DraftClaim(
             id: 'c1',
             kind: ClaimKind.fact,
             start: 0,
@@ -448,7 +448,7 @@ void main() {
           Citation(
             evidenceId: evidence.id,
             evidenceVersion: 1,
-            shownAs: EvidenceFreshness.dated,
+            shownAs: Freshness.dated,
             shownIssuedAt: evidence.issuedAt,
           ),
         ],
@@ -466,7 +466,7 @@ void main() {
                         Citation(
                           evidenceId: c.citations.single.evidenceId,
                           evidenceVersion: 1,
-                          shownAs: EvidenceFreshness.dated,
+                          shownAs: Freshness.dated,
                           shownIssuedAt: c.citations.single.shownIssuedAt,
                         ),
                       ],
@@ -492,7 +492,7 @@ void main() {
           Citation(
             evidenceId: evidence.id,
             evidenceVersion: 1,
-            shownAs: EvidenceFreshness.current,
+            shownAs: Freshness.current,
             shownIssuedAt: evidence.issuedAt,
           ),
         ],

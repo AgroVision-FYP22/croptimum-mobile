@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
@@ -199,36 +200,38 @@ class AssistantTurnService {
       detail: detail,
     );
 
-    final mode = ModeResolver().resolve(
-      ModeResolutionRequest(
-        turnId: turnId,
-        preference: ModePreference.mobile,
-        profile: TurnRequestProfile(hasPhoto: inputs.has(turnSlotPhoto)),
-        permissions: const ExecutionPermissions(),
-        capabilities: ModeCapabilities(
-          observedAt: now,
-          localCoordinatorAvailable: true,
-          localPlannerAvailable: true,
-          cloudGatewayReachable: false,
-          cloudCoordinatorAvailable: false,
-          localCapabilities: {
-            // A registered agent that takes a photo lets a photo turn stay
-            // on the phone.
-            if (registrations.any(
-              (r) => r.specs.any(
-                (spec) => spec.inputs.any((p) => p.type == photoValueType),
-              ),
-            ))
-              ModeCapability.photoProcessing,
-          },
-          localOperationIds: {
-            for (final r in registrations)
-              for (final spec in r.specs) spec.id.value,
-          },
-        ),
-        now: now,
+    final photo = request.photoReference;
+    final imageBytes = photo == null ? 0 : (await FileStat.stat(photo)).size;
+    final localPhotoSupport = registrations.any(
+      (registration) => registration.specs.any(
+        (spec) => spec.inputs.any((port) => port.type == photoValueType),
       ),
     );
+    final settings = UserExecutionSettings();
+    // The assistant uses a local keyword fallback even when an injected
+    // Planner is unavailable. Cloud task delegation is not configured.
+    final decision = ExecutionModeResolver(ModeConfig()).resolve(
+      RequestProfile(
+        hasImage: imageBytes > 0,
+        imageBytes: imageBytes > 0 ? imageBytes : 0,
+        likelyOps: const {},
+        liveDataNeeds: const {},
+        cachedDataOps: const {},
+        contextComplete: true,
+        localCoverage: inputs.has(turnSlotPhoto) && !localPhotoSupport ? 0 : 1,
+        fastPathEligible: true,
+        historyRequested: false,
+        hasPoint: inputs.has(turnSlotLocation),
+      ),
+      settings,
+      PlacementSnapshot(takenAt: now.toUtc()),
+      planning: PlanningCapability(
+        fastPathEligible: true,
+        slmInstalled: inference != null,
+      ),
+    );
+    final mode = const ResolvedTurnBuilder(policyVersion: turnPolicyVersion)
+        .build(turnId: turnId, decision: decision, settings: settings);
     if (mode is! ModeResolved) {
       return stop(
         AssistantStatus.failed,
@@ -492,7 +495,7 @@ class AssistantTurnService {
     return operation.value;
   }
 
-  String _summary(TaskRecordSnapshot record, TaskResult? result) {
+  String _summary(TaskRecordSnapshot record, TaskOutcome? result) {
     final failure = result?.failure;
     return switch (record.state) {
       TaskState.succeeded => 'Done',

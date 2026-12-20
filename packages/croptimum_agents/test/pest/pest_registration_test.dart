@@ -156,7 +156,7 @@ void main() {
 
     Future<List<Fragment>> fragmentsFor(
       PestAgent agent,
-      TaskRequest request,
+      TaskInvocation request,
     ) async {
       final result = await PestTaskRunner(
         agent: agent,

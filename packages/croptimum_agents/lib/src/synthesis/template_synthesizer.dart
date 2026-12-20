@@ -146,13 +146,13 @@ class TemplateSynthesizer {
     ({String language, bool fellBack}) language,
   ) {
     final text = StringBuffer();
-    final claims = <Claim>[];
+    final claims = <DraftClaim>[];
     for (final fragment in fragments) {
       if (text.isNotEmpty) text.write('\n');
       final start = text.length;
       text.write(catalog.render(fragment.key, fragment.args));
       claims.add(
-        Claim(
+        DraftClaim(
           id: 'c${claims.length + 1}',
           kind: fragment.kind,
           start: start,

@@ -9,8 +9,10 @@ environment:
 resolution: workspace
 
 dependencies:
-  croptimum_contracts:
-    path: ../croptimum_contracts
+  croptimum_agent_runtime: ^0.1.0
+  croptimum_contracts: ^0.1.0
 
 dev_dependencies:
-  test: ^1.26.2
+  # Integration tests run the Executor against the real in-memory Blackboard.
+  croptimum_blackboard: ^0.1.0
+  test: ^1.32.0

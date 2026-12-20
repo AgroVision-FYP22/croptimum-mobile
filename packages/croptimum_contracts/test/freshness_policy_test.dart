@@ -21,12 +21,12 @@ void main() {
     locator: 'record',
     sha256: 'a1' * 32,
     retrievedAt: issued,
-    freshness: EvidenceFreshness.unknown,
+    freshness: Freshness.unknown,
     issuedAt: issuedAt,
     validUntil: validUntil,
   );
 
-  EvidenceFreshness at(DateTime now, EvidenceReference item) =>
+  Freshness at(DateTime now, EvidenceReference item) =>
       policy.assess(item, now: now);
 
   group('forecast', () {
@@ -39,35 +39,35 @@ void main() {
     test('is current for six hours after issue, then dated', () {
       final limit = issued.add(const Duration(hours: 6));
 
-      expect(at(issued, item), EvidenceFreshness.current);
-      expect(at(limit, item), EvidenceFreshness.current);
-      expect(at(limit.add(tick), item), EvidenceFreshness.dated);
+      expect(at(issued, item), Freshness.current);
+      expect(at(limit, item), Freshness.current);
+      expect(at(limit.add(tick), item), Freshness.dated);
     });
 
     test('expires when its window ends', () {
-      expect(at(until, item), EvidenceFreshness.dated);
-      expect(at(until.add(tick), item), EvidenceFreshness.expired);
+      expect(at(until, item), Freshness.dated);
+      expect(at(until.add(tick), item), Freshness.expired);
     });
 
     test('with no issue time is unknown, even if just retrieved', () {
       expect(
         at(issued, evidence(EvidenceKind.forecast, validUntil: until)),
-        EvidenceFreshness.unknown,
+        Freshness.unknown,
       );
     });
 
     test('with no validity window is unknown', () {
       expect(
         at(issued, evidence(EvidenceKind.forecast, issuedAt: issued)),
-        EvidenceFreshness.unknown,
+        Freshness.unknown,
       );
     });
 
     test('tolerates a slightly slow phone clock, not a large gap', () {
       final slightly = issued.subtract(const Duration(minutes: 5));
 
-      expect(at(slightly, item), EvidenceFreshness.current);
-      expect(at(slightly.subtract(tick), item), EvidenceFreshness.unknown);
+      expect(at(slightly, item), Freshness.current);
+      expect(at(slightly.subtract(tick), item), Freshness.unknown);
     });
   });
 
@@ -75,15 +75,12 @@ void main() {
     test('is current until its review date, then dated', () {
       final guide = evidence(EvidenceKind.document, validUntil: until);
 
-      expect(at(until, guide), EvidenceFreshness.current);
-      expect(at(until.add(tick), guide), EvidenceFreshness.dated);
+      expect(at(until, guide), Freshness.current);
+      expect(at(until.add(tick), guide), Freshness.dated);
     });
 
     test('with no review date is unknown', () {
-      expect(
-        at(issued, evidence(EvidenceKind.document)),
-        EvidenceFreshness.unknown,
-      );
+      expect(at(issued, evidence(EvidenceKind.document)), Freshness.unknown);
     });
   });
 
@@ -94,16 +91,13 @@ void main() {
       validUntil: until,
     );
 
-    expect(at(until, windowed), EvidenceFreshness.current);
-    expect(at(until.add(tick), windowed), EvidenceFreshness.expired);
+    expect(at(until, windowed), Freshness.current);
+    expect(at(until.add(tick), windowed), Freshness.expired);
     expect(
       at(until, evidence(EvidenceKind.observation, issuedAt: issued)),
-      EvidenceFreshness.dated,
+      Freshness.dated,
     );
-    expect(
-      at(issued, evidence(EvidenceKind.observation)),
-      EvidenceFreshness.unknown,
-    );
+    expect(at(issued, evidence(EvidenceKind.observation)), Freshness.unknown);
   });
 
   group('advice', () {
@@ -120,7 +114,7 @@ void main() {
       expect(policy.supportsAdvice(forecast, now: issued), isTrue);
       expect(policy.supportsAdvice(forecast, now: limit), isTrue);
       expect(policy.supportsAdvice(forecast, now: limit.add(tick)), isFalse);
-      expect(at(limit.add(tick), forecast), EvidenceFreshness.dated);
+      expect(at(limit.add(tick), forecast), Freshness.dated);
     });
 
     test('never rests on unknown age or an out-of-date guide', () {

@@ -1,0 +1,11 @@
+[
+  { "input": "late blight", "expected": "late blight" },
+  { "input": "  Late   BLIGHT ", "expected": "late blight" },
+  { "input": "late\tblight\n", "expected": "late blight" },
+  { "input": "late blight", "expected": "late blight" },
+  { "input": "TYLCV", "expected": "tylcv" },
+  { "input": "Café Spot", "expected": "café spot" },
+  { "input": "ÉCA", "expected": "éca" },
+  { "input": "Bird's Eye Spot", "expected": "bird's eye spot" },
+  { "input": "damping-off", "expected": "damping-off" }
+]

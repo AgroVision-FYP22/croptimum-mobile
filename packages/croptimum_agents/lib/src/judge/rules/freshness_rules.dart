@@ -32,7 +32,7 @@ class ShownFreshnessRule implements JudgeRule {
         final evidence = input.evidenceFor(claim, citation);
         if (evidence == null) continue;
         final actual = input.policy.assess(evidence, now: input.now);
-        if (actual != EvidenceFreshness.expired && citation.shownAs != actual) {
+        if (actual != Freshness.expired && citation.shownAs != actual) {
           bad.add(claim.id);
         }
       }
@@ -59,7 +59,7 @@ class ShownIssueTimeRule implements JudgeRule {
       for (final citation in claim.citations) {
         final evidence = input.evidenceFor(claim, citation);
         if (evidence == null) continue;
-        final expected = citation.shownAs == EvidenceFreshness.unknown
+        final expected = citation.shownAs == Freshness.unknown
             ? null
             : evidence.issuedAt;
         if (citation.shownIssuedAt != expected) bad.add(claim.id);
@@ -168,8 +168,7 @@ class ExpiredForecastRule implements JudgeRule {
               .any(
                 (e) =>
                     e.kind == EvidenceKind.forecast &&
-                    input.policy.assess(e, now: input.now) ==
-                        EvidenceFreshness.expired,
+                    input.policy.assess(e, now: input.now) == Freshness.expired,
               ) ??
           false)
         Issue(

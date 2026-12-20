@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:croptimum_device_runtime/croptimum_device_runtime.dart';
 import 'package:croptimum_agents/croptimum_agents.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 
 import '../features/assistant/assistant_launcher.dart';
@@ -85,9 +86,14 @@ class _CroptimumAppState extends State<CroptimumApp> {
           service: _assistant,
           pickPhoto: widget.pickPhoto ?? _pickAndroidPhoto,
         ),
-        openOrchestratorSimulator: () => OrchestratorSimulatorScreen(
-          resourceMonitor: widget.resourceMonitor,
-        ),
+        // The simulator uses a scripted test backend: offer it only outside
+        // release builds. `kReleaseMode` is a compile-time constant, so the
+        // closure (and the simulator code it references) is tree-shaken.
+        openOrchestratorSimulator: kReleaseMode
+            ? null
+            : () => OrchestratorSimulatorScreen(
+                resourceMonitor: widget.resourceMonitor,
+              ),
         openPest: () {
           const device = AndroidPestServices();
           return PestScreen(

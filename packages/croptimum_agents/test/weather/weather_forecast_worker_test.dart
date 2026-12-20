@@ -8,11 +8,11 @@ import 'package:test/test.dart';
 import '../support/weather_support.dart';
 
 void main() {
-  WeatherForecast payload(TaskResult result) =>
+  WeatherForecast payload(TaskOutcome result) =>
       result.payload!.value as WeatherForecast;
 
   group('a successful forecast', () {
-    late TaskResult result;
+    late TaskOutcome result;
     late FakeHttp http;
 
     setUp(() async {
@@ -46,7 +46,7 @@ void main() {
       expect(evidence.retrievedAt, testNow);
       expect(evidence.validFrom, DateTime.utc(2026, 12, 18, 18, 30));
       expect(evidence.validUntil, DateTime.utc(2026, 12, 19, 18, 30));
-      expect(evidence.freshness, EvidenceFreshness.current);
+      expect(evidence.freshness, Freshness.current);
       expect(evidence.uncertainty, uncertaintyGridCell);
       expect(evidence.region, '7.0,80.0');
       expect(evidence.sha256, hasLength(64));
@@ -66,7 +66,7 @@ void main() {
 
       final result = await workerFor(http).run(weatherRequest());
 
-      expect(result.evidence.single.freshness, EvidenceFreshness.dated);
+      expect(result.evidence.single.freshness, Freshness.dated);
     });
 
     test(
@@ -78,7 +78,7 @@ void main() {
 
         expect(result.status, TaskResultStatus.succeeded);
         expect(result.evidence.single.issuedAt, isNull);
-        expect(result.evidence.single.freshness, EvidenceFreshness.unknown);
+        expect(result.evidence.single.freshness, Freshness.unknown);
       },
     );
   });
@@ -108,7 +108,7 @@ void main() {
   });
 
   group('failures are reported, never hidden', () {
-    Future<TaskResult> failing(FakeHttp http) =>
+    Future<TaskOutcome> failing(FakeHttp http) =>
         workerFor(http).run(weatherRequest());
 
     test('no network', () async {
@@ -141,7 +141,7 @@ void main() {
   });
 
   group('input checks', () {
-    Future<TaskResult> run(TaskRequest request) =>
+    Future<TaskOutcome> run(TaskInvocation request) =>
         workerFor(FakeHttp()).run(request);
 
     test('another operation is unsupported', () async {
@@ -254,7 +254,7 @@ void main() {
       final evidence = result.evidence.last;
       expect(evidence.kind, EvidenceKind.observation);
       expect(evidence.issuedAt, reading.observedAt);
-      expect(evidence.freshness, EvidenceFreshness.current);
+      expect(evidence.freshness, Freshness.current);
     });
 
     test('an old reading is ignored', () async {

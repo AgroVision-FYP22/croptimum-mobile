@@ -109,14 +109,14 @@ PestAgent agentWith(PestVisionResult vision, FakeKnowledge knowledge) =>
     PestAgent(FakeVision(vision), knowledge);
 
 /// A pest task request. Inputs not given are left out.
-TaskRequest pestRequest(
+TaskInvocation pestRequest(
   String operation, {
   Map<String, TypedValue>? inputs,
   DateTime? deadline,
   Future<void>? cancellation,
 }) {
   final base = weatherRequest();
-  return TaskRequest(
+  return TaskInvocation(
     correlation: TaskCorrelation(
       turnId: 'turn-1',
       revision: 1,
@@ -134,16 +134,14 @@ TaskRequest pestRequest(
       policyVersion: 'policy-1',
     ),
     inputs: inputs ?? const {},
-    reads: const [
-      ConsumedInputVersion(key: 'photo', version: 1, digest: 'photo-1'),
-    ],
+    reads: [ConsumedInputVersion(key: 'photo', version: 1, digest: 'photo-1')],
     deadline: deadline ?? base.deadline,
     locale: 'en-LK',
     cancellation: cancellation ?? Completer<void>().future,
   );
 }
 
-TaskRequest identifyRequest({
+TaskInvocation identifyRequest({
   String photo = '/photos/leaf.jpg',
   String? question,
 }) => pestRequest(
@@ -155,7 +153,7 @@ TaskRequest identifyRequest({
   },
 );
 
-TaskRequest lookupRequest({String name = 'black cutworm'}) => pestRequest(
+TaskInvocation lookupRequest({String name = 'black cutworm'}) => pestRequest(
   'pest.lookup',
   inputs: {'name': TypedValue(type: pestNameValueType, value: name)},
 );

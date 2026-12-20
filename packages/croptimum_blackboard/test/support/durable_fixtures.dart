@@ -57,7 +57,7 @@ ValidatedPlan plan(int revision) {
   );
 }
 
-Map<String, ConsumedInputVersion> turnVersions() => const {
+Map<String, ConsumedInputVersion> turnVersions() => {
   'date': ConsumedInputVersion(key: 'date', version: 1, digest: 'date-v1'),
   'crop': ConsumedInputVersion(key: 'crop', version: 1, digest: 'crop-v1'),
   'topic': ConsumedInputVersion(key: 'topic', version: 1, digest: 'topic-v1'),
@@ -156,14 +156,14 @@ ClaimTaskAttemptRequest claim(
 /// A [partial] result carries a gap. The dependency engine does not let a
 /// partial result unblock a task that needs it, so a full turn uses a complete
 /// one.
-TaskResult weatherResult(
+TaskOutcome weatherResult(
   ValidatedPlan forPlan, {
   required List<ConsumedInputVersion> reads,
   int attempt = 1,
   bool partial = false,
 }) {
   final forecast = forecastFixture;
-  return TaskResult(
+  return TaskOutcome(
     correlation: correlation(forPlan, 'weather', attempt: attempt),
     status: partial ? TaskResultStatus.partial : TaskResultStatus.succeeded,
     payload: TypedValue(type: forecastValueType, value: forecast),
@@ -179,7 +179,7 @@ TaskResult weatherResult(
         locator: 'daily/2026-12-19',
         sha256: 'a1' * 32,
         retrievedAt: DateTime.utc(2026, 12, 18, 12),
-        freshness: EvidenceFreshness.current,
+        freshness: Freshness.current,
         issuedAt: DateTime.utc(2026, 12, 18, 9),
         validFrom: DateTime.utc(2026, 12, 18, 18, 30),
         validUntil: DateTime.utc(2026, 12, 19, 18, 30),
@@ -194,11 +194,11 @@ TaskResult weatherResult(
   );
 }
 
-TaskResult adviceResult(
+TaskOutcome adviceResult(
   ValidatedPlan forPlan,
   String taskId, {
   required List<ConsumedInputVersion> reads,
-}) => TaskResult(
+}) => TaskOutcome(
   correlation: correlation(forPlan, taskId),
   status: TaskResultStatus.succeeded,
   payload: TypedValue(type: const ValueType('Advice'), value: 'value-$taskId'),
@@ -232,7 +232,7 @@ Future<List<String>> runTurn(
   Future<void> run(
     String task,
     List<ConsumedInputVersion> reads,
-    TaskResult r,
+    TaskOutcome r,
   ) async {
     final claimed = await store.claimTaskAttempt(
       claim(p, task, sequence: seq, reads: reads),

@@ -1,0 +1,48 @@
+# Synthetic records for tests. Not real agronomy.
+- disease_id: TOM_RING_SPOT
+  crop: tomato
+  display_name: Tomato ring spot
+  pathogen: Testus ringus
+  pv_label: Tomato___Ring_spot
+  has_visual_class: true
+  doa_knowledge_url: https://example.test/tomato/
+  doa_aliases: ["ring spot", "  Ring   SPOT ", "spot"]
+  is_pest_not_disease: false
+  doa_chemical_key: ["MARKERCHEMKEY"]
+  notes: MARKERNOTES
+  distinguishing_from:
+    TOM_GREY_SPOT: Synthetic ring spot difference.
+
+- disease_id: TOM_GREY_SPOT
+  crop: tomato
+  display_name: Tomato grey spot
+  pathogen: null
+  pv_label: null
+  has_visual_class: false
+  doa_knowledge_url: null
+  doa_aliases: ["grey spot", "spot", "café spot"]
+  is_pest_not_disease: false
+  distinguishing_from:
+    TOM_RING_SPOT: Synthetic grey spot difference.
+
+- disease_id: TOM_TINY_MITE
+  crop: tomato
+  display_name: Tiny mite
+  pathogen: Testus mitus
+  pv_label: "Tomato___Tiny_mite With_space"
+  has_visual_class: true
+  doa_knowledge_url: null
+  doa_aliases: ["mite"]
+  is_pest_not_disease: true
+  distinguishing_from: {}
+
+- disease_id: POT_HEALTHY
+  crop: potato
+  display_name: Healthy potato foliage
+  pathogen: null
+  pv_label: Potato___healthy
+  has_visual_class: true
+  doa_knowledge_url: null
+  doa_aliases: ["healthy"]
+  is_pest_not_disease: false
+  distinguishing_from: {}

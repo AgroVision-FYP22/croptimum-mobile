@@ -4,7 +4,7 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'weather_support.dart';
 
 /// A real result from the weather worker, fed by fake HTTP.
-Future<TaskResult> weatherResult({
+Future<TaskOutcome> weatherResult({
   FakeHttp? http,
   List<ObservationSource> sensors = const [],
   String date = '2026-12-19',
@@ -28,7 +28,7 @@ TaskRecordSnapshot record(
 );
 
 WorkflowSnapshot snapshotOf(
-  Map<String, TaskResult> results, {
+  Map<String, TaskOutcome> results, {
   List<TaskRecordSnapshot>? tasks,
   Map<String, ConsumedInputVersion> inputVersions = const {},
 }) => WorkflowSnapshot(
@@ -51,7 +51,7 @@ WorkflowSnapshot snapshotOf(
 );
 
 /// A result whose payload type has no renderer.
-TaskResult adviceResult(String taskId) => TaskResult(
+TaskOutcome adviceResult(String taskId) => TaskOutcome(
   correlation: TaskCorrelation(
     turnId: 'turn-1',
     revision: 1,

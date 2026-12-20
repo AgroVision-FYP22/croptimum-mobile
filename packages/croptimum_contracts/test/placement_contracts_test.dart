@@ -161,32 +161,29 @@ void main() {
     },
   );
 
-  test(
-    'PlacementDecision permits only selected results to carry site identity',
-    () {
-      expect(
-        () => PlacementDecision(status: PlacementStatus.selected),
-        throwsArgumentError,
-      );
-      expect(
-        () => PlacementDecision(
-          status: PlacementStatus.unavailable,
-          implementationId: 'local',
-          site: ExecutionSite.local,
-          reason: 'not feasible',
-        ),
-        throwsArgumentError,
-      );
-      expect(
-        () => PlacementDecision(
-          status: PlacementStatus.unavailable,
-          reason: 'not feasible',
-          retryWhenConditionsChange: true,
-        ),
-        throwsArgumentError,
-      );
-    },
-  );
+  test('TaskPlacementDecision permits only selected results to carry site identity', () {
+    expect(
+      () => TaskPlacementDecision(status: PlacementStatus.selected),
+      throwsArgumentError,
+    );
+    expect(
+      () => TaskPlacementDecision(
+        status: PlacementStatus.unavailable,
+        implementationId: 'local',
+        site: ExecutionSite.local,
+        reason: 'not feasible',
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => TaskPlacementDecision(
+        status: PlacementStatus.unavailable,
+        reason: 'not feasible',
+        retryWhenConditionsChange: true,
+      ),
+      throwsArgumentError,
+    );
+  });
 }
 
 ValidatedTask _task() => ValidatedTask(

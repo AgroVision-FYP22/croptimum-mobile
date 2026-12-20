@@ -49,7 +49,7 @@ class JudgeInput {
   final JudgeConfig config;
 
   /// The accepted result of [taskId], or null if the task has none.
-  TaskResult? accepted(String taskId) {
+  TaskOutcome? accepted(String taskId) {
     final result = snapshot.acceptedResults[taskId];
     if (result == null) return null;
     for (final record in snapshot.tasks) {
@@ -65,7 +65,7 @@ class JudgeInput {
 
   /// The evidence a citation points to, looked up in the results of the
   /// claim's own tasks. Evidence IDs repeat across tasks, so the task matters.
-  EvidenceReference? evidenceFor(Claim claim, Citation citation) {
+  EvidenceReference? evidenceFor(DraftClaim claim, Citation citation) {
     for (final taskId in claim.taskIds) {
       for (final evidence in accepted(taskId)?.evidence ?? const []) {
         if (evidence.id == citation.evidenceId &&

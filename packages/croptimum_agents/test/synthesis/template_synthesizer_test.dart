@@ -23,7 +23,7 @@ void main() {
   );
 
   group('a complete forecast', () {
-    late TaskResult result;
+    late TaskOutcome result;
     late Draft draft;
 
     setUp(() async {
@@ -78,7 +78,7 @@ void main() {
     test('records what the text tells the reader about the age', () {
       final citation = draft.claims[0].citations.single;
 
-      expect(citation.shownAs, EvidenceFreshness.current);
+      expect(citation.shownAs, Freshness.current);
       expect(citation.shownIssuedAt, result.evidence.single.issuedAt);
       expect(draft.claims[2].citations.single, citation);
     });
@@ -177,7 +177,7 @@ void main() {
       final draft = write(snapshotOf({'t1': result}));
 
       expect(draft.text, contains('Forecast issued 2026-12-18 07:30'));
-      expect(draft.claims[0].citations.single.shownAs, EvidenceFreshness.dated);
+      expect(draft.claims[0].citations.single.shownAs, Freshness.dated);
     });
 
     test('an unknown issue time says so and cites no time', () async {
@@ -190,7 +190,7 @@ void main() {
       expect(draft.text, contains('Forecast time is unknown.'));
       expect(draft.text, isNot(contains('Forecast issued')));
       final citation = draft.claims[0].citations.single;
-      expect(citation.shownAs, EvidenceFreshness.unknown);
+      expect(citation.shownAs, Freshness.unknown);
       expect(citation.shownIssuedAt, isNull);
     });
 

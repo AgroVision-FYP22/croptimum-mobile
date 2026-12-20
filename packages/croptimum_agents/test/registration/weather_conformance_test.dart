@@ -89,10 +89,7 @@ void main() {
     test('evidence that claims the wrong freshness', () async {
       final problems = await problemsOf(
         rebuilt(
-          runner: _Tampers(
-            weather().runner,
-            freshness: EvidenceFreshness.expired,
-          ),
+          runner: _Tampers(weather().runner, freshness: Freshness.expired),
         ),
       );
 
@@ -135,7 +132,7 @@ void main() {
 
 class _Throws implements TaskRunner {
   @override
-  Future<TaskResult> run(TaskRequest request) => request.inputs.isEmpty
+  Future<TaskOutcome> run(TaskInvocation request) => request.inputs.isEmpty
       ? throw StateError('no input')
       : weather().runner.run(request);
 }
@@ -146,13 +143,13 @@ class _Tampers implements TaskRunner {
 
   final TaskRunner inner;
   final String? digest;
-  final EvidenceFreshness? freshness;
+  final Freshness? freshness;
 
   @override
-  Future<TaskResult> run(TaskRequest request) async {
+  Future<TaskOutcome> run(TaskInvocation request) async {
     final real = await inner.run(request);
     if (real.payload == null) return real;
-    return TaskResult(
+    return TaskOutcome(
       correlation: real.correlation,
       status: real.status,
       payload: real.payload,

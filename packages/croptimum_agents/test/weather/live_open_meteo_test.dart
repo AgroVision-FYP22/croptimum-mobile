@@ -27,7 +27,7 @@ void main() {
       final date = tomorrow.toIso8601String().substring(0, 10);
 
       final result = await worker.run(
-        TaskRequest(
+        TaskInvocation(
           correlation: TaskCorrelation(
             turnId: 'live',
             revision: 1,

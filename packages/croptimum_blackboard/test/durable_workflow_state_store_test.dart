@@ -38,6 +38,35 @@ void main() {
 
   String snapshotText(WorkflowSnapshot s) => jsonEncode(codec.snapshot(s));
 
+  test('round-trips evidence from the worker wire layer in the journal', () {
+    final original = weatherResult(plan(1), reads: [turnVersions()['date']!]);
+    final wireEvidence = EvidenceReference(
+      id: 'provider-1',
+      sourceId: 'provider',
+      sourceVersion: '1',
+      kind: EvidenceKind.forecast,
+      locator: 'forecast-1',
+      retrievedAt: original.producedAt,
+      freshness: Freshness.current,
+      extract: 'Rain expected.',
+    );
+    final result = TaskOutcome(
+      correlation: original.correlation,
+      status: original.status,
+      payload: original.payload,
+      reads: original.reads,
+      evidence: [wireEvidence],
+      outputDigest: original.outputDigest,
+      producedAt: original.producedAt,
+      implementationVersion: original.implementationVersion,
+    );
+
+    final restored = codec.readResult(codec.result(result)).evidence.single;
+    expect(restored.toJson(), wireEvidence.toJson());
+    expect(restored.taskId, isNull);
+    expect(restored.sha256, isNull);
+  });
+
   group('while running', () {
     test('behaves exactly like the plain in-memory store', () async {
       final plain = await runTurn(InMemoryWorkflowStateStore(), codec);
@@ -444,7 +473,7 @@ void main() {
         );
         final entries = (await journal.readAll()).length;
         final before = snapshotText(await store.readSnapshot('turn-1', 1));
-        final unknown = TaskResult(
+        final unknown = TaskOutcome(
           correlation: correlation(p, 'disease'),
           status: TaskResultStatus.succeeded,
           payload: const TypedValue(type: ValueType('Pest'), value: 'cutworm'),
@@ -488,7 +517,7 @@ void main() {
         CommitTaskResultRequest(
           expectedRevision: 1,
           expectedSnapshotSequence: 1,
-          result: TaskResult(
+          result: TaskOutcome(
             correlation: correlation(p, 'disease'),
             status: TaskResultStatus.succeeded,
             payload: const TypedValue(
@@ -514,7 +543,7 @@ void main() {
       await store.claimTaskAttempt(
         claim(p, 'weather', sequence: 0, reads: [v['date']!]),
       );
-      final bad = TaskResult(
+      final bad = TaskOutcome(
         correlation: correlation(p, 'weather'),
         status: TaskResultStatus.succeeded,
         payload: const TypedValue(type: forecastValueType, value: 'sunny'),

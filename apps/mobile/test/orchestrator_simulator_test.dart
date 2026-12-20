@@ -1,4 +1,5 @@
 import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_orchestration/croptimum_orchestration.dart';
 import 'package:croptimum_mobile/features/orchestrator_simulator/simulator_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -200,6 +201,84 @@ void main() {
     },
   );
 
+  test('derives available memory from the simulator budget when the platform reports none', () async {
+    final monitor = _FixedResourceMonitor(
+      now: const Duration(minutes: 3),
+      observedAt: const Duration(minutes: 3),
+      availableBytes: null,
+      processRssBytes: null,
+      thermal: ThermalStatus.none,
+    );
+    final controller = OrchestratorSimulatorController(
+      resourceMonitor: monitor,
+      simulationDelay: Duration.zero,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.run();
+
+    expect(controller.phase, SimulatorPhase.completed);
+    expect(
+      controller.trace.any(
+        (entry) =>
+            entry.title == 'Memory estimate' &&
+            entry.detail.contains(
+              'derived from the 2048 MiB simulator budget',
+            ) &&
+            entry.detail.contains('no system memory reading'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('budget-derived memory subtracts known process RSS', () async {
+    final monitor = _FixedResourceMonitor(
+      now: const Duration(minutes: 3),
+      observedAt: const Duration(minutes: 3),
+      availableBytes: null,
+      processRssBytes: simulatorMemoryBudgetBytes - 512 * 1024 * 1024,
+      thermal: ThermalStatus.none,
+    );
+    final controller = OrchestratorSimulatorController(
+      resourceMonitor: monitor,
+      simulationDelay: Duration.zero,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.run();
+
+    expect(controller.phase, SimulatorPhase.completed);
+    expect(
+      controller.trace.any(
+        (entry) =>
+            entry.title == 'Placement context sampled' &&
+            entry.detail.contains('512 MiB'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('every advance status maps to an explicit simulator phase', () {
+    expect(
+      {
+        for (final status in WorkflowAdvanceStatus.values)
+          status: simulatorPhaseFor(status),
+      },
+      {
+        WorkflowAdvanceStatus.completed: SimulatorPhase.completed,
+        WorkflowAdvanceStatus.partial: SimulatorPhase.completed,
+        WorkflowAdvanceStatus.abstained: SimulatorPhase.abstained,
+        WorkflowAdvanceStatus.cancelled: SimulatorPhase.cancelled,
+        WorkflowAdvanceStatus.failed: SimulatorPhase.failed,
+        WorkflowAdvanceStatus.timedOut: SimulatorPhase.failed,
+        WorkflowAdvanceStatus.needsInput: SimulatorPhase.failed,
+        WorkflowAdvanceStatus.waiting: SimulatorPhase.waiting,
+        WorkflowAdvanceStatus.progressed: SimulatorPhase.waiting,
+        WorkflowAdvanceStatus.readyToFinalize: SimulatorPhase.waiting,
+      },
+    );
+  });
+
   test('low available memory waits and resumes without replanning', () async {
     final monitor = _FixedResourceMonitor(
       now: const Duration(minutes: 2),
@@ -263,7 +342,7 @@ final class _FixedResourceMonitor implements ResourceMonitor {
   _FixedResourceMonitor({
     required Duration now,
     required Duration observedAt,
-    required int availableBytes,
+    required int? availableBytes,
     required int? processRssBytes,
     required ThermalStatus thermal,
     bool? validated = true,
@@ -288,7 +367,7 @@ final class _FixedResourceMonitor implements ResourceMonitor {
   void update({
     required Duration now,
     required Duration observedAt,
-    required int availableBytes,
+    required int? availableBytes,
     required int? processRssBytes,
     required ThermalStatus thermal,
     bool? validated = true,

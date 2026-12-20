@@ -9,7 +9,7 @@ import '../support/snapshot_support.dart';
 import '../support/weather_support.dart';
 
 void main() {
-  late TaskResult result;
+  late TaskOutcome result;
   late WorkflowSnapshot snapshot;
 
   setUp(() async {

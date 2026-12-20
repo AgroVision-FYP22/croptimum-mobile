@@ -49,5 +49,5 @@ abstract interface class FindingRenderer {
   /// The message used when the task produced no accepted result.
   String get unavailableKey;
 
-  List<Fragment> render(TaskResult result, RenderContext context);
+  List<Fragment> render(TaskOutcome result, RenderContext context);
 }

@@ -1,0 +1,74 @@
+[
+  {
+    "file": "down.png",
+    "sha256": "4ab54c12ef0dec09cfb977a24547321fa9932f04a3e92795aac26e69317f1ae3"
+  },
+  {
+    "file": "up.png",
+    "sha256": "99028f3e194827b4c11b1b848f196a1676b4f21e7cee964d885945f2ae58914e"
+  },
+  {
+    "file": "same_size.png",
+    "sha256": "273cf7c35a22808a324a51447bec6bcec59f36685670628a0a276b8c18339575"
+  },
+  {
+    "file": "mixed.png",
+    "sha256": "a4046ff17396f14bd8b478e7101f37f869f33563ff1e383323e5c54f3d997d3a"
+  },
+  {
+    "file": "bound.png",
+    "sha256": "e372399b974f8ea283874a3f9b8630098d8568cd3e07aa1e5085371cb5c6412f"
+  },
+  {
+    "file": "grey.png",
+    "sha256": "9645cf6a38645b646816f6fafc0de12b0fb2b14193299749756618275d45ff4a"
+  },
+  {
+    "file": "opaque_alpha.png",
+    "sha256": "d8a6fa2e24fa9b723f26752ead0586e6cee081fa55e892ab2d4db3c14201adf9"
+  },
+  {
+    "file": "portrait.jpg",
+    "sha256": "ca6fc9a741c22b48d3c12a865a36dc695a56677faeed37812b3030bd697764c5"
+  },
+  {
+    "file": "photo.jpg",
+    "sha256": "14cecc6b5f4b917b2e44a13c5ec9b9a53b9cb0509c9fb9d50c456f1954f2030c"
+  },
+  {
+    "file": "rotated.jpg",
+    "sha256": "f2cc7609db4db9752fde951ee3e67a04aac622b3dcd7d1e9eb48d8414899030a"
+  },
+  {
+    "file": "mirrored.jpg",
+    "sha256": "5b8eb760d2d1db46d5b485592ef06966918c8f0a597fbe750f36a00875b2e2ea"
+  },
+  {
+    "file": "lossless.webp",
+    "sha256": "adf60b2ccc95e7dd5a3b8e029f67f8a168954d5cbbe4231cc1115cccfa5eebb1"
+  },
+  {
+    "file": "lossy.webp",
+    "sha256": "7e1117e9730905d711340b76da76e9c079159d35748a215dd035f40c40e96f2e"
+  },
+  {
+    "file": "large.jpg",
+    "sha256": "10b4c0474a71ffd0734e0614a04cdb01fa14931ad4657c299e9324afc4162b51",
+    "tolerance": 2.0
+  },
+  {
+    "file": "large_rotated.jpg",
+    "sha256": "a7fe2377af2b26297e3b45fb2cbc10a8430a5163ac1e5f2eb15e3fc87b978a16",
+    "tolerance": 2.0
+  },
+  {
+    "file": "large.png",
+    "sha256": "d5f4a7be624c5d42c9a07b5bf44264cdbfc82c314f6545087f68b33c4adb0d4a",
+    "tolerance": 2.0
+  },
+  {
+    "file": "large.webp",
+    "sha256": "94fc1ea9b01f2fe63e6cfc6213bffc2847c127e98200d76dfb695137be110c72",
+    "tolerance": 2.0
+  }
+]

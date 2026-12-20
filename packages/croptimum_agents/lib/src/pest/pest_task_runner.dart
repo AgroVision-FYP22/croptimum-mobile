@@ -16,7 +16,7 @@ const pestModelValidity = Duration(hours: 24);
 const pestImplementationVersion = 'pest-1';
 
 /// Runs `pest.identify` and `pest.lookup` through the existing [PestAgent] and
-/// converts its [PestResult] into the executor's [TaskResult].
+/// converts its [PestResult] into the executor's [TaskOutcome].
 ///
 /// The agent is not changed. Nothing here uses a language model.
 class PestTaskRunner implements TaskRunner {
@@ -31,7 +31,7 @@ class PestTaskRunner implements TaskRunner {
   final FreshnessPolicy policy;
 
   @override
-  Future<TaskResult> run(TaskRequest request) async {
+  Future<TaskOutcome> run(TaskInvocation request) async {
     final operation = request.correlation.operationId;
     if (operation != pestIdentifyOperation &&
         operation != pestLookupOperation) {
@@ -86,7 +86,7 @@ class PestTaskRunner implements TaskRunner {
     return _convert(request, result);
   }
 
-  TaskResult _convert(TaskRequest request, PestResult result) {
+  TaskOutcome _convert(TaskInvocation request, PestResult result) {
     switch (result.status) {
       case PestStatus.unsuitablePhoto:
         return _failed(
@@ -137,7 +137,7 @@ class PestTaskRunner implements TaskRunner {
         gapPestEvidenceMissing,
     }.toList();
     final taskId = request.correlation.taskId;
-    return TaskResult(
+    return TaskOutcome(
       correlation: request.correlation,
       status: gaps.isEmpty
           ? TaskResultStatus.succeeded
@@ -167,7 +167,7 @@ class PestTaskRunner implements TaskRunner {
     PestFinding finding,
     DateTime now,
   ) {
-    EvidenceReference build(EvidenceFreshness freshness) => EvidenceReference(
+    EvidenceReference build(Freshness freshness) => EvidenceReference(
       id: pestModelEvidenceId,
       version: 1,
       taskId: taskId,
@@ -186,7 +186,7 @@ class PestTaskRunner implements TaskRunner {
       uncertainty: 'uncalibrated_score',
       freshness: freshness,
     );
-    return build(policy.assess(build(EvidenceFreshness.unknown), now: now));
+    return build(policy.assess(build(Freshness.unknown), now: now));
   }
 
   EvidenceReference _documentEvidence(
@@ -194,7 +194,7 @@ class PestTaskRunner implements TaskRunner {
     PestEvidence source,
     DateTime now,
   ) {
-    EvidenceReference build(EvidenceFreshness freshness) => EvidenceReference(
+    EvidenceReference build(Freshness freshness) => EvidenceReference(
       id: pestDocumentEvidenceId,
       version: 1,
       taskId: taskId,
@@ -213,23 +213,23 @@ class PestTaskRunner implements TaskRunner {
       retrievedAt: source.retrievedAt.toUtc(),
       freshness: freshness,
     );
-    return build(policy.assess(build(EvidenceFreshness.unknown), now: now));
+    return build(policy.assess(build(Freshness.unknown), now: now));
   }
 
-  String? _text(TaskRequest request, String port, ValueType type) {
+  String? _text(TaskInvocation request, String port, ValueType type) {
     final input = request.inputs[port];
     if (input == null || input.type != type) return null;
     final value = input.value;
     return value is String ? value : null;
   }
 
-  TaskResult _failed(
-    TaskRequest request,
+  TaskOutcome _failed(
+    TaskInvocation request,
     TaskFailureCode code,
     String detail, {
     List<String> gaps = const [],
     TaskResultStatus status = TaskResultStatus.failed,
-  }) => TaskResult(
+  }) => TaskOutcome(
     correlation: request.correlation,
     status: status,
     reads: request.reads,

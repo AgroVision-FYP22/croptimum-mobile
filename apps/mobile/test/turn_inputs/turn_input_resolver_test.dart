@@ -20,7 +20,7 @@ void main() {
 
   WorkflowSnapshot snapshotWith(
     TurnInputs inputs, {
-    Map<String, TaskResult> results = const {},
+    Map<String, TaskOutcome> results = const {},
     Map<String, ConsumedInputVersion> extra = const {},
   }) => WorkflowSnapshot(
     turnId: 'turn-1',
@@ -185,7 +185,7 @@ void main() {
   test('passes on an earlier task\'s accepted result', () async {
     final inputs = await inputsFor('rain in Kandy');
     final payload = TypedValue(type: forecastValueType, value: 'forecast');
-    final result = TaskResult(
+    final result = TaskOutcome(
       correlation: TaskCorrelation(
         turnId: 'turn-1',
         revision: 1,
@@ -212,7 +212,7 @@ void main() {
       inputs,
       results: {'w': result},
       extra: {
-        outputKey: const ConsumedInputVersion(
+        outputKey: ConsumedInputVersion(
           key: 'task-output:w',
           version: 1,
           digest: 'out-1',

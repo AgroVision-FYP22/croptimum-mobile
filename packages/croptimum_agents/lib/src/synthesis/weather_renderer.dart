@@ -24,7 +24,7 @@ class WeatherFindingRenderer implements FindingRenderer {
   String get unavailableKey => 'weather.unavailable';
 
   @override
-  List<Fragment> render(TaskResult result, RenderContext context) {
+  List<Fragment> render(TaskOutcome result, RenderContext context) {
     final taskId = result.correlation.taskId;
     final forecast = result.payload?.value;
     if (forecast is! WeatherForecast) {
@@ -45,7 +45,7 @@ class WeatherFindingRenderer implements FindingRenderer {
   }
 
   List<Fragment> _forecast(
-    TaskResult result,
+    TaskOutcome result,
     WeatherForecast forecast,
     RenderContext context,
   ) {
@@ -54,7 +54,7 @@ class WeatherFindingRenderer implements FindingRenderer {
     if (evidence == null) return [_limitation('weather.no_evidence', taskId)];
 
     final freshness = context.policy.assess(evidence, now: context.now);
-    if (freshness == EvidenceFreshness.expired) {
+    if (freshness == Freshness.expired) {
       return [_limitation('weather.expired', taskId)];
     }
     final citation = _citation(evidence, freshness);
@@ -93,12 +93,12 @@ class WeatherFindingRenderer implements FindingRenderer {
           ],
         ),
       Fragment(
-        key: freshness == EvidenceFreshness.unknown
+        key: freshness == Freshness.unknown
             ? 'weather.time_unknown'
             : 'weather.issued',
         kind: ClaimKind.caveat,
         taskId: taskId,
-        args: freshness == EvidenceFreshness.unknown
+        args: freshness == Freshness.unknown
             ? const {}
             : {
                 'issued': formatLocalTime(
@@ -120,7 +120,7 @@ class WeatherFindingRenderer implements FindingRenderer {
   }
 
   List<Fragment> _observation(
-    TaskResult result,
+    TaskOutcome result,
     WeatherForecast forecast,
     RenderContext context,
   ) {
@@ -128,7 +128,7 @@ class WeatherFindingRenderer implements FindingRenderer {
     final evidence = _evidenceOf(result, EvidenceKind.observation);
     if (reading == null || evidence == null) return const [];
     final freshness = context.policy.assess(evidence, now: context.now);
-    if (freshness == EvidenceFreshness.expired) return const [];
+    if (freshness == Freshness.expired) return const [];
 
     final taskId = result.correlation.taskId;
     final citation = _citation(evidence, freshness);
@@ -198,17 +198,17 @@ class WeatherFindingRenderer implements FindingRenderer {
   Fragment _limitation(String key, String taskId) =>
       Fragment(key: key, kind: ClaimKind.limitation, taskId: taskId);
 
-  Citation _citation(EvidenceReference evidence, EvidenceFreshness freshness) =>
+  Citation _citation(EvidenceReference evidence, Freshness freshness) =>
       Citation(
         evidenceId: evidence.id,
         evidenceVersion: evidence.version,
         shownAs: freshness,
-        shownIssuedAt: freshness == EvidenceFreshness.unknown
+        shownIssuedAt: freshness == Freshness.unknown
             ? null
             : evidence.issuedAt,
       );
 
-  EvidenceReference? _evidenceOf(TaskResult result, EvidenceKind kind) {
+  EvidenceReference? _evidenceOf(TaskOutcome result, EvidenceKind kind) {
     for (final evidence in result.evidence) {
       if (evidence.kind == kind) return evidence;
     }

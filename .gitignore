@@ -31,5 +31,21 @@ key.properties
 *.onnx
 *.safetensors
 
+# Model weights, datasets, generated packs and logs
+*.keras
+*.h5
+*.pth
+*.pt
+ml/**/artifacts/
+ml/**/data/
+knowledge_packs/**/build/
+knowledge_packs/**/inputs/
+evaluation/**/logs/
+
+# Python environments and caches
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
 # Generated Android pest assets. The checked-in pack lives in knowledge_packs/pest/.
 /apps/mobile/android/app/pest_bundle/

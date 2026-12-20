@@ -28,13 +28,21 @@ class TypedValue {
 }
 
 class ConsumedInputVersion {
-  const ConsumedInputVersion({
+  /// Validated with [ArgumentError] (not `assert`) so release builds enforce
+  /// the same provenance rules as debug builds.
+  ConsumedInputVersion({
     required this.key,
     required this.version,
     required this.digest,
-  }) : assert(key != ''),
-       assert(version > 0),
-       assert(digest != '');
+  }) {
+    if (key.isEmpty) throw ArgumentError.value(key, 'key', 'must be non-empty');
+    if (version < 1) {
+      throw ArgumentError.value(version, 'version', 'must be positive');
+    }
+    if (digest.isEmpty) {
+      throw ArgumentError.value(digest, 'digest', 'must be non-empty');
+    }
+  }
 
   final String key;
   final int version;
@@ -118,8 +126,8 @@ class TaskCorrelation {
   final String policyVersion;
 }
 
-class TaskRequest {
-  TaskRequest({
+class TaskInvocation {
+  TaskInvocation({
     required this.correlation,
     required Map<String, TypedValue> inputs,
     required List<ConsumedInputVersion> reads,
@@ -169,8 +177,8 @@ enum TaskFailureCode {
   cancelled,
 }
 
-class TaskResult {
-  TaskResult({
+class TaskOutcome {
+  TaskOutcome({
     required this.correlation,
     required this.status,
     this.payload,

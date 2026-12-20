@@ -13,7 +13,7 @@ void main() {
   PestTaskRunner runnerFor(PestAgent agent) =>
       PestTaskRunner(agent: agent, clock: () => testNow);
 
-  PestFinding findingOf(TaskResult result) =>
+  PestFinding findingOf(TaskOutcome result) =>
       result.payload!.value as PestFinding;
 
   group('identification', () {
@@ -50,7 +50,7 @@ void main() {
             .evidence
             .first;
 
-        expect(model.freshness, EvidenceFreshness.current);
+        expect(model.freshness, Freshness.current);
         expect(model.uncertainty, 'uncalibrated_score');
         expect(model.issuedAt, testNow);
         expect(model.validUntil, testNow.add(pestModelValidity));
@@ -160,7 +160,7 @@ void main() {
   });
 
   group('failures', () {
-    Future<TaskResult> failing(PestAgent agent, TaskRequest request) =>
+    Future<TaskOutcome> failing(PestAgent agent, TaskInvocation request) =>
         runnerFor(agent).run(request);
 
     test('an unsuitable photo is invalid input, not retryable', () async {

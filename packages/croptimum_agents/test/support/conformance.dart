@@ -24,8 +24,8 @@ class ConformanceCheck {
 void runRegistrationConformance(
   AgentRegistration registration, {
   List<AgentRegistration> alongside = const [],
-  required TaskRequest sampleRequest,
-  required TaskRequest badRequest,
+  required TaskInvocation sampleRequest,
+  required TaskInvocation badRequest,
   required Object samplePayload,
   FreshnessPolicy policy = const FreshnessPolicy(),
 }) {
@@ -55,8 +55,8 @@ void runRegistrationConformance(
 List<ConformanceCheck> registrationChecks(
   AgentRegistration registration, {
   List<AgentRegistration> alongside = const [],
-  required TaskRequest sampleRequest,
-  required TaskRequest badRequest,
+  required TaskInvocation sampleRequest,
+  required TaskInvocation badRequest,
   required Object samplePayload,
   FreshnessPolicy policy = const FreshnessPolicy(),
 }) {
@@ -72,7 +72,7 @@ List<ConformanceCheck> registrationChecks(
       if (_accepts(codec, payload)) codec,
   ];
 
-  Future<TaskResult> sampleResult() => router.run(sampleRequest);
+  Future<TaskOutcome> sampleResult() => router.run(sampleRequest);
 
   return [
     ConformanceCheck(

@@ -43,7 +43,7 @@ class StartRevisionRequest {
     required this.expectedPreviousRevision,
     required Map<String, ConsumedInputVersion> currentInputVersions,
     required Set<String> affectedTaskIds,
-    required Map<String, TaskResult> reusableResults,
+    required Map<String, TaskOutcome> reusableResults,
     required Map<String, String> invalidatedResultReasons,
   }) : affectedTaskIds = Set.unmodifiable(affectedTaskIds),
        reusableResults = Map.unmodifiable(reusableResults),
@@ -76,7 +76,7 @@ class StartRevisionRequest {
   /// output versions only for results accepted for reuse.
   final Map<String, ConsumedInputVersion> currentInputVersions;
   final Set<String> affectedTaskIds;
-  final Map<String, TaskResult> reusableResults;
+  final Map<String, TaskOutcome> reusableResults;
   final Map<String, String> invalidatedResultReasons;
 }
 
@@ -97,6 +97,7 @@ class TaskRecordSnapshot {
     this.activeResultRevision,
     this.activeAttempt,
     this.blockedReason,
+    this.retryAt,
   }) : dependencies = List.unmodifiable(dependencies),
        consumedInputs = List.unmodifiable(consumedInputs) {
     if (attemptCount < 0) {
@@ -118,6 +119,11 @@ class TaskRecordSnapshot {
   final int? activeResultRevision;
   final TaskCorrelation? activeAttempt;
   final String? blockedReason;
+
+  /// Earliest time a retryable failure may be re-claimed. Set by
+  /// `recordTaskFailure` when the Executor supplies a retry time; cleared when
+  /// the task is next claimed. The Executor owns this timing decision.
+  final DateTime? retryAt;
 }
 
 /// Immutable dependency/execution view; workers receive only their task inputs.
@@ -127,7 +133,7 @@ class WorkflowSnapshot {
     required this.revision,
     required this.sequence,
     required List<TaskRecordSnapshot> tasks,
-    required Map<String, TaskResult> acceptedResults,
+    required Map<String, TaskOutcome> acceptedResults,
     Map<String, ConsumedInputVersion> currentInputVersions = const {},
     this.outcome,
   }) : tasks = List.unmodifiable(tasks),
@@ -148,7 +154,7 @@ class WorkflowSnapshot {
   final int revision;
   final int sequence;
   final List<TaskRecordSnapshot> tasks;
-  final Map<String, TaskResult> acceptedResults;
+  final Map<String, TaskOutcome> acceptedResults;
 
   /// Current Blackboard versions of the turn inputs and task outputs.
   final Map<String, ConsumedInputVersion> currentInputVersions;
@@ -164,7 +170,7 @@ class CommitTaskResultRequest {
 
   final int expectedRevision;
   final int expectedSnapshotSequence;
-  final TaskResult result;
+  final TaskOutcome result;
 }
 
 enum CommitTaskResultStatus { accepted, duplicate, stale, rejected }

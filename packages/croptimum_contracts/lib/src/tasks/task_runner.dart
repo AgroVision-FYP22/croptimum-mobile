@@ -6,5 +6,5 @@ import 'task_messages.dart';
 /// failed result for an expected problem instead of throwing, and never writes
 /// workflow state: the executor validates and commits what it returns.
 abstract interface class TaskRunner {
-  Future<TaskResult> run(TaskRequest request);
+  Future<TaskOutcome> run(TaskInvocation request);
 }

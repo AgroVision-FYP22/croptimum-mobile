@@ -54,9 +54,15 @@ class DependencyEngine {
     final ready = <String>[];
     final blocked = <BlockedTask>[];
     final gaps = <SettledGap>[];
+    final inFlight = <String>[];
     for (final task in plan.tasks) {
       final record = records[task.id]!;
       if (_isAccepted(task.id, record, snapshot)) continue;
+      if (_isInFlight(record.state)) {
+        // An attempt is claimed or running: not dispatchable, not settled.
+        inFlight.add(task.id);
+        continue;
+      }
       if (_isSettledFailure(task.id, records, snapshot, <String>{})) {
         gaps.add(
           SettledGap(
@@ -106,6 +112,7 @@ class DependencyEngine {
       readyTaskIds: ready,
       blockedTasks: blocked,
       settledGaps: gaps,
+      inFlightTaskIds: inFlight,
     );
   }
 
@@ -125,13 +132,13 @@ class DependencyEngine {
         plan.turn.revision != previousTurn.revision + 1) {
       throw ArgumentError('Correction must advance this turn by one revision.');
     }
-    _recordsFor(previousSnapshot, previousTurn.revision);
-    for (final slot in changedInputSlots) {
-      if (!_consumersByInput.containsKey(slot)) {
-        throw ArgumentError.value(slot, 'changedInputSlots');
-      }
-    }
+    final previousRecords = _recordsFor(
+      previousSnapshot,
+      previousTurn.revision,
+    );
 
+    // A changed slot that no task consumes affects nothing; it is not an error
+    // (the correction may only touch context the plan does not read).
     final affected = <String>{};
     final queue = <String>[];
     for (final slot in changedInputSlots) {
@@ -146,7 +153,7 @@ class DependencyEngine {
       }
     }
 
-    final reusable = <String, TaskResult>{};
+    final reusable = <String, TaskOutcome>{};
     final rejected = <String, String>{};
     for (final task in plan.tasks) {
       final result = previousSnapshot.acceptedResults[task.id];
@@ -159,6 +166,7 @@ class DependencyEngine {
         task: task,
         result: result,
         previousSnapshot: previousSnapshot,
+        previousRecord: previousRecords[task.id]!,
         previousTurn: previousTurn,
         currentInputVersions: currentInputVersions,
         now: now,
@@ -192,7 +200,10 @@ class DependencyEngine {
         'Task revision must advance this turn by one revision.',
       );
     }
-    _recordsFor(previousSnapshot, previousTurn.revision);
+    final previousRecords = _recordsFor(
+      previousSnapshot,
+      previousTurn.revision,
+    );
     if (requestedTaskIds.isEmpty ||
         requestedTaskIds.any((taskId) => !_tasksById.containsKey(taskId))) {
       throw ArgumentError('Judge revision must identify known task IDs.');
@@ -208,7 +219,7 @@ class DependencyEngine {
         if (affected.add(dependent)) queue.add(dependent);
       }
     }
-    final reusable = <String, TaskResult>{};
+    final reusable = <String, TaskOutcome>{};
     final rejected = <String, String>{};
     for (final task in plan.tasks) {
       final result = previousSnapshot.acceptedResults[task.id];
@@ -221,6 +232,7 @@ class DependencyEngine {
         task: task,
         result: result,
         previousSnapshot: previousSnapshot,
+        previousRecord: previousRecords[task.id]!,
         previousTurn: previousTurn,
         currentInputVersions: currentInputVersions,
         now: now,
@@ -240,15 +252,20 @@ class DependencyEngine {
 
   String? _reuseRejection({
     required ValidatedTask task,
-    required TaskResult result,
+    required TaskOutcome result,
     required WorkflowSnapshot previousSnapshot,
+    required TaskRecordSnapshot previousRecord,
     required ResolvedTurn previousTurn,
     required Map<String, ConsumedInputVersion> currentInputVersions,
     required DateTime now,
   }) {
     final correlation = result.correlation;
+    // A carried-forward result keeps the revision that produced it, so reuse
+    // may chain across several corrections. It must still be the result the
+    // previous revision exposes for this task.
     if (correlation.turnId != plan.turn.turnId ||
-        correlation.revision != previousSnapshot.revision ||
+        correlation.revision > previousSnapshot.revision ||
+        previousRecord.activeResultRevision != correlation.revision ||
         correlation.taskId != task.id ||
         correlation.operationId != task.operationId ||
         (result.status != TaskResultStatus.succeeded &&
@@ -284,8 +301,8 @@ class DependencyEngine {
       }
     }
     for (final evidence in result.evidence) {
-      if (evidence.freshness == EvidenceFreshness.expired ||
-          evidence.freshness == EvidenceFreshness.unknown ||
+      if (evidence.freshness == Freshness.expired ||
+          evidence.freshness == Freshness.unknown ||
           (evidence.validUntil != null && evidence.validUntil!.isBefore(now))) {
         return 'The prior result contains stale or unverified evidence.';
       }
@@ -397,6 +414,9 @@ class DependencyEngine {
     return false;
   }
 
+  bool _isInFlight(TaskState state) =>
+      state == TaskState.dispatching || state == TaskState.running;
+
   bool _canBeDispatched(TaskState state) =>
       state == TaskState.pending ||
       state == TaskState.ready ||
@@ -419,13 +439,27 @@ class DependencyAssessment {
     required List<String> readyTaskIds,
     required List<BlockedTask> blockedTasks,
     required List<SettledGap> settledGaps,
+    List<String> inFlightTaskIds = const [],
   }) : readyTaskIds = List.unmodifiable(readyTaskIds),
        blockedTasks = List.unmodifiable(blockedTasks),
-       settledGaps = List.unmodifiable(settledGaps);
+       settledGaps = List.unmodifiable(settledGaps),
+       inFlightTaskIds = List.unmodifiable(inFlightTaskIds);
 
   final List<String> readyTaskIds;
   final List<BlockedTask> blockedTasks;
   final List<SettledGap> settledGaps;
+
+  /// Tasks with a claimed or running attempt (`dispatching`/`running`). They
+  /// are neither ready nor settled, so a workflow is only terminal when this
+  /// list is empty.
+  final List<String> inFlightTaskIds;
+
+  /// True when nothing is ready, nothing is in flight and every blocked task
+  /// is permanently blocked by a settled failure.
+  bool get isTerminal =>
+      readyTaskIds.isEmpty &&
+      inFlightTaskIds.isEmpty &&
+      blockedTasks.every((blocked) => blocked.settled);
 }
 
 class BlockedTask {
@@ -445,13 +479,13 @@ class BlockedTask {
 class CorrectionImpact {
   CorrectionImpact({
     required Set<String> affectedTaskIds,
-    required Map<String, TaskResult> reusableResults,
+    required Map<String, TaskOutcome> reusableResults,
     required Map<String, String> rejectedResults,
   }) : affectedTaskIds = Set.unmodifiable(affectedTaskIds),
        reusableResults = Map.unmodifiable(reusableResults),
        rejectedResults = Map.unmodifiable(rejectedResults);
 
   final Set<String> affectedTaskIds;
-  final Map<String, TaskResult> reusableResults;
+  final Map<String, TaskOutcome> reusableResults;
   final Map<String, String> rejectedResults;
 }

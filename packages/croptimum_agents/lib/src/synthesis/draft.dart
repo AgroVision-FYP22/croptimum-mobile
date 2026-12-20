@@ -30,7 +30,7 @@ class Citation {
   final int evidenceVersion;
 
   /// The freshness the text presents this source as having.
-  final EvidenceFreshness shownAs;
+  final Freshness shownAs;
 
   /// The issue time the text states, or null when it states none.
   final DateTime? shownIssuedAt;
@@ -92,8 +92,8 @@ class BoundValue {
 ///
 /// The types do not enforce policy. The Judge decides whether a claim is
 /// supported well enough, so a faulty draft can be built and caught.
-class Claim {
-  Claim({
+class DraftClaim {
+  DraftClaim({
     required this.id,
     required this.kind,
     required this.start,
@@ -114,7 +114,7 @@ class Claim {
   final List<BoundValue> values;
 
   @override
-  String toString() => 'Claim($id, ${kind.name}, $start-$end)';
+  String toString() => 'DraftClaim($id, ${kind.name}, $start-$end)';
 }
 
 /// A proposed answer, before the Judge has passed it.
@@ -123,7 +123,7 @@ class Draft {
     required this.text,
     required this.language,
     required this.templateVersion,
-    required List<Claim> claims,
+    required List<DraftClaim> claims,
     this.languageFallback = false,
     this.reviewed = true,
   }) : claims = List.unmodifiable(claims) {
@@ -139,7 +139,7 @@ class Draft {
   final String templateVersion;
 
   /// In the order they appear in [text].
-  final List<Claim> claims;
+  final List<DraftClaim> claims;
 
   /// True when the requested language had no catalog and English was used.
   final bool languageFallback;
@@ -147,5 +147,5 @@ class Draft {
   /// False while the wording of [language] awaits review by a native speaker.
   final bool reviewed;
 
-  String textOf(Claim claim) => text.substring(claim.start, claim.end);
+  String textOf(DraftClaim claim) => text.substring(claim.start, claim.end);
 }

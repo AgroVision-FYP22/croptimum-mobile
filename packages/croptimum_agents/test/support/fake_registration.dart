@@ -42,7 +42,7 @@ ImplementationCostEstimate estimateOf(String implementationId, DateTime now) =>
 
 class NoopRunner implements TaskRunner {
   @override
-  Future<TaskResult> run(TaskRequest request) =>
+  Future<TaskOutcome> run(TaskInvocation request) =>
       throw UnimplementedError('not used by these tests');
 }
 

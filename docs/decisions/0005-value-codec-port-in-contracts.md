@@ -8,7 +8,7 @@ The durable Blackboard stores task results, and a result's value can be any obje
 
 ## Decision
 
-Move the `ValueCodec` interface to `croptimum_contracts`, as with the workflow ports in [ADR 0004](0004-workflow-ports-in-contracts.md). Move the `LocationValueCodec` and `ForecastValueCodec` to `croptimum_agents`, next to the weather code they describe. `ValueCodecs.standard()` keeps the text types (dates, crops, advice); the app passes every agent's codecs through its `extra` parameter.
+Move the `ValueCodec` interface to `croptimum_contracts`, as with the workflow ports in [ADR 0006](0006-workflow-ports-in-contracts.md). Move the `LocationValueCodec` and `ForecastValueCodec` to `croptimum_agents`, next to the weather code they describe. `ValueCodecs.standard()` keeps the text types (dates, crops, advice); the app passes every agent's codecs through its `extra` parameter.
 
 ## Alternatives considered
 

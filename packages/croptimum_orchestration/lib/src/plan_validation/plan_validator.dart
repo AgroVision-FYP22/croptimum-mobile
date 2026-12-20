@@ -20,12 +20,12 @@ class PlanValidator {
 
   PlanValidationResult validate(ValidatePlanRequest request) {
     final proposal = request.proposal;
-    final issues = <ValidationIssue>[];
+    final issues = <PlanValidationIssue>[];
     final missingInputs = <String>{};
 
     if (proposal.schemaVersion != 1) {
       issues.add(
-        const ValidationIssue(
+        const PlanValidationIssue(
           code: ValidationIssueCode.unsupportedVersion,
           path: r'$.schemaVersion',
         ),
@@ -39,7 +39,7 @@ class PlanValidator {
 
     if (proposal.clarificationSlot != null || proposal.tasks.isEmpty) {
       issues.add(
-        const ValidationIssue(
+        const PlanValidationIssue(
           code: ValidationIssueCode.invalidActionShape,
           path: r'$.action',
         ),
@@ -47,7 +47,7 @@ class PlanValidator {
     }
     if (proposal.tasks.length > maxTasks) {
       issues.add(
-        ValidationIssue(
+        PlanValidationIssue(
           code: ValidationIssueCode.graphLimitExceeded,
           path: r'$.tasks',
           detail: 'Maximum task count is $maxTasks.',
@@ -58,7 +58,7 @@ class PlanValidator {
     final inputSlots = {for (final input in request.inputs) input.name: input};
     if (inputSlots.length != request.inputs.length) {
       issues.add(
-        const ValidationIssue(
+        const PlanValidationIssue(
           code: ValidationIssueCode.malformedProposal,
           path: r'$.inputs',
           detail: 'The validation context contains duplicate input slots.',
@@ -78,7 +78,7 @@ class PlanValidator {
       final path = '\$.tasks[$index]';
       if (!_isValidTaskId(task.id)) {
         issues.add(
-          ValidationIssue(
+          PlanValidationIssue(
             code: ValidationIssueCode.invalidTaskId,
             path: '$path.id',
             taskId: task.id,
@@ -87,7 +87,7 @@ class PlanValidator {
       }
       if (tasksById.containsKey(task.id)) {
         issues.add(
-          ValidationIssue(
+          PlanValidationIssue(
             code: ValidationIssueCode.duplicateTaskId,
             path: '$path.id',
             taskId: task.id,
@@ -100,7 +100,7 @@ class PlanValidator {
       hasMandatoryTask = hasMandatoryTask || !task.optional;
       if (!operations.containsKey(task.operationId)) {
         issues.add(
-          ValidationIssue(
+          PlanValidationIssue(
             code: ValidationIssueCode.operationNotAllowed,
             path: '$path.operationId',
             taskId: task.id,
@@ -110,7 +110,7 @@ class PlanValidator {
     }
     if (!hasMandatoryTask) {
       issues.add(
-        const ValidationIssue(
+        const PlanValidationIssue(
           code: ValidationIssueCode.invalidActionShape,
           path: r'$.tasks',
           detail: 'A dispatched plan needs at least one mandatory task.',
@@ -136,7 +136,7 @@ class PlanValidator {
       for (final portName in task.inputs.keys) {
         if (!declaredPorts.containsKey(portName)) {
           issues.add(
-            ValidationIssue(
+            PlanValidationIssue(
               code: ValidationIssueCode.invalidInputPort,
               path: '$path.inputs.$portName',
               taskId: taskId,
@@ -148,7 +148,7 @@ class PlanValidator {
         final binding = task.inputs[port.name];
         if (binding == null) {
           issues.add(
-            ValidationIssue(
+            PlanValidationIssue(
               code: ValidationIssueCode.missingInput,
               path: '$path.inputs.${port.name}',
               taskId: taskId,
@@ -159,7 +159,7 @@ class PlanValidator {
         }
         if (binding.valueType != port.type) {
           issues.add(
-            ValidationIssue(
+            PlanValidationIssue(
               code: ValidationIssueCode.incompatibleInputType,
               path: '$path.inputs.${port.name}',
               taskId: taskId,
@@ -172,7 +172,7 @@ class PlanValidator {
           case InputSourceKind.absentOptional:
             if (port.required) {
               issues.add(
-                ValidationIssue(
+                PlanValidationIssue(
                   code: ValidationIssueCode.missingInput,
                   path: '$path.inputs.${port.name}',
                   taskId: taskId,
@@ -185,7 +185,7 @@ class PlanValidator {
             final input = inputSlots[binding.sourceId];
             if (input == null || input.type != port.type) {
               issues.add(
-                ValidationIssue(
+                PlanValidationIssue(
                   code: ValidationIssueCode.invalidReference,
                   path: '$path.inputs.${port.name}',
                   taskId: taskId,
@@ -196,7 +196,7 @@ class PlanValidator {
                 missingInputs.add(input.name);
               } else {
                 issues.add(
-                  ValidationIssue(
+                  PlanValidationIssue(
                     code: ValidationIssueCode.invalidReference,
                     path: '$path.inputs.${port.name}',
                     taskId: taskId,
@@ -211,7 +211,7 @@ class PlanValidator {
             final source = tasksById[sourceId];
             if (source == null || sourceId == taskId) {
               issues.add(
-                ValidationIssue(
+                PlanValidationIssue(
                   code: ValidationIssueCode.invalidReference,
                   path: '$path.inputs.${port.name}',
                   taskId: taskId,
@@ -223,7 +223,7 @@ class PlanValidator {
             if (sourceOperation == null ||
                 sourceOperation.outputType != binding.valueType) {
               issues.add(
-                ValidationIssue(
+                PlanValidationIssue(
                   code: ValidationIssueCode.incompatibleInputType,
                   path: '$path.inputs.${port.name}',
                   taskId: taskId,
@@ -232,7 +232,7 @@ class PlanValidator {
             }
             if (!task.optional && source.optional) {
               issues.add(
-                ValidationIssue(
+                PlanValidationIssue(
                   code: ValidationIssueCode.invalidReference,
                   path: '$path.inputs.${port.name}',
                   taskId: taskId,
@@ -249,7 +249,7 @@ class PlanValidator {
       final prior = equivalentTasks[signature];
       if (prior != null) {
         issues.add(
-          ValidationIssue(
+          PlanValidationIssue(
             code: ValidationIssueCode.duplicateEquivalentTask,
             path: path,
             taskId: taskId,
@@ -267,14 +267,14 @@ class PlanValidator {
 
   void _validateClarification(
     ValidatePlanRequest request,
-    List<ValidationIssue> issues,
+    List<PlanValidationIssue> issues,
     Set<String> missingInputs,
   ) {
     final proposal = request.proposal;
     final slotName = proposal.clarificationSlot;
     if (proposal.tasks.isNotEmpty || slotName == null || slotName.isEmpty) {
       issues.add(
-        const ValidationIssue(
+        const PlanValidationIssue(
           code: ValidationIssueCode.invalidActionShape,
           path: r'$.action',
         ),
@@ -284,7 +284,7 @@ class PlanValidator {
     final slots = request.inputs.where((input) => input.name == slotName);
     if (slots.length != 1 || slots.single.present) {
       issues.add(
-        ValidationIssue(
+        PlanValidationIssue(
           code: ValidationIssueCode.invalidReference,
           path: r'$.clarificationSlot',
           detail: 'Clarification must refer to one known, missing input slot.',
@@ -297,7 +297,7 @@ class PlanValidator {
 
   void _validateAcyclicDepth(
     Map<String, Set<String>> dependencies,
-    List<ValidationIssue> issues,
+    List<PlanValidationIssue> issues,
   ) {
     final colors = <String, int>{};
     final depths = <String, int>{};
@@ -326,7 +326,7 @@ class PlanValidator {
     }
     if (cycleFound) {
       issues.add(
-        const ValidationIssue(
+        const PlanValidationIssue(
           code: ValidationIssueCode.dependencyCycle,
           path: r'$.tasks',
         ),
@@ -334,7 +334,7 @@ class PlanValidator {
     }
     if (depths.values.any((depth) => depth > maxDependencyDepth)) {
       issues.add(
-        ValidationIssue(
+        PlanValidationIssue(
           code: ValidationIssueCode.graphLimitExceeded,
           path: r'$.tasks',
           detail: 'Maximum dependency depth is $maxDependencyDepth.',
@@ -345,7 +345,7 @@ class PlanValidator {
 
   PlanValidationResult _result(
     ValidatePlanRequest request,
-    List<ValidationIssue> issues,
+    List<PlanValidationIssue> issues,
     Set<String> missingInputs, {
     Map<String, Set<String>>? dependencies,
   }) {

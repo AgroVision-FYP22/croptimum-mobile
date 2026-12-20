@@ -13,7 +13,7 @@ Issue _ungrounded(String ruleId, Iterable<String> claimIds) => Issue(
 List<Issue> _issues(String id, List<String> bad) =>
     bad.isEmpty ? const [] : [_ungrounded(id, bad)];
 
-bool _states(Claim claim) =>
+bool _states(DraftClaim claim) =>
     claim.kind == ClaimKind.fact || claim.kind == ClaimKind.advice;
 
 /// GRD-01: a statement of fact or advice cites evidence, and every citation

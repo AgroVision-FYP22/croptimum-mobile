@@ -1,8 +1,8 @@
 import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
-Claim copyClaim(
-  Claim claim, {
+DraftClaim copyClaim(
+  DraftClaim claim, {
   String? id,
   ClaimKind? kind,
   int? start,
@@ -10,7 +10,7 @@ Claim copyClaim(
   List<String>? taskIds,
   List<Citation>? citations,
   List<BoundValue>? values,
-}) => Claim(
+}) => DraftClaim(
   id: id ?? claim.id,
   kind: kind ?? claim.kind,
   start: start ?? claim.start,
@@ -25,7 +25,7 @@ Draft copyDraft(
   String? text,
   String? language,
   bool? languageFallback,
-  List<Claim>? claims,
+  List<DraftClaim>? claims,
 }) => Draft(
   text: text ?? draft.text,
   language: language ?? draft.language,
@@ -36,18 +36,18 @@ Draft copyDraft(
 );
 
 /// Replaces the claims whose index is in [changes].
-Draft changeClaims(Draft draft, Map<int, Claim Function(Claim)> changes) =>
-    copyDraft(
-      draft,
-      claims: [
-        for (var i = 0; i < draft.claims.length; i++)
-          changes.containsKey(i)
-              ? changes[i]!(draft.claims[i])
-              : draft.claims[i],
-      ],
-    );
+Draft changeClaims(
+  Draft draft,
+  Map<int, DraftClaim Function(DraftClaim)> changes,
+) => copyDraft(
+  draft,
+  claims: [
+    for (var i = 0; i < draft.claims.length; i++)
+      changes.containsKey(i) ? changes[i]!(draft.claims[i]) : draft.claims[i],
+  ],
+);
 
-Draft removeClaims(Draft draft, bool Function(Claim) remove) =>
+Draft removeClaims(Draft draft, bool Function(DraftClaim) remove) =>
     copyDraft(draft, claims: draft.claims.where((c) => !remove(c)).toList());
 
 /// Adds a new last line with its own claim.
@@ -65,7 +65,7 @@ Draft appendLine(
     text: '${draft.text}\n$line',
     claims: [
       ...draft.claims,
-      Claim(
+      DraftClaim(
         id: 'extra${draft.claims.length}',
         kind: kind,
         start: start,
@@ -79,19 +79,21 @@ Draft appendLine(
 }
 
 /// The same result with different evidence.
-TaskResult withEvidence(TaskResult result, List<EvidenceReference> evidence) =>
-    TaskResult(
-      correlation: result.correlation,
-      status: result.status,
-      payload: result.payload,
-      reads: result.reads,
-      evidence: evidence,
-      gaps: result.gaps,
-      failure: result.failure,
-      outputDigest: result.outputDigest,
-      producedAt: result.producedAt,
-      implementationVersion: result.implementationVersion,
-    );
+TaskOutcome withEvidence(
+  TaskOutcome result,
+  List<EvidenceReference> evidence,
+) => TaskOutcome(
+  correlation: result.correlation,
+  status: result.status,
+  payload: result.payload,
+  reads: result.reads,
+  evidence: evidence,
+  gaps: result.gaps,
+  failure: result.failure,
+  outputDigest: result.outputDigest,
+  producedAt: result.producedAt,
+  implementationVersion: result.implementationVersion,
+);
 
 EvidenceReference copyEvidence(
   EvidenceReference e, {

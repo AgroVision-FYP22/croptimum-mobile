@@ -316,7 +316,7 @@ class WorkflowCodec {
     safeDetail: j['safeDetail'] as String?,
   );
 
-  Json result(TaskResult r) => {
+  Json result(TaskOutcome r) => {
     'correlation': correlation(r.correlation),
     'status': r.status.name,
     'payload': r.payload == null ? null : values.encode(r.payload!),
@@ -329,7 +329,7 @@ class WorkflowCodec {
     'implementationVersion': r.implementationVersion,
   };
 
-  TaskResult readResult(Json j) => TaskResult(
+  TaskOutcome readResult(Json j) => TaskOutcome(
     correlation: readCorrelation(_obj(j['correlation'])),
     status: TaskResultStatus.values.byName(j['status'] as String),
     payload: j['payload'] == null ? null : values.decode(_obj(j['payload'])),
@@ -359,19 +359,20 @@ class WorkflowCodec {
     'region': e.region,
     'unit': e.unit,
     'uncertainty': e.uncertainty,
+    'extract': ?e.extract,
   };
 
   EvidenceReference _readEvidence(Json j) => EvidenceReference(
     id: j['id'] as String,
     version: j['version'] as int,
-    taskId: j['taskId'] as String,
+    taskId: j['taskId'] as String?,
     sourceId: j['sourceId'] as String,
     sourceVersion: j['sourceVersion'] as String,
     kind: EvidenceKind.values.byName(j['kind'] as String),
     locator: j['locator'] as String,
-    sha256: j['sha256'] as String,
+    sha256: j['sha256'] as String?,
     retrievedAt: readTime(_obj(j['retrievedAt'])),
-    freshness: EvidenceFreshness.values.byName(j['freshness'] as String),
+    freshness: Freshness.values.byName(j['freshness'] as String),
     issuedAt: j['issuedAt'] == null ? null : readTime(_obj(j['issuedAt'])),
     validFrom: j['validFrom'] == null ? null : readTime(_obj(j['validFrom'])),
     validUntil: j['validUntil'] == null
@@ -380,6 +381,7 @@ class WorkflowCodec {
     region: j['region'] as String?,
     unit: j['unit'] as String?,
     uncertainty: j['uncertainty'] as String?,
+    extract: j['extract'] as String?,
   );
 
   Json outcome(TurnOutcome o) => {

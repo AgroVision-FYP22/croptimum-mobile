@@ -12,9 +12,17 @@ if (includePestBundle) {
     check(pestBundle.resolve("ready").isFile) {
         "Android builds require the Pest Agent bundle. Run python ml/prepare_pest_bundle.py from the repository root."
     }
-} else {
-    check(gradle.startParameter.taskNames.none { "release" in it.lowercase() }) {
-        "The Pest-disabled build is for local debug runs only."
+}
+
+// A Pest-disabled build is for local debug runs only. Disable the release
+// variant itself (rather than inspecting requested task names, which a task
+// such as `assemble` slips past) so no release artifact can be produced
+// without the Pest Agent bundle.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variantBuilder ->
+        if (!includePestBundle) {
+            variantBuilder.enable = false
+        }
     }
 }
 

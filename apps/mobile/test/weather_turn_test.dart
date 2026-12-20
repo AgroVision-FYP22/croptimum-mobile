@@ -315,7 +315,7 @@ StartTurnRequest _start(String locale) => StartTurnRequest(
   deadline: DateTime.now().add(const Duration(days: 30)),
   locale: locale,
   initialSnapshotSequence: 0,
-  initialInputVersions: const {
+  initialInputVersions: {
     'location': ConsumedInputVersion(
       key: 'location',
       version: 1,
@@ -379,10 +379,10 @@ class _Placement implements TaskPlacementCoordinator {
   final _descriptor = weatherForecastDescriptor();
 
   @override
-  Future<PlacementDecision> place(
+  Future<TaskPlacementDecision> place(
     ValidatedTask task,
     WorkflowSnapshot snapshot,
-  ) async => PlacementDecision(
+  ) async => TaskPlacementDecision(
     status: PlacementStatus.selected,
     implementationId: _descriptor.implementationId,
     site: ExecutionSite.local,
@@ -429,9 +429,9 @@ class _HangingRunner implements TaskRunner {
   final started = Completer<void>();
 
   @override
-  Future<TaskResult> run(TaskRequest request) {
+  Future<TaskOutcome> run(TaskInvocation request) {
     if (!started.isCompleted) started.complete();
-    return Completer<TaskResult>().future;
+    return Completer<TaskOutcome>().future;
   }
 }
 

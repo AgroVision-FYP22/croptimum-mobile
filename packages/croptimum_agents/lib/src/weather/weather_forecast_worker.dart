@@ -29,7 +29,7 @@ class WeatherForecastWorker implements TaskRunner {
   final DateTime Function() _clock;
 
   @override
-  Future<TaskResult> run(TaskRequest request) async {
+  Future<TaskOutcome> run(TaskInvocation request) async {
     final correlation = request.correlation;
     if (correlation.operationId != weatherForecastOperation) {
       return _failed(
@@ -120,7 +120,7 @@ class WeatherForecastWorker implements TaskRunner {
       if (forecast.minTenthsC == null || forecast.maxTenthsC == null)
         gapTemperatureNotReported,
     ];
-    return TaskResult(
+    return TaskOutcome(
       correlation: correlation,
       status: gaps.isEmpty
           ? TaskResultStatus.succeeded
@@ -135,14 +135,14 @@ class WeatherForecastWorker implements TaskRunner {
     );
   }
 
-  GeoLocation? _location(TaskRequest request) {
+  GeoLocation? _location(TaskInvocation request) {
     final input = request.inputs[weatherLocationPort];
     if (input == null || input.type != locationValueType) return null;
     final value = input.value;
     return value is GeoLocation ? value : null;
   }
 
-  String? _date(TaskRequest request) {
+  String? _date(TaskInvocation request) {
     final input = request.inputs[weatherDatePort];
     if (input == null || input.type != dateValueType) return null;
     final value = input.value;
@@ -187,7 +187,7 @@ class WeatherForecastWorker implements TaskRunner {
     DateTime now,
   ) {
     final grid = source.gridLocation ?? asked.rounded();
-    EvidenceReference build(EvidenceFreshness freshness) => EvidenceReference(
+    EvidenceReference build(Freshness freshness) => EvidenceReference(
       id: forecastEvidenceId,
       version: 1,
       taskId: taskId,
@@ -204,7 +204,7 @@ class WeatherForecastWorker implements TaskRunner {
       uncertainty: uncertaintyGridCell,
       freshness: freshness,
     );
-    return build(policy.assess(build(EvidenceFreshness.unknown), now: now));
+    return build(policy.assess(build(Freshness.unknown), now: now));
   }
 
   EvidenceReference _observationEvidence(
@@ -212,7 +212,7 @@ class WeatherForecastWorker implements TaskRunner {
     WeatherObservation reading,
     DateTime now,
   ) {
-    EvidenceReference build(EvidenceFreshness freshness) => EvidenceReference(
+    EvidenceReference build(Freshness freshness) => EvidenceReference(
       id: observationEvidenceId,
       version: 1,
       taskId: taskId,
@@ -227,17 +227,17 @@ class WeatherForecastWorker implements TaskRunner {
       validUntil: reading.observedAt.add(observationMaxAge),
       freshness: freshness,
     );
-    return build(policy.assess(build(EvidenceFreshness.unknown), now: now));
+    return build(policy.assess(build(Freshness.unknown), now: now));
   }
 
-  TaskResult _failed(
-    TaskRequest request,
+  TaskOutcome _failed(
+    TaskInvocation request,
     TaskFailureCode code,
     String detail, {
     Duration? retryAfter,
     List<String> gaps = const [],
     TaskResultStatus status = TaskResultStatus.failed,
-  }) => TaskResult(
+  }) => TaskOutcome(
     correlation: request.correlation,
     status: status,
     reads: request.reads,

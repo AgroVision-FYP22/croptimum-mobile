@@ -47,7 +47,7 @@ class OperationRouter implements TaskRunner {
   Iterable<OperationId> get operations => _runners.keys;
 
   @override
-  Future<TaskResult> run(TaskRequest request) async {
+  Future<TaskOutcome> run(TaskInvocation request) async {
     final operation = request.correlation.operationId;
     final runner = _runners[operation];
     if (runner == null) {
@@ -70,11 +70,11 @@ class OperationRouter implements TaskRunner {
     }
   }
 
-  TaskResult _failed(
-    TaskRequest request,
+  TaskOutcome _failed(
+    TaskInvocation request,
     TaskFailureCode code,
     String detail,
-  ) => TaskResult(
+  ) => TaskOutcome(
     correlation: request.correlation,
     status: TaskResultStatus.failed,
     reads: request.reads,

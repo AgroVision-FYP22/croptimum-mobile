@@ -1,0 +1,44 @@
+{
+  "sources": [
+    {
+      "sourceId": "doa-hordi-capsicum",
+      "kind": "page",
+      "title": "HORDI crop page: capsicum",
+      "publisher": "Department of Agriculture, Sri Lanka",
+      "url": "https://doa.gov.lk/hordi-crop-capsicum/",
+      "snapshotDate": "2026-08-25",
+      "reviewStatus": "unreviewed",
+      "rightsStatus": "unconfirmed"
+    },
+    {
+      "sourceId": "doa-hordi-potato",
+      "kind": "page",
+      "title": "HORDI crop page: potato",
+      "publisher": "Department of Agriculture, Sri Lanka",
+      "url": "https://doa.gov.lk/hordi-crop-potato/",
+      "snapshotDate": "2026-08-25",
+      "reviewStatus": "unreviewed",
+      "rightsStatus": "unconfirmed"
+    },
+    {
+      "sourceId": "doa-hordi-tomato",
+      "kind": "page",
+      "title": "HORDI crop page: tomato",
+      "publisher": "Department of Agriculture, Sri Lanka",
+      "url": "https://doa.gov.lk/hordi-crop-tomato/",
+      "snapshotDate": "2026-08-25",
+      "reviewStatus": "unreviewed",
+      "rightsStatus": "unconfirmed"
+    },
+    {
+      "sourceId": "agrovision-disease-ontology",
+      "kind": "ontology",
+      "title": "AgroVision disease ontology (diseases.yaml)",
+      "publisher": "AgroVision project team",
+      "url": "urn:agrovision:disease-ontology",
+      "snapshotDate": "2026-08-27",
+      "reviewStatus": "unreviewed",
+      "rightsStatus": "unconfirmed"
+    }
+  ]
+}

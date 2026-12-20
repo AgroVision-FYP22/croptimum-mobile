@@ -9,3 +9,5 @@ The [mode and placement guide](../packages/croptimum_orchestration/lib/src/place
 For local SLM cache work, start with the [adaptive loading decision](decisions/0002-adaptive-role-kv-loading.md), [Local AI implementation guide](../packages/croptimum_local_ai/README.md), and [primary cache comparison](research/evaluation.md#primary-cache-comparison).
 
 The earlier detailed proposals in `architecture/`, `contracts/`, `decisions/` and `research/` are references for evaluating options. Their schemas, pilot parameters and example workflows are provisional. In particular, the older Planner JSON schema is an example contract and the compact specialist-only Planner format is still open for comparison. See the [Planner guide](../packages/croptimum_orchestration/lib/src/planner/README.md). Use `decisions/` to record later decisions with context and trade-offs when the team settles them.
+
+Working implementation plans are in [plans/](plans/), and the mode and placement research and specification they use is in [research/edge-cloud-methodology.md](research/edge-cloud-methodology.md).

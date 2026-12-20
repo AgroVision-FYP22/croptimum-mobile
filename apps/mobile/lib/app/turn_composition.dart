@@ -91,7 +91,7 @@ WorkflowExecutor buildWorkflowExecutor({
     stateStore: store,
     catalogProvider: (plan) => _catalogFor(registrations, plan),
     placement: PolicyTaskPlacementCoordinator(
-      policy: PlacementPolicy(),
+      policy: TaskPlacementPolicy(),
       requestProvider: CatalogPlacementRequestProvider(context),
       implementationResolver: context,
     ),
@@ -186,11 +186,19 @@ final class _RegistrationPlacementContext
       );
     }
     return PlacementRuntimeContext(
-      turn: turn,
+      turn: ResolvedTurn(
+        turnId: turn.turnId,
+        revision: snapshot.revision,
+        mode: turn.mode,
+        coordinator: turn.coordinator,
+        allowedSites: turn.allowedSites,
+        permissions: turn.permissions,
+        policyVersion: turn.policyVersion,
+      ),
       catalog: catalogFrom(
         registrations,
         turnId: turn.turnId,
-        revision: turn.revision,
+        revision: snapshot.revision,
         mode: turn.mode,
         policyVersion: turn.policyVersion,
       ),

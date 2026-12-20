@@ -20,35 +20,32 @@ class FreshnessPolicy {
   /// How long after issue evidence may still support advice to act.
   final Duration adviceMaxAge;
 
-  EvidenceFreshness assess(
-    EvidenceReference evidence, {
-    required DateTime now,
-  }) {
+  Freshness assess(EvidenceReference evidence, {required DateTime now}) {
     final issued = evidence.issuedAt;
     final until = evidence.validUntil;
     final ended = until != null && now.isAfter(until);
 
     // A guide past its review date is historical, not gone.
     if (evidence.kind == EvidenceKind.document) {
-      if (until == null) return EvidenceFreshness.unknown;
-      return ended ? EvidenceFreshness.dated : EvidenceFreshness.current;
+      if (until == null) return Freshness.unknown;
+      return ended ? Freshness.dated : Freshness.current;
     }
 
-    if (ended) return EvidenceFreshness.expired;
+    if (ended) return Freshness.expired;
     if (issued == null || issued.difference(now) > clockSkew) {
-      return EvidenceFreshness.unknown;
+      return Freshness.unknown;
     }
 
     if (evidence.kind == EvidenceKind.forecast) {
-      if (until == null) return EvidenceFreshness.unknown;
+      if (until == null) return Freshness.unknown;
       return now.difference(issued) > forecastMaxAge
-          ? EvidenceFreshness.dated
-          : EvidenceFreshness.current;
+          ? Freshness.dated
+          : Freshness.current;
     }
 
     // Observations, model output and user statements are current only inside a
     // window that the source states.
-    return until == null ? EvidenceFreshness.dated : EvidenceFreshness.current;
+    return until == null ? Freshness.dated : Freshness.current;
   }
 
   /// Whether [evidence] is recent enough to base an action on, such as
@@ -58,8 +55,8 @@ class FreshnessPolicy {
   /// Unknown age never qualifies, and nor does a guide past its review date.
   bool supportsAdvice(EvidenceReference evidence, {required DateTime now}) {
     final freshness = assess(evidence, now: now);
-    if (freshness == EvidenceFreshness.current) return true;
-    if (freshness != EvidenceFreshness.dated) return false;
+    if (freshness == Freshness.current) return true;
+    if (freshness != Freshness.dated) return false;
     final issued = evidence.issuedAt;
     return evidence.kind != EvidenceKind.document &&
         issued != null &&

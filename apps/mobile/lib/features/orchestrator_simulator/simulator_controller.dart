@@ -11,7 +11,33 @@ import 'simulator_prompts.dart';
 
 const simulatorMemoryBudgetBytes = 2 * 1024 * 1024 * 1024;
 
-enum SimulatorPhase { idle, running, waiting, completed, failed, cancelled }
+enum SimulatorPhase {
+  idle,
+  running,
+  waiting,
+  completed,
+  abstained,
+  failed,
+  cancelled,
+}
+
+/// Maps every executor advance status to a simulator phase. `progressed` and
+/// `readyToFinalize` are resumable pauses, not failures; `abstained` is its own
+/// ended state.
+@visibleForTesting
+SimulatorPhase simulatorPhaseFor(WorkflowAdvanceStatus status) =>
+    switch (status) {
+      WorkflowAdvanceStatus.completed ||
+      WorkflowAdvanceStatus.partial => SimulatorPhase.completed,
+      WorkflowAdvanceStatus.abstained => SimulatorPhase.abstained,
+      WorkflowAdvanceStatus.cancelled => SimulatorPhase.cancelled,
+      WorkflowAdvanceStatus.failed ||
+      WorkflowAdvanceStatus.timedOut ||
+      WorkflowAdvanceStatus.needsInput => SimulatorPhase.failed,
+      WorkflowAdvanceStatus.waiting ||
+      WorkflowAdvanceStatus.progressed ||
+      WorkflowAdvanceStatus.readyToFinalize => SimulatorPhase.waiting,
+    };
 
 final class SimulatorTraceEntry {
   const SimulatorTraceEntry({
@@ -79,6 +105,10 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
   Completer<void>? _planningCancellation;
   WorkflowExecutor? _executor;
   String? _activeTurnId;
+
+  /// Plan of the revision the executor is currently on. A Judge REVISE opens a
+  /// new revision inside one advance, so this follows `report.plan`.
+  ValidatedPlan? _activePlan;
   ValidatedPlan? _waitingPlan;
   DateTime? _waitingDeadline;
   Timer? _memoryTimer;
@@ -120,22 +150,34 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       final now = DateTime.now();
       final turnId = 'simulator-$_runNumber';
       _activeTurnId = turnId;
-      final modeResult = ModeResolver().resolve(
-        ModeResolutionRequest(
-          turnId: turnId,
-          preference: ModePreference.mobile,
-          profile: const TurnRequestProfile(),
-          permissions: const ExecutionPermissions(),
-          capabilities: ModeCapabilities(
-            observedAt: now,
-            localCoordinatorAvailable: true,
-            localPlannerAvailable: true,
-            cloudGatewayReachable: false,
-            cloudCoordinatorAvailable: false,
-            localOperationIds: const {'weather.forecast', 'soil.assess'},
-          ),
-          now: now,
+      // The simulator plans with a scripted backend that loads no model, so it
+      // is marked as needing no planning model; real device gates would not
+      // apply to it. The gateway is not configured, so only Mobile is feasible.
+      final settings = UserExecutionSettings();
+      final decision = ExecutionModeResolver(ModeConfig()).resolve(
+        RequestProfile(
+          hasImage: false,
+          imageBytes: 0,
+          likelyOps: const {'weather.forecast', 'soil.assess'},
+          liveDataNeeds: const {},
+          cachedDataOps: const {},
+          contextComplete: true,
+          localCoverage: 1,
+          fastPathEligible: true,
+          historyRequested: false,
+          hasPoint: false,
         ),
+        settings,
+        PlacementSnapshot(takenAt: now.toUtc()),
+        planning: PlanningCapability(
+          fastPathEligible: true,
+          slmInstalled: false,
+        ),
+      );
+      final modeResult = const ResolvedTurnBuilder().build(
+        turnId: turnId,
+        decision: decision,
+        settings: settings,
       );
       if (modeResult is! ModeResolved) {
         throw StateError(
@@ -186,6 +228,7 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
         );
       }
       final plan = validation.plan!;
+      _activePlan = plan;
       _tasks
         ..clear()
         ..addAll([
@@ -225,9 +268,9 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
         ),
       );
       if (_memoryExceeded) return;
-      _applyReport(report, plan);
-      if (report.status == WorkflowAdvanceStatus.waiting) {
-        _waitingPlan = plan;
+      _applyReport(report);
+      if (phase == SimulatorPhase.waiting) {
+        _waitingPlan = report.plan;
         _waitingDeadline = workflowDeadline;
       }
     } catch (error) {
@@ -253,6 +296,7 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
         _executor = null;
         _waitingPlan = null;
         _waitingDeadline = null;
+        _activePlan = null;
         _activeTurnId = null;
       }
       _planningCancellation = null;
@@ -270,14 +314,22 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
     final turnId = _activeTurnId;
     if (executor != null && turnId != null) {
       try {
-        await executor.cancel(CancelTurnRequest(turnId: turnId, revision: 1));
-      } catch (_) {
-        // The active operation may still be in planning before a workflow exists.
+        // Any revision up to the active one cancels the whole turn; use the
+        // revision this controller last saw (a Judge REVISE may have moved on).
+        await executor.cancel(
+          CancelTurnRequest(
+            turnId: turnId,
+            revision: _activePlan?.turn.revision ?? 1,
+          ),
+        );
+      } on StateError {
+        // The workflow may not exist in the store yet (cancelled in planning).
       }
     }
     phase = SimulatorPhase.cancelled;
     _waitingPlan = null;
     _waitingDeadline = null;
+    _activePlan = null;
     _executor = null;
     _activeTurnId = null;
     _append('Cancellation requested', 'Any active task is asked to stop.');
@@ -302,6 +354,7 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
     failure = null;
     failureDetail = null;
     _activeTurnId = plan.turn.turnId;
+    _activePlan = plan;
     _append(
       'Placement retry started',
       'Refreshing current device and network observations before reconsidering waiting tasks.',
@@ -310,10 +363,10 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
     try {
       await _sampleMemory();
       if (_memoryExceeded) return;
-      _applyReport(
-        await executor.advance(plan, deadline, locale: 'en-LK'),
-        plan,
-      );
+      _applyReport(await executor.advance(plan, deadline, locale: 'en-LK'));
+      if (phase == SimulatorPhase.waiting) {
+        _waitingPlan = _activePlan;
+      }
     } catch (error) {
       if (_memoryExceeded) return;
       final description = _describeFailure(error);
@@ -329,6 +382,7 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
         _executor = null;
         _waitingPlan = null;
         _waitingDeadline = null;
+        _activePlan = null;
         _activeTurnId = null;
       }
       if (!_disposed) notifyListeners();
@@ -370,20 +424,32 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
         ),
     };
     final contextSource = _SimulatorPlacementContext(
-      turn: plan.turn,
-      catalog: catalog,
+      // Placement context is built for the snapshot's revision: a Judge REVISE
+      // re-run is revision 2+, and the request provider rejects a revision-1
+      // turn/catalog for it.
+      turnFor: (revision) => ResolvedTurn(
+        turnId: plan.turn.turnId,
+        revision: revision,
+        mode: plan.turn.mode,
+        coordinator: plan.turn.coordinator,
+        allowedSites: plan.turn.allowedSites,
+        permissions: plan.turn.permissions,
+        policyVersion: plan.turn.policyVersion,
+      ),
+      catalogFor: _catalog,
       descriptors: descriptors,
       resourceMonitor: resourceMonitor,
       onObservations: (detail) => _append('Placement context sampled', detail),
+      onMemoryDerived: (detail) => _append('Memory estimate', detail),
     );
     final placement = PolicyTaskPlacementCoordinator(
-      policy: PlacementPolicy(),
+      policy: TaskPlacementPolicy(),
       requestProvider: CatalogPlacementRequestProvider(contextSource),
       implementationResolver: contextSource,
     );
     return WorkflowExecutor(
       stateStore: InMemoryWorkflowStateStore(),
-      catalogProvider: (_) => catalog,
+      catalogProvider: (revisionPlan) => _catalog(revisionPlan.turn),
       placement: placement,
       inputResolver: _SimulatorInputResolver(_initialValues()),
       taskRunner: _ScriptedTaskRunner(
@@ -431,7 +497,12 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       final turnId = _activeTurnId;
       if (executor != null && turnId != null) {
         unawaited(
-          executor.cancel(CancelTurnRequest(turnId: turnId, revision: 1)),
+          executor.cancel(
+            CancelTurnRequest(
+              turnId: turnId,
+              revision: _activePlan?.turn.revision ?? 1,
+            ),
+          ),
         );
       }
     }
@@ -478,7 +549,9 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  void _applyReport(WorkflowAdvanceReport report, ValidatedPlan plan) {
+  void _applyReport(WorkflowAdvanceReport report) {
+    final plan = report.plan;
+    _activePlan = plan;
     _tasks
       ..clear()
       ..addAll([
@@ -494,22 +567,56 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
           ),
       ]);
     finalAnswer = report.outcome?.finalText;
-    phase = switch (report.status) {
-      WorkflowAdvanceStatus.completed => SimulatorPhase.completed,
-      WorkflowAdvanceStatus.cancelled => SimulatorPhase.cancelled,
-      WorkflowAdvanceStatus.waiting => SimulatorPhase.waiting,
-      _ => SimulatorPhase.failed,
+    final outcomeDetail = report.outcome?.safeReason;
+    final nextPhase = simulatorPhaseFor(report.status);
+    final (title, detail) = switch (report.status) {
+      WorkflowAdvanceStatus.completed => (
+        'Workflow completed',
+        report.outcome?.status.name ?? report.status.name,
+      ),
+      WorkflowAdvanceStatus.partial => (
+        'Workflow completed partially',
+        outcomeDetail ?? 'Some results are missing.',
+      ),
+      WorkflowAdvanceStatus.abstained => (
+        'Workflow abstained',
+        outcomeDetail ?? 'The Judge withheld an answer.',
+      ),
+      WorkflowAdvanceStatus.cancelled => (
+        'Workflow cancelled',
+        'The turn was cancelled.',
+      ),
+      WorkflowAdvanceStatus.failed => (
+        'Workflow ended',
+        outcomeDetail ?? 'The workflow failed.',
+      ),
+      WorkflowAdvanceStatus.timedOut => (
+        'Workflow ended',
+        outcomeDetail ?? 'The workflow exceeded its time limit.',
+      ),
+      WorkflowAdvanceStatus.needsInput => (
+        'Workflow ended',
+        outcomeDetail ?? 'The workflow needs input the simulator cannot give.',
+      ),
+      WorkflowAdvanceStatus.waiting => (
+        'Placement waiting',
+        'Placement conditions are not yet suitable. Retry to refresh observations; the validated plan and Blackboard state are retained.',
+      ),
+      WorkflowAdvanceStatus.progressed => (
+        'Workflow paused',
+        'Some tasks could not be placed yet. Retry to continue; completed results are retained.',
+      ),
+      WorkflowAdvanceStatus.readyToFinalize => (
+        'Workflow ready to finalize',
+        'All tasks settled but no outcome was committed. Retry to run synthesis and the Judge.',
+      ),
     };
-    _append(
-      switch (phase) {
-        SimulatorPhase.completed => 'Workflow completed',
-        SimulatorPhase.waiting => 'Placement waiting',
-        _ => 'Workflow ended',
-      },
-      phase == SimulatorPhase.waiting
-          ? 'Placement conditions are not yet suitable. Retry to refresh observations; the validated plan and Blackboard state are retained.'
-          : report.outcome?.status.name ?? report.status.name,
-    );
+    phase = nextPhase;
+    if (nextPhase == SimulatorPhase.failed) {
+      failure = title;
+      failureDetail = detail;
+    }
+    _append(title, detail);
   }
 
   void _onPlannerOutput(String text) {
@@ -647,18 +754,21 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
 final class _SimulatorPlacementContext
     implements PlacementRuntimeContextSource, PlacementImplementationResolver {
   _SimulatorPlacementContext({
-    required this.turn,
-    required this.catalog,
+    required this.turnFor,
+    required this.catalogFor,
     required this.descriptors,
     required this.resourceMonitor,
     required this.onObservations,
+    required this.onMemoryDerived,
   });
 
-  final ResolvedTurn turn;
-  final OperationCatalog catalog;
+  final ResolvedTurn Function(int revision) turnFor;
+  final OperationCatalog Function(ResolvedTurn turn) catalogFor;
   final Map<String, ImplementationDescriptor> descriptors;
   final ResourceMonitor? resourceMonitor;
   final void Function(String detail) onObservations;
+  final void Function(String detail) onMemoryDerived;
+  bool _reportedDerivedMemory = false;
 
   static const _maxObservationAge = Duration(seconds: 15);
   static final _unknownObservationTime = DateTime.fromMillisecondsSinceEpoch(0);
@@ -669,7 +779,21 @@ final class _SimulatorPlacementContext
     WorkflowSnapshot snapshot,
   ) async {
     final now = DateTime.now();
+    final turn = turnFor(snapshot.revision);
+    final catalog = catalogFor(turn);
     final observations = await _readObservations(now);
+    if (observations.memoryDerivedFromBudget) {
+      if (!_reportedDerivedMemory) {
+        _reportedDerivedMemory = true;
+        onMemoryDerived(
+          'Available memory (${_formatMib(observations.availableMemoryBytes)}) is '
+          'derived from the ${_formatMib(simulatorMemoryBudgetBytes)} simulator '
+          'budget because the platform gave no system memory reading.',
+        );
+      }
+    } else {
+      _reportedDerivedMemory = false;
+    }
     onObservations(
       'Memory available for this task: ${_formatMib(observations.availableMemoryBytes)}; '
       'thermal: ${observations.thermalState.name}; '
@@ -755,14 +879,24 @@ final class _SimulatorPlacementContext
       now,
     );
     final memory = memoryTime == null ? null : snapshot.memory.value;
-    final systemAvailable = memory?.availableBytes;
+    final hasSystemReading = snapshot.memory.value?.availableBytes != null;
     final appRss = memory?.processRssBytes;
     final appBudgetRemaining = appRss == null
         ? simulatorMemoryBudgetBytes
         : (simulatorMemoryBudgetBytes - appRss)
               .clamp(0, simulatorMemoryBudgetBytes)
               .toInt();
-    final availableMemory = systemAvailable == null || memoryTime == null
+    // Three cases:
+    //  - fresh system reading: bounded by the app budget remaining;
+    //  - stale system reading: no capacity claimed (0) and an unknown time, so
+    //    placement waits for a fresh sample (15 s freshness rule);
+    //  - no system reading at all (platform does not report it): derive from
+    //    the simulator budget and stamp it now so placement can proceed.
+    final memoryDerivedFromBudget = !hasSystemReading;
+    final systemAvailable = memory?.availableBytes;
+    final availableMemory = memoryDerivedFromBudget
+        ? appBudgetRemaining
+        : systemAvailable == null || memoryTime == null
         ? 0
         : systemAvailable.clamp(0, appBudgetRemaining).toInt();
 
@@ -801,7 +935,10 @@ final class _SimulatorPlacementContext
         connectivity?.connected == true && connectivity?.validated == true;
 
     return _PlacementObservations(
-      memoryObservedAt: memoryTime ?? _unknownObservationTime,
+      memoryObservedAt: memoryDerivedFromBudget
+          ? now
+          : memoryTime ?? _unknownObservationTime,
+      memoryDerivedFromBudget: memoryDerivedFromBudget,
       availableMemoryBytes: availableMemory,
       thermalState: thermal,
       batteryFraction: batteryPercent == null
@@ -858,6 +995,7 @@ final class _SimulatorPlacementContext
 final class _PlacementObservations {
   const _PlacementObservations({
     required this.memoryObservedAt,
+    this.memoryDerivedFromBudget = false,
     required this.availableMemoryBytes,
     required this.thermalState,
     required this.batteryFraction,
@@ -888,6 +1026,10 @@ final class _PlacementObservations {
   );
 
   final DateTime memoryObservedAt;
+
+  /// True when no system memory reading existed and the value comes from the
+  /// simulator budget (minus process RSS when known).
+  final bool memoryDerivedFromBudget;
   final int availableMemoryBytes;
   final ThermalState thermalState;
   final double? batteryFraction;
@@ -948,7 +1090,7 @@ final class _ScriptedTaskRunner implements TaskRunner {
   final Duration delay;
 
   @override
-  Future<TaskResult> run(TaskRequest request) async {
+  Future<TaskOutcome> run(TaskInvocation request) async {
     final taskId = request.correlation.taskId;
     onTaskStarted(taskId);
     if (delay > Duration.zero) await Future<void>.delayed(delay);
@@ -958,7 +1100,7 @@ final class _ScriptedTaskRunner implements TaskRunner {
       _ => throw StateError('Unsupported simulator operation.'),
     };
     onTaskCompleted(taskId);
-    return TaskResult(
+    return TaskOutcome(
       correlation: request.correlation,
       status: TaskResultStatus.succeeded,
       payload: TypedValue(

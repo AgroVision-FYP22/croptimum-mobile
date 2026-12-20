@@ -1,4 +1,5 @@
 import 'package:croptimum_mobile/app/croptimum_app.dart';
+import 'package:croptimum_mobile/features/home/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,9 +28,33 @@ void main() {
     );
   });
 
+  testWidgets('hides the simulator tile when no simulator is offered', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          openAssistant: () => const SizedBox(),
+          openPest: () => const SizedBox(),
+        ),
+      ),
+    );
+
+    expect(find.text('Orchestrator simulator'), findsNothing);
+    expect(find.text('Pest analysis'), findsOneWidget);
+  });
+
+  testWidgets('offers the simulator tile in non-release builds', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CroptimumApp());
+
+    expect(find.text('Orchestrator simulator'), findsOneWidget);
+  });
+
   testWidgets('opens and runs the orchestrator simulator', (tester) async {
     await tester.pumpWidget(const CroptimumApp());
-    await tester.tap(find.byType(ListTile).first);
+    await tester.tap(find.text('Orchestrator simulator'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(
