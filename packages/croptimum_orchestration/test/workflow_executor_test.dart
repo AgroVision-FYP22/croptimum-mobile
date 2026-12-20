@@ -610,6 +610,23 @@ void main() {
       );
     });
 
+    test(
+      'does not start a worker when placement outlasts the turn deadline',
+      () async {
+        placement.placementDelay = const Duration(milliseconds: 400);
+        final report = await executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(milliseconds: 250)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        );
+        expect(runner.attempts, isEmpty);
+        expect(report.dispatchedTaskIds, isEmpty);
+      },
+    );
+
     test('treats a runtime Exception from placement as transient', () async {
       placement.errorForTask['weather'] = const FormatException('transient');
       final report = await executor.start(
@@ -1093,6 +1110,7 @@ class _FakePlacement implements TaskPlacementCoordinator {
   final forceCloudTaskIds = <String>{};
   final placementByTask = <String, String>{};
   final errorForTask = <String, Object>{};
+  Duration placementDelay = Duration.zero;
   final Map<String, ImplementationDescriptor> _implementations = {};
 
   @override
@@ -1100,6 +1118,9 @@ class _FakePlacement implements TaskPlacementCoordinator {
     ValidatedTask task,
     WorkflowSnapshot snapshot,
   ) async {
+    if (placementDelay > Duration.zero) {
+      await Future<void>.delayed(placementDelay);
+    }
     final error = errorForTask[task.id];
     if (error != null) throw error;
     if (forceCloudTaskIds.contains(task.id)) {

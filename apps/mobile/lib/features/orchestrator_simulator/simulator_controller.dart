@@ -470,13 +470,16 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
   Future<void> _sampleMemory() async {
     final read = _readProcessRssBytes;
     if (read == null) return;
+    // A read can outlive its run (the final read awaits in `finally`). Only
+    // the run that started it may record the sample or fail the workflow.
+    final sampledRun = _runNumber;
     int? value;
     try {
       value = await read();
     } catch (_) {
       return;
     }
-    if (value == null || _disposed) return;
+    if (value == null || _disposed || sampledRun != _runNumber) return;
     currentRssBytes = value;
     if (peakRssBytes == null || value > peakRssBytes!) peakRssBytes = value;
     if (value > simulatorMemoryBudgetBytes && !_memoryExceeded) {
