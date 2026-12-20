@@ -1,0 +1,10 @@
+{
+  "subjectId": "TOM_EARLY_BLIGHT",
+  "crop": "tomato",
+  "sections": ["symptoms", "cultural_control"],
+  "passageIds": ["p1", "p2"],
+  "findings": [
+    {"id": "c1", "text": "Claim c1.", "evidenceIds": ["ev-1"]},
+    {"id": "c2", "text": "Claim c2.", "evidenceIds": ["ev-1"]}
+  ]
+}

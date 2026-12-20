@@ -1,7 +1,50 @@
 # Offline knowledge pack inputs
 
-Group source inventories or distributable documents by disease, pests, soil and general crop guidance. Record source, version, dates, applicability and redistribution rights. Build derived indexes reproducibly. Keep local copies out of the source tree and document any pack distributed with the repository.
+Group reviewed source inventories or distributable documents by disease, pests, soil and general crop guidance. Record source, version, dates, applicability and redistribution rights. Build the derived indexes reproducibly and keep local generated packs out of the source tree.
 
 The app-side loader, retrieval and evidence management belong in [croptimum_knowledge](../packages/croptimum_knowledge/README.md).
 
+## Layout
+
+| Path | Contents | In git |
+|---|---|---|
+| `schema/` | SQLite schema of each pack format | yes |
+| `sources/<domain>/sources.json` | Metadata for each source: publisher, address, snapshot date, review and rights status | yes |
+| `sources/<domain>/inputs/` | Copies of the upstream files | no |
+| `tools/` | Python build tools and their tests | yes |
+| `build/` | Generated packs and manifests | no |
+
+## Disease pack
+
+**Implemented:** the build tool and schema. **Planned:** the reader in `croptimum_knowledge`, manifest signing and pack updates.
+
+**Build command**, run from `tools/` after the setup and input copy in [tools/README.md](tools/README.md):
+
+```powershell
+.venv\Scripts\python.exe build_disease_pack.py --ontology ..\sources\disease\inputs\diseases.yaml --chunks ..\sources\disease\inputs\chunks.jsonl --sources ..\sources\disease\sources.json --out-dir ..\build\disease --pack-version 0.1.0 --created-at 2026-12-14T00:00:00Z --source-commit <commit>
+```
+
+**Inputs**, both from `product-agrovision`:
+
+- `diseases.yaml`: the disease ontology, which joins classifier labels to text.
+- `chunks.jsonl`: passages scraped from the Department of Agriculture crop pages for tomato, potato and capsicum.
+
+**Outputs:** `disease_pack.sqlite` (schema: [disease_pack_v1.sql](schema/disease_pack_v1.sql)) and `manifest.json`, which records the pack's hash, what it covers, the `product-agrovision` commit and the SHA-256 of each input file.
+
+**What is left out**
+
+- Every `chemical_control` passage. Regulated pesticide advice stays off the phone.
+- Passages that only say the source page gives nothing, such as a missing conditions section. A missing section is then reported as a gap instead of being shown as guidance.
+- The ontology's free-text notes and pesticide table keys.
+
+Some cultural control passages still mention reducing insect vectors with insecticides, without naming a product or rate, and two capsicum passages recommend biological agents (*Trichoderma*, *Pseudomonas fluorescens*). They need agronomist review.
+
+**Coverage is thin in places.** In the August 2026 snapshot, five diseases that the classifier can name have no passages at all, because there is no Department of Agriculture page for them: tomato bacterial spot, leaf mould, mosaic virus and spider mites, and capsicum bacterial spot. Among the others, most have symptoms and cultural control, but only a few have conditions or prevention text.
+
+## Pest pack
+
 The [Pest Agent pack](pest/README.md) contains its Markdown profiles, class catalog and complete read-only SQLite snapshot for Android.
+
+## Rights and review status
+
+Redistribution rights for the Department of Agriculture text and for the ontology are **unconfirmed**, and nobody has reviewed the content. Do not commit the input files or a generated pack, and do not ship a pack until the rights are confirmed. The pack and manifest carry `reviewStatus: unreviewed` and the manifest carries `rightsStatus: unconfirmed`.

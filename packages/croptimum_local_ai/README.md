@@ -8,6 +8,50 @@ Hide inference engines and native handles behind small interfaces. Track latency
 | `vision/` | Check image quality, apply the selected model's preprocessing and return supported classes with uncertainty. Start with a lightweight classifier and evaluate calibration on representative field photos. |
 | `kv_cache/` | Decide retention, restore, recomputation and eviction within device budgets. Verify exact prefix and model/runtime compatibility before reuse. Measure actual memory after eviction as well as locally reusable cache capacity. |
 
+## Implemented and planned
+
+**Vision runtime: implemented.** `TfliteLeafImageAnalyzer` is the `LeafImageAnalyzer` port, running a public CNN trained on PlantVillage ([manifest](../../ml/disease_classifier/manifest.json)). Scores are ranking values: the model is not calibrated, and nothing has been measured on field photos. Quality thresholds in `VisionConfig` are placeholders.
+
+**Local SLM Host and role KV policy: implemented** under `slm/` and `kv_cache/`; see the guide below.
+
+**Planned:** calibration and an own model trained on field-representative photos.
+
+The app supplies:
+
+- an `ArtifactStore` for photo bytes;
+- the manifest text (`VisionManifest.parse`) and a loader for `disease_int8.tflite` (`LiteRtInferenceEngine`);
+- the crop of each visual label, from the knowledge pack;
+- `const FlutterImageDecoder()`.
+
+`LiteRtInferenceEngine` and `FlutterImageDecoder` need Flutter, so they come from `package:croptimum_local_ai/flutter.dart`. The main library, `croptimum_local_ai.dart`, stays plain Dart so that `croptimum_agents` and the `evaluation/slm` scripts can import it.
+
+Android needs API 24 or later (`flutter_litert`). The engine always uses the XNNPACK delegate, because the other int8 kernels give different outputs from the ones the model was verified with.
+
+Two differences from the Python preprocessing:
+
+- Photos over 1024 px are first downscaled by the Flutter codec. The final tensor differs slightly from Python's single resize: under 2 levels in 255 on photo-like images, about 2.4 on a fine stripe pattern.
+- Under transparent PNG or WebP pixels the codec gives black where Pillow keeps the hidden colour. Camera photos have no transparency.
+
+## Tests
+
+`flutter test` needs no model or dataset. Parity with Python is checked against committed synthetic images in `test/fixtures/parity`. Regenerate them after a change to `ml/disease_classifier/common.py`, its pinned Pillow version or the manifest's `input`, from this folder:
+
+```powershell
+..\..\ml\disease_classifier\.venv\Scripts\python.exe -B tool\make_parity_fixtures.py
+```
+
+The `model` tests run the real int8 model on real images. First write Python's answers to a folder outside git:
+
+```powershell
+..\..\ml\disease_classifier\.venv\Scripts\python.exe -B tool\make_parity_fixtures.py --dataset-root <PlantVillage> --artifacts-dir <converted models> --out-dir <references>
+```
+
+Then set `CROPTIMUM_DATASET_ROOT` (the same dataset), `CROPTIMUM_PARITY_DIR` (the references), `CROPTIMUM_MODEL` (`disease_int8.tflite`) and, on Windows, `TFLITE_LIB_PATH` (`windows\libtensorflowlite_c-win.dll` in the `flutter_litert` package in the pub cache), and run:
+
+```powershell
+flutter test --tags model --run-skipped
+```
+
 ## Local SLM Host implementation guide
 
 The Dart host, runtime adapter interface, and deterministic KV policy are available. The scripted adapter exercises the same inference entry point in tests and the benchmark smoke run. A native backend can be selected and bound after the model and runtime probes. [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)

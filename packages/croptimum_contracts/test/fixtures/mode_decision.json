@@ -1,0 +1,12 @@
+{
+  "mode": "mobile",
+  "needsConsent": true,
+  "reasonCodes": [
+    "link_down",
+    "pref_infeasible",
+    "fallback_used"
+  ],
+  "capabilityWarnings": [
+    "cached_data.weather.forecast"
+  ]
+}
