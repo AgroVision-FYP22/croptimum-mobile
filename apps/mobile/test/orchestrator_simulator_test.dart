@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_orchestration/croptimum_orchestration.dart';
 import 'package:croptimum_mobile/features/orchestrator_simulator/simulator_controller.dart';
@@ -75,6 +77,36 @@ void main() {
       expect(inference.requests, isEmpty);
     },
   );
+
+  test('ignores a late RSS sample that belongs to an earlier run', () async {
+    Completer<int?>? late;
+    var calls = 0;
+    final controller = OrchestratorSimulatorController(
+      inference: _FakeInference(const SlmSuccess('{}', _metrics)),
+      readProcessRssBytes: () {
+        calls++;
+        // Read 1 starts run one; read 2 is run one's final read, held open.
+        if (calls == 2) return (late = Completer<int?>()).future;
+        return Future<int?>.value(1);
+      },
+    );
+    addTearDown(controller.dispose);
+
+    final first = controller.run();
+    while (late == null || controller.isRunning) {
+      await pumpEventQueue();
+    }
+    // Run one is already visible as finished while its last read is pending.
+    final second = controller.run();
+    await pumpEventQueue();
+    late!.complete(simulatorMemoryBudgetBytes + 1);
+    await pumpEventQueue();
+
+    expect(controller.failure ?? '', isNot(contains('2 GB')));
+    await first;
+    await second;
+    expect(controller.isOverMemoryBudget, isFalse);
+  });
 
   test(
     'describes inference failures without starting specialist work',
