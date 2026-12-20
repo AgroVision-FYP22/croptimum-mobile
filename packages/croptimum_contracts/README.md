@@ -46,6 +46,16 @@ The Execution Mode Resolver (`ExecutionModeResolver`, in `croptimum_orchestratio
 
 `WorkflowSnapshot` identifies the revision of each active task result separately from the current workflow revision. This preserves original attempt provenance when an unchanged result is carried forward. The Blackboard adapter owns atomic start/revision/claim/commit/failure/completion operations; orchestration supplies policy and validated state-transition requests.
 
+## Ports for the end of a turn and for agents
+
+`TaskRunner` (runs one attempt of a task), `WorkflowFinalizer` (turns the settled workflow into a checked answer), `FinalizationProposal` (its `PASS`, `REVISE` or `ABSTAIN` result) and `SettledGap` live here so agent packages can implement them without importing orchestration. See [ADR 0006](../../docs/decisions/0006-workflow-ports-in-contracts.md). `WorkflowEventSource.watch` replays events after a revision and sequence position, then streams newly stored events.
+
+The Blackboard journal stores the optional workflow metadata on `EvidenceReference`, including citation version, validity start and uncertainty. Worker wire JSON retains the existing provenance fields and evidence decoder.
+
+## Weather values and shared helpers
+
+`GeoLocation`, `WeatherForecast` and `WeatherObservation` are the values of the weather operation, with the value types `Location`, `Date` and `Forecast`. Numbers are whole tenths (`125` is 12.5 mm) so that they compare and hash exactly, and a missing value is null, never zero. `canonicalDigest` hashes a value in one fixed form for a result's `outputDigest`; it accepts integers and text, not fractions. `FreshnessPolicy` is the single rule for how fresh evidence is: current, dated, expired or unknown, and whether it may support advice to act. It takes the current time as an argument and never reads a clock.
+
 ## Workflow-layer task invocations and outcomes
 
 Each registered operation declares its input and result types. Workers receive only the typed inputs their operation declares and return a correlated typed result for the runtime to validate. Correlation includes the turn revision, task invocation, attempt, operation, implementation, site, contract version, policy version, and input digest. Results also carry consumed input versions and evidence references so stale or duplicate replies can be rejected.

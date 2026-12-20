@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_contracts/croptimum_contracts.dart'
+    hide canonicalJson;
 import 'package:crypto/crypto.dart';
 
 import 'canonical_json.dart';

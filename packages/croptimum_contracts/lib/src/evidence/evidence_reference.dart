@@ -66,13 +66,22 @@ final class EvidenceReference {
     this.validUntil,
     this.extract,
     required this.freshness,
+    this.version = 1,
+    this.taskId,
+    this.sha256,
+    this.validFrom,
+    this.region,
+    this.unit,
+    this.uncertainty,
   }) {
     checkString(id, 'id');
     checkString(sourceId, 'sourceId');
     checkString(sourceVersion, 'sourceVersion');
     checkString(locator, 'locator');
     checkTimestamp(retrievedAt, 'retrievedAt');
+    checkAtLeast(version, 1, 'version');
     if (issuedAt case final value?) checkTimestamp(value, 'issuedAt');
+    if (validFrom case final value?) checkTimestamp(value, 'validFrom');
     if (validUntil case final value?) checkTimestamp(value, 'validUntil');
     if (extract case final value?) {
       checkString(value, 'extract', maxLength: maxExtractLength);
@@ -131,7 +140,20 @@ final class EvidenceReference {
   /// Whether it still applies.
   final Freshness freshness;
 
-  /// JSON form.
+  /// Workflow-local citation version. A wire reference starts at version one.
+  final int version;
+
+  /// Producing task and source digest recorded by the local workflow.
+  final String? taskId;
+  final String? sha256;
+
+  /// Workflow metadata used when rendering and judging advice.
+  final DateTime? validFrom;
+  final String? region;
+  final String? unit;
+  final String? uncertainty;
+
+  /// Worker wire JSON. The Blackboard journal also stores workflow metadata.
   Map<String, Object?> toJson() => {
     'id': id,
     'sourceId': sourceId,

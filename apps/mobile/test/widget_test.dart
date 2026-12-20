@@ -32,7 +32,12 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: HomeScreen(openPest: () => const SizedBox())),
+      MaterialApp(
+        home: HomeScreen(
+          openAssistant: () => const SizedBox(),
+          openPest: () => const SizedBox(),
+        ),
+      ),
     );
 
     expect(find.text('Orchestrator simulator'), findsNothing);
@@ -49,7 +54,7 @@ void main() {
 
   testWidgets('opens and runs the orchestrator simulator', (tester) async {
     await tester.pumpWidget(const CroptimumApp());
-    await tester.tap(find.byType(ListTile).first);
+    await tester.tap(find.text('Orchestrator simulator'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(

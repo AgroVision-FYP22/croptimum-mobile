@@ -1,0 +1,175 @@
+import 'package:croptimum_contracts/croptimum_contracts.dart';
+
+import 'catalog_en.dart';
+import 'constants.dart';
+import 'draft.dart';
+import 'finding_renderer.dart';
+import 'message_catalog.dart';
+import 'weather_renderer.dart';
+
+/// Writes the answer from accepted findings using fixed templates.
+///
+/// No language model is involved, and the same inputs always give the same
+/// text. Each line is produced together with the claim that describes it.
+class TemplateSynthesizer {
+  TemplateSynthesizer({
+    List<FindingRenderer> renderers = const [WeatherFindingRenderer()],
+    this.policy = const FreshnessPolicy(),
+    this.maxLength = maxDraftLength,
+    this.maxClaims = maxDraftClaims,
+  }) : _byType = {for (final r in renderers) r.type: r},
+       _byOperation = {
+         for (final r in renderers)
+           for (final operation in r.operationIds) operation: r,
+       };
+
+  final FreshnessPolicy policy;
+  final int maxLength;
+  final int maxClaims;
+  final Map<ValueType, FindingRenderer> _byType;
+  final Map<OperationId, FindingRenderer> _byOperation;
+
+  /// Throws [StateError] if a renderer asks for a message the catalog lacks.
+  Draft compose({
+    required WorkflowSnapshot snapshot,
+    required List<SettledGap> gaps,
+    required String locale,
+    required DateTime now,
+  }) {
+    final language = languageOf(locale);
+    final catalog = messageCatalogs[language.language]!;
+    final context = RenderContext(now: now, policy: policy);
+
+    var fragments = _fragments(snapshot, gaps, context);
+    if (fragments.isEmpty) {
+      fragments = [
+        Fragment(
+          key: 'gap.generic',
+          kind: ClaimKind.limitation,
+          taskId: 'none',
+        ),
+      ];
+    }
+    // Drop optional lines, last first, until the answer fits.
+    while (_tooLong(fragments, catalog)) {
+      final index = fragments.lastIndexWhere((f) => f.optional);
+      if (index < 0) break;
+      fragments = [...fragments]..removeAt(index);
+    }
+    return _write(fragments, catalog, language);
+  }
+
+  List<Fragment> _fragments(
+    WorkflowSnapshot snapshot,
+    List<SettledGap> gaps,
+    RenderContext context,
+  ) {
+    final fragments = <Fragment>[];
+    final known = <String>{};
+    for (final record in snapshot.tasks) {
+      known.add(record.taskId);
+      final result = snapshot.acceptedResults[record.taskId];
+      final accepted =
+          result != null &&
+          (record.state == TaskState.succeeded ||
+              record.state == TaskState.partial);
+      if (accepted) {
+        final renderer = _byType[result.payload?.type];
+        fragments.addAll(
+          renderer == null
+              ? [_unsupported(record.taskId)]
+              : renderer.render(result, context),
+        );
+      } else {
+        final operation = record.activeAttempt?.operationId;
+        fragments.add(
+          Fragment(
+            key: _byOperation[operation]?.unavailableKey ?? 'gap.generic',
+            kind: ClaimKind.limitation,
+            taskId: record.taskId,
+          ),
+        );
+      }
+    }
+    fragments.addAll(_notes(snapshot));
+    for (final gap in gaps) {
+      if (known.add(gap.taskId)) {
+        fragments.add(
+          Fragment(
+            key: 'gap.generic',
+            kind: ClaimKind.limitation,
+            taskId: gap.taskId,
+          ),
+        );
+      }
+    }
+    return fragments;
+  }
+
+  /// What the turn inputs say about how they were obtained, such as a place
+  /// taken from a town name. The key is the claim's task, so the Judge can
+  /// check that each note is stated.
+  List<Fragment> _notes(WorkflowSnapshot snapshot) {
+    final keys =
+        snapshot.currentInputVersions.keys.where(isTurnNoteVersionKey).toList()
+          ..sort();
+    return [
+      for (final key in keys)
+        Fragment(
+          key: englishCatalog.messages.containsKey('note.${turnNoteName(key)}')
+              ? 'note.${turnNoteName(key)}'
+              : 'gap.generic',
+          kind: ClaimKind.limitation,
+          taskId: key,
+        ),
+    ];
+  }
+
+  Fragment _unsupported(String taskId) => Fragment(
+    key: 'gap.unsupported_finding',
+    kind: ClaimKind.limitation,
+    taskId: taskId,
+    args: {'task': taskId},
+  );
+
+  bool _tooLong(List<Fragment> fragments, MessageCatalog catalog) {
+    var length = 0;
+    for (final fragment in fragments) {
+      length += catalog.render(fragment.key, fragment.args).length + 1;
+    }
+    return length - 1 > maxLength || fragments.length > maxClaims;
+  }
+
+  Draft _write(
+    List<Fragment> fragments,
+    MessageCatalog catalog,
+    ({String language, bool fellBack}) language,
+  ) {
+    final text = StringBuffer();
+    final claims = <DraftClaim>[];
+    for (final fragment in fragments) {
+      if (text.isNotEmpty) text.write('\n');
+      final start = text.length;
+      text.write(catalog.render(fragment.key, fragment.args));
+      claims.add(
+        DraftClaim(
+          id: 'c${claims.length + 1}',
+          kind: fragment.kind,
+          start: start,
+          end: text.length,
+          taskIds: [fragment.taskId],
+          citations: fragment.citations,
+          values: fragment.values,
+        ),
+      );
+    }
+    return Draft(
+      text: text.toString(),
+      language: language.language,
+      templateVersion: templateVersion,
+      claims: claims,
+      languageFallback: language.fellBack,
+      reviewed: catalog.reviewed,
+    );
+  }
+}

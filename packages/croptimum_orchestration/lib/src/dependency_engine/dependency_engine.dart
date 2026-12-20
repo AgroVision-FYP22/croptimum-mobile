@@ -476,13 +476,6 @@ class BlockedTask {
   final bool settled;
 }
 
-class SettledGap {
-  const SettledGap({required this.taskId, required this.reason});
-
-  final String taskId;
-  final String reason;
-}
-
 class CorrectionImpact {
   CorrectionImpact({
     required Set<String> affectedTaskIds,

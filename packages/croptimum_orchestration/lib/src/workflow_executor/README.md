@@ -4,6 +4,8 @@ The Executor owns the state and scheduling of Mobile and Hybrid turns. It decide
 
 `WorkflowExecutor` advances a validated plan, asks injected placement and input-resolution ports for per-task execution details, claims attempts through `WorkflowStateStore`, dispatches through `TaskRunner`, validates response correlation/types/reads, and commits accepted results. The store interface is a contract so the Blackboard package can implement transactions without depending on orchestration. An injected `WorkflowFinalizer` combines synthesis and Judge behavior; the Executor commits `PASS` and `ABSTAIN`, and turns bounded `REVISE` decisions into targeted revision runs. When no finalizer is wired, the Executor reports `readyToFinalize`; the app should not present this as a completed user answer.
 
+The `TaskRunner`, `WorkflowFinalizer`, `FinalizationProposal` and `SettledGap` declarations live in `croptimum_contracts`, so agent packages implement them without importing orchestration. See [ADR 0006](../../../../../docs/decisions/0006-workflow-ports-in-contracts.md).
+
 ## Run the validated graph
 
 1. Attach synthesis and Judge stages in code. Use the Dependency Engine for the ready set, blocked prerequisites and remaining graph. Collect Registry options, the current resource snapshot, available execution lanes and remaining budgets for the Placement Policy.

@@ -24,7 +24,7 @@ The two sides serve different needs. ADR 0003 defines strict, JSON-versioned con
 
 ## Not yet implemented (known gaps)
 
-- **No adapter from `TaskRunner` to `AgentWorker`.** The Executor calls its own `TaskRunner` port. Nothing yet turns a `TaskInvocation` into a wire `TaskRequest` for a registered worker and the `TaskResult` back into a `TaskOutcome`. Until it exists, the disease and pest workers are not driven by the Executor. This adapter is the next step and belongs in the app composition root or `croptimum_agent_runtime`.
+- The Executor uses the `TaskRunner` port in shared contracts. Weather implements this port and Pest uses a direct adapter. An adapter from `TaskInvocation` to the wire `TaskRequest` and back from `TaskResult` to `TaskOutcome` is still needed for `AgentWorker` implementations such as Disease. See [ADR 0006](0006-workflow-ports-in-contracts.md).
 - **Two placement layers.** The Executor does not call the plan-level `PlacementPolicy`, `PlacementTelemetry` or `RecordingPlacementPolicy`. The Dependency Engine does not yet implement `TaskGraphView`.
 - Main's decision log records (`mode_decision`, `placement_decision`, `task_outcome`) are not written by the Executor.
 

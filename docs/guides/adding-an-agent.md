@@ -1,0 +1,57 @@
+# Adding an agent
+
+An agent joins the workflow through **one registration**. Everything else (the Planner's list of operations, plan validation, placement, routing, storage, the wording of the answer and the Judge's checks) is derived from it. If your agent is in `defaultRegistrations()`, it is everywhere. If it is not, it is nowhere.
+
+Two agents are done this way and are the examples to copy: **weather** (`packages/croptimum_agents/lib/src/weather/`) and **pest** (`.../pest/`). Pest is the more useful one: the existing agent was left alone and an adapter converts its results.
+
+## What a registration holds
+
+| Part | What it is | Who uses it | Weather | Pest |
+|---|---|---|---|---|
+| `specs` | The operations, with typed inputs and an output type | Planner, plan validation | `weatherForecastSpec` | `pestIdentifySpec`, `pestLookupSpec` |
+| `descriptors` | The concrete implementations (site, privacy classes, assets) | Placement | `weatherForecastDescriptor()` | one per operation |
+| `estimate` | A fixed starting cost (latency, bytes, memory, quality loss) | Placement | about 1 s, 5 KB, 8 MB | identify 800 ms, 150 MB; lookup 50 ms, 2 MB |
+| `runner` | A `TaskRunner` that handles every operation in `specs` | Executor, through the router | `WeatherForecastWorker` | `PestTaskRunner` over `PestAgent` |
+| `codecs` | One `ValueCodec` per result type | Durable store | `weatherValueCodecs` | `PestFindingCodec` |
+| `renderers` | Wording for each result type | Synthesizer | `WeatherFindingRenderer` | `PestFindingRenderer` |
+| `payloadViews` | How the Judge reads each result type | Judge | `WeatherPayloadView` | `PestPayloadView` |
+| `roster` | Name, description and keywords in `en`, `si`, `ta` | Menus, and the keyword fallback | yes | yes |
+
+## Steps
+
+1. **Define the operation.** An `OperationSpec` with named, typed input ports. Mark a port optional only if the agent works without it. Give a port a `privacyClass` (`location`, `photo`) when its value is sensitive. Operation IDs are `agent.operation` and must be unique across all agents.
+2. **Write the runner.** Implement `TaskRunner`. Rules that the kit checks:
+   - **Never throw for a bad request.** Return a failed result with a `TaskFailureCode`. Retryable codes are for problems that may go away (`unavailable`, `timeout`, `network`, `rateLimited`).
+   - **Echo the request's correlation and reads.**
+   - **`outputDigest` is the canonical digest of the payload** (`canonicalDigest`). It accepts integers and text, so carry fractions as whole units or as text.
+   - **Evidence freshness is computed with `FreshnessPolicy`**, never typed in by hand. A missing issue time is `unknown`.
+   - **A missing value stays missing.** Never use zero for "not reported". A partial result must name its gaps.
+   - Use no language model after planning.
+3. **Convert, don't rewrite.** If an agent already has its own result type, keep it and convert in the runner (as `PestTaskRunner` does). Map each status to `succeeded`, `partial` (with a gap) or `failed` (with a code).
+4. **Add a codec.** The durable store refuses a result type that has no codec, before anything changes. A codec's `encode` should give a form the canonical digest accepts.
+5. **Add wording.** Write a `FindingRenderer` that returns fragments, and add the messages to **all three** catalogs in `lib/src/synthesis/catalog_*.dart`. A fact cites evidence and binds its numbers (`BoundValue`); a source needs a caveat line that states its age or limits; anything missing is a limitation line.
+6. **Add a Judge view.** A `PayloadView` that returns the exact whole-number value of each field a claim binds, and its unit.
+7. **Register it.** Write `yourRegistration(...)` and add it to `defaultRegistrations()`. That is the only list.
+8. **Run the kit.**
+
+## The conformance kit
+
+```dart
+runRegistrationConformance(
+  yourRegistration(...),
+  alongside: otherRegistrations,   // proves no operation is claimed twice
+  sampleRequest: aGoodRequest,
+  badRequest: aBadRequest,
+  samplePayload: whatAGoodRequestReturns,
+);
+```
+
+It lives in `packages/croptimum_agents/test/support/conformance.dart`. It checks that operation IDs are unique, the roster is complete in three languages, every estimate is valid, each output type has a codec that round-trips, every view reads the sample, every message exists in all languages with the same placeholders, every number the renderer binds is found by the view, a bad request fails without throwing, and a good request has the right digest and honest freshness. Run it once per operation shape (pest runs it for identify and for lookup).
+
+## Things that catch people out
+
+- **A partial result does not unblock a task that needs it.** Only a complete result lets a consumer run. Use partial for "useful, but something is missing".
+- **Evidence IDs repeat across tasks** (`E1` is in every result). The Judge finds evidence through the claim's task.
+- **Sinhala and Tamil wording is a draft** until a native speaker reviews it. Mark new text for review.
+- **Pesticide and dosage text is not allowed yet.** No template may produce it until the Judge has rules for it.
+- **The keyword fallback matches roster keywords** when the Planner cannot be used, so choose keywords a farmer would write.
