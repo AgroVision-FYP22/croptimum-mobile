@@ -7,9 +7,6 @@ import 'soil_finding.dart';
 import 'soil_payload_view.dart';
 import 'soil_rules.dart';
 
-/// How many schedule labels an ambiguous answer lists.
-const soilMaxListedChoices = 6;
-
 /// Words a soil result.
 ///
 /// - A fertilizer schedule is a fact that cites the table it was copied from;
@@ -490,6 +487,7 @@ final class _Render {
     if (!levels.contains(ph)) {
       _caveat(levels.length == 2 ? 'soil.lime_between' : 'soil.lime_edge', id);
     }
+    _caveat('soil.lime_caveat', id);
   }
 
   // Passages -----------------------------------------------------------------

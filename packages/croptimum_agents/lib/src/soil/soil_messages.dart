@@ -78,12 +78,16 @@ const soilMessagesEn = <String, String>{
       'so your soil is above that range.',
   'soil.user_test': 'This uses the soil test result you gave.',
   'soil.lime_rows':
-      'Lime table, starting from pH {ph} (kg per hectare): {rates}.',
+      'Agricultural lime to raise the top 15 cm to about pH 6.5, from pH '
+      '{ph} (kg per hectare): {rates}.',
   'soil.lime_between':
       'Your pH falls between two rows of the table; no amount in between is '
       'worked out.',
   'soil.lime_edge':
       'Your pH is beyond the end of the table; the nearest row is shown.',
+  'soil.lime_caveat':
+      'This lime table is an international FAO example, not tested on Sri '
+      'Lankan soils. Split large amounts over more than one season.',
   'soil.passage': '{heading}: {text}',
   'soil.source': 'Source: {title} ({date}).',
   'soil.source_confirm':

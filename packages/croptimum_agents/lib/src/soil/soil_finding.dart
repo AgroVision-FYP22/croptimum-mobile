@@ -9,6 +9,9 @@ const soilProfileOperation = OperationId('soil.profile');
 const soilTestOperation = OperationId('soil.test');
 const soilGuidanceOperation = OperationId('soil.guidance');
 
+/// How many schedule labels an ambiguous answer lists.
+const soilMaxListedChoices = 6;
+
 /// Gap reasons, so wording and Judge rules can match on them.
 const gapSoilScheduleAmbiguous = 'soil.schedule_ambiguous';
 const gapSoilNoSchedule = 'soil.no_schedule';

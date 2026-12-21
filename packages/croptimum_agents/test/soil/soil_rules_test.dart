@@ -135,6 +135,52 @@ void main() {
     });
   });
 
+  group('choice labels', () {
+    test('plain labels when they already differ', () {
+      expect(
+        choiceLabels(paddySchedules, {
+          ScheduleDimension.zone,
+          ScheduleDimension.water,
+        }),
+        [
+          'Paddy, wet, irrigated',
+          'Paddy, wet, rainfed',
+          'Paddy, intermediate/dry, irrigated',
+          'Paddy, intermediate/dry, rainfed',
+        ],
+      );
+    });
+
+    test('adds what tells same-named tables apart', () {
+      final tables = [
+        for (final age in [30, 35, 40]) _aged('Dry, irrigated', age),
+      ];
+
+      expect(choiceLabels(tables, {ScheduleDimension.varietyAge}), [
+        'Dry, irrigated, 3 month varieties',
+        'Dry, irrigated, 3.5 month varieties',
+        'Dry, irrigated, 4 month varieties',
+      ]);
+    });
+
+    test('too many detailed labels fall back to each plain label once', () {
+      final tables = [
+        for (final label in [
+          'Dry, irrigated',
+          'Wet, irrigated',
+          'Wet, rainfed',
+        ])
+          for (final age in [30, 35, 40]) _aged(label, age),
+      ];
+
+      expect(choiceLabels(tables, {ScheduleDimension.varietyAge}), [
+        'Dry, irrigated',
+        'Wet, irrigated',
+        'Wet, rainfed',
+      ]);
+    });
+  });
+
   group('lime rows', () {
     final table = limeTable();
     List<(int, LimeTexture)> rows(int ph, {LimeTexture? texture}) => [
@@ -180,3 +226,13 @@ void main() {
 }
 
 typedef SelectedIds = List<FertilizerSchedule>;
+
+FertilizerSchedule _aged(String label, int age) => FertilizerSchedule(
+  scheduleId: '$label-$age',
+  label: label,
+  unit: ScheduleUnit.kgPerHectare,
+  source: paddySource,
+  locator: 'x',
+  conditions: ScheduleConditions(varietyAgeTenthsMonths: age),
+  stages: okraSchedule.stages,
+);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import '../pest/pest_finding.dart' show questionValueType;
+import '../synthesis/value_format.dart';
 import 'soil_finding.dart';
 import 'soil_rules.dart';
 
@@ -222,7 +223,7 @@ class SoilTaskRunner implements TaskRunner {
       SoilFinding(
         kind: SoilFindingKind.fertilizer,
         cropName: crop.displayName,
-        choices: [for (final s in matches) s.label],
+        choices: choiceLabels(matches, differing),
         needs: [for (final d in differing) ScheduleNeed.values[d.index]],
         sources: evidence.notes,
       ),
@@ -570,6 +571,46 @@ class SoilTaskRunner implements TaskRunner {
     producedAt: _clock().toUtc(),
     implementationVersion: soilImplementationVersion,
   );
+}
+
+/// How the answer names the tables a farmer can pick from.
+///
+/// Table labels name the zone and water, but not always what else tells two
+/// tables apart, so the differing conditions are added. When that makes more
+/// labels than an answer lists, the plain labels are listed once each and the
+/// answer asks for the rest.
+List<String> choiceLabels(
+  List<FertilizerSchedule> schedules,
+  Set<ScheduleDimension> differing,
+) {
+  List<String> unique(Iterable<String> labels) => labels.toSet().toList();
+  final plain = unique(schedules.map((s) => s.label));
+  if (plain.length == schedules.length) return plain;
+  final detailed = unique([
+    for (final s in schedules) _detailedLabel(s, differing),
+  ]);
+  return detailed.length <= soilMaxListedChoices ? detailed : plain;
+}
+
+String _detailedLabel(FertilizerSchedule s, Set<ScheduleDimension> differing) {
+  final c = s.conditions;
+  final age = c.varietyAgeTenthsMonths;
+  final habit = c.growthHabit;
+  final cropping = c.cropping;
+  return [
+    s.label,
+    if (differing.contains(ScheduleDimension.varietyAge) && age != null)
+      '${formatTenths(age)} month varieties',
+    if (differing.contains(ScheduleDimension.growthHabit) && habit != null)
+      habit == GrowthHabit.pole ? 'pole type' : 'bush type',
+    if (differing.contains(ScheduleDimension.cropping) && cropping != null)
+      cropping == CroppingSystem.upland ? 'upland' : 'rice-based land',
+    if (differing.contains(ScheduleDimension.district))
+      if (c.districts case final districts?)
+        'for ${districts.join(', ')}'
+      else if (c.excludedDistricts case final excluded?)
+        'outside ${excluded.join(', ')}',
+  ].join(', ');
 }
 
 /// Shortens a passage to [soilMaxPassageLength] at a word boundary.
