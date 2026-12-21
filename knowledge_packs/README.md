@@ -41,6 +41,36 @@ Some cultural control passages still mention reducing insect vectors with insect
 
 **Coverage is thin in places.** In the August 2026 snapshot, five diseases that the classifier can name have no passages at all, because there is no Department of Agriculture page for them: tomato bacterial spot, leaf mould, mosaic virus and spider mites, and capsicum bacterial spot. Among the others, most have symptoms and cultural control, but only a few have conditions or prevention text.
 
+## Soil packs
+
+**Implemented:** both build tools, schemas and tests. **Planned:** signing and over-the-air updates. Decision record: [ADR 0007](../docs/decisions/0007-offline-soil-agent.md).
+
+| Pack | Built by | Holds | Size (Dec 2026 inputs) |
+|---|---|---|---|
+| `soil_knowledge.sqlite` | `tools/build_soil_knowledge_pack.py` | Fertilizer schedules for 22 crops (37 tables), crop pH ranges, the FAO lime table, 682 knowledge-base passages with an FTS5 index | 1.1 MB |
+| `soil_map.sqlite` | `tools/build_soil_map_pack.py` | 61,213 grid cells of about 1 km (9 properties × 5 depths as scaled integers) and the 48 agro-ecological regions | 8.1 MB, 2.3 MB gzipped |
+
+**Inputs**, from `product-agrovision/agentic-engine`:
+
+- `src/agents/workers/soil_agent/data/knowledge_base/`: the curated soil knowledge base (DOA pages transcribed as Markdown).
+- `.local-soil-data/<property>/SL1..SL5.tif` and `.local-soil-data/sri_lanka_agro_eco_wgs84.geojson`: the national soil rasters and the zone map.
+
+**How amounts get in.** [sources/soil/fertilizer_tables.json](sources/soil/fertilizer_tables.json) says what each fertilizer table means: crops, zone, water regime, district, growth habit, unit and layout. It holds no amounts. The build copies each amount from its table cell and fails on a cell that is neither a number nor a "not applied" mark, on a footnote mark the selection does not explain, on a column in the wrong unit, and on a blank cell unless the selection says the blank is unknown. Crop pH ranges are read from a quote that must appear word for word in the page.
+
+**What is left out of passages:** the fertilizer schedule sections of crop pages and the paddy matrix (served as schedules instead), every table, and sections marked unverified or "do not use".
+
+**Build commands**, run from `tools/` (macOS or Linux shown; the map tool needs `requirements-map.txt`):
+
+```bash
+python build_soil_knowledge_pack.py --kb ../sources/soil/inputs/knowledge_base --selection ../sources/soil/fertilizer_tables.json --sources ../sources/soil/sources.json --out-dir ../build/soil --pack-version 0.1.0 --created-at 2026-12-22T00:00:00Z --source-commit <commit>
+```
+
+```bash
+python build_soil_map_pack.py --rasters ../sources/soil/inputs/rasters --zones ../sources/soil/inputs/rasters/sri_lanka_agro_eco_wgs84.geojson --sources ../sources/soil/sources.json --out-dir ../build/soil_map --pack-version 0.1.0 --created-at 2026-12-22T00:00:00Z
+```
+
+Rights for the DOA text and the soil database are unconfirmed, as for the disease pack: the inputs and packs stay out of git.
+
 ## Pest pack
 
 The [Pest Agent pack](pest/README.md) contains its Markdown profiles, class catalog and complete read-only SQLite snapshot for Android.
