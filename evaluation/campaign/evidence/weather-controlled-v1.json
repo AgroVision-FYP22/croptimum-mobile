@@ -1,0 +1,29 @@
+{
+  "schema": "croptimum.evidence/1",
+  "id": "weather-controlled",
+  "version": "weather-controlled-v1",
+  "description": "Pinned weather provider responses so live provider availability cannot change the controlled comparison. Synthetic values, not real observations. Each response is the single forecast day returned for the question's target date, in the Open-Meteo daily shape the Weather specialist parses.",
+  "synthetic": true,
+  "responses": {
+    "dev-e2e-1": {
+      "provider": "controlled-fixture",
+      "retrievedAt": "2026-01-01T00:00:00Z",
+      "location": "synthetic-field-A",
+      "daily": {
+        "rainMm": 12.0,
+        "maxTempC": 29.0,
+        "minTempC": 22.0
+      }
+    },
+    "heldout-e2e-1": {
+      "provider": "controlled-fixture",
+      "retrievedAt": "2026-01-01T00:00:00Z",
+      "location": "synthetic-field-B",
+      "daily": {
+        "rainMm": 4.0,
+        "maxTempC": 31.0,
+        "minTempC": 23.0
+      }
+    }
+  }
+}

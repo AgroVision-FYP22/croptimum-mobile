@@ -47,6 +47,7 @@ class LocalSlmPlanner implements Planner {
     final modelRequest = SlmRequest(
       role: SlmRole.planner,
       instructions: prompt.instructions,
+      fixedInstructionPrefix: PlannerPromptBuilder.fixedInstructions,
       input: prompt.input,
       maxOutputTokens: maxOutputTokens,
       outputConstraint: 'json',

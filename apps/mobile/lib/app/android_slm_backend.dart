@@ -17,9 +17,15 @@ final class AndroidSlmBackend implements SlmBackend {
   @override
   int get contextTokens => 2048;
 
+  /// [residency] loads the shared multi-sequence context used by role KV
+  /// residency; the default keeps the single-sequence production context.
   @override
-  Future<void> load(SlmCancellation cancellation) =>
-      _invoke<void>('load', cancellation);
+  Future<void> load(SlmCancellation cancellation, {bool residency = false}) =>
+      _invoke<void>(
+        'load',
+        cancellation,
+        residency ? const {'residency': true} : null,
+      );
 
   @override
   Future<SlmPreparedPrompt> prepare(
@@ -30,7 +36,28 @@ final class AndroidSlmBackend implements SlmBackend {
       'instructions': utf8.encode(request.instructions),
       'input': utf8.encode(request.input),
     });
-    return SlmPreparedPrompt(tokens!);
+    final fixed = request.fixedInstructionPrefix;
+    if (fixed == null ||
+        fixed.isEmpty ||
+        !request.instructions.startsWith(fixed)) {
+      return SlmPreparedPrompt(tokens!);
+    }
+    Future<Int32List> boundary(String suffix) async =>
+        (await _invoke<Int32List>('prepare', cancellation, {
+          'instructions': utf8.encode('$fixed$suffix'),
+          'input': utf8.encode('""'),
+        }))!;
+    final first = await boundary('A');
+    final second = await boundary('Z');
+    var common = 0;
+    while (common < tokens!.length - 1 &&
+        common < first.length &&
+        common < second.length &&
+        tokens[common] == first[common] &&
+        tokens[common] == second[common]) {
+      common++;
+    }
+    return SlmPreparedPrompt(tokens, fixedPrefixTokens: tokens.take(common));
   }
 
   @override
@@ -38,7 +65,18 @@ final class AndroidSlmBackend implements SlmBackend {
     SlmRequest request,
     SlmPreparedPrompt prompt,
     SlmCancellation cancellation,
-  ) async {
+  ) => generateAt(request, prompt, cancellation);
+
+  /// Generate along an explicit cache [path] (`prefill`, `restore` or
+  /// `resident`). Without a path the original checkpoint behaviour applies.
+  /// [persist] lets a `prefill` call also create the role's disk checkpoint.
+  Future<SlmGeneration> generateAt(
+    SlmRequest request,
+    SlmPreparedPrompt prompt,
+    SlmCancellation cancellation, {
+    String? path,
+    bool persist = false,
+  }) async {
     final constraint = request.outputConstraint;
     if (constraint != null && constraint != 'json') {
       throw UnsupportedError('Unsupported local output constraint.');
@@ -50,8 +88,14 @@ final class AndroidSlmBackend implements SlmBackend {
         'tokens': Int32List.fromList(prompt.tokenIds),
         'limit': request.maxOutputTokens,
         'json': constraint == 'json',
+        if (prompt.fixedPrefixTokens.isNotEmpty) ...{
+          'role': request.role.name,
+          'fixedPrefix': Int32List.fromList(prompt.fixedPrefixTokens),
+        },
         if (request.outputGrammar case final grammar?)
           'grammar': utf8.encode(grammar),
+        if (path != null) 'path': path,
+        if (path != null && persist) 'persist': true,
       },
     ))!;
     final output = utf8.decode(response['output'] as Uint8List);
@@ -60,6 +104,11 @@ final class AndroidSlmBackend implements SlmBackend {
       logTurnTiming('nativeGeneration', {
         'samplingUs': metrics[4],
         'tokenDecodeUs': metrics[5],
+      });
+      logTurnTiming('checkpoint', {
+        'path': response['cachePath'],
+        'reusedTokens': response['reusedTokens'],
+        'elapsedUs': response['cacheUs'],
       });
     }
     if (output.isNotEmpty && !cancellation.isCancelled) {
@@ -73,6 +122,11 @@ final class AndroidSlmBackend implements SlmBackend {
       timeToFirstToken: metrics[3] < 0
           ? null
           : Duration(microseconds: metrics[3]),
+      checkpointPath: response['cachePath'] as String?,
+      checkpointTime: response['cacheUs'] == null
+          ? null
+          : Duration(microseconds: response['cacheUs'] as int),
+      reusedPromptTokens: response['reusedTokens'] as int?,
     );
   }
 

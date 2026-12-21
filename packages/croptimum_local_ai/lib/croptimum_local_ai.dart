@@ -13,7 +13,11 @@ export 'package:croptimum_contracts/croptimum_contracts.dart'
         SlmRole,
         SlmSuccess;
 
+export 'src/kv_cache/kv_events.dart';
+export 'src/kv_cache/kv_ledger.dart';
+export 'src/kv_cache/role_kv_controller.dart';
 export 'src/kv_cache/role_kv_policy.dart';
+export 'src/kv_cache/role_residency_backend.dart';
 export 'src/slm/local_slm_host.dart';
 export 'src/slm/model_residency_policy.dart';
 export 'src/slm/slm_backend.dart';

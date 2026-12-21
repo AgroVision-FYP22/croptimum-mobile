@@ -1,0 +1,540 @@
+{
+  "schema": "croptimum.workload/1",
+  "id": "kv-roles-dev",
+  "version": "1.0.0",
+  "split": "dev",
+  "frozen": false,
+  "synthetic": true,
+  "shareable": true,
+  "notes": "Synthetic, shareable inputs only. Role fixtures (fixture ids) are defined in the app's research harness; their source hash is recorded as build.fixtureSourceSha256. Expected-answer fields are pending independent review.",
+  "scenarios": [
+    {
+      "id": "repeated_same_role",
+      "description": "Same role called repeatedly; isolates reuse of one prefix.",
+      "memoryCondition": "normal",
+      "traces": [
+        {
+          "traceId": "dev-repeat-1",
+          "calls": [
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            }
+          ]
+        },
+        {
+          "traceId": "dev-repeat-2",
+          "calls": [
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "role_switch",
+      "description": "Cyclic role switching; stresses residency of several prefixes.",
+      "memoryCondition": "normal",
+      "traces": [
+        {
+          "traceId": "dev-switch-1",
+          "calls": [
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            }
+          ]
+        },
+        {
+          "traceId": "dev-switch-2",
+          "calls": [
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skewed_demand",
+      "description": "Planner-heavy demand with occasional other roles (explicit seeded sequence).",
+      "memoryCondition": "normal",
+      "traces": [
+        {
+          "traceId": "dev-skew-1",
+          "calls": [
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unpredictable_demand",
+      "description": "Seeded random role sequence.",
+      "memoryCondition": "normal",
+      "traces": [
+        {
+          "traceId": "dev-random-1",
+          "calls": [
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "memory_low",
+      "description": "Role switching under a low reported-memory condition.",
+      "memoryCondition": "low",
+      "requires": [
+        "injectedMemoryCondition"
+      ],
+      "traces": [
+        {
+          "traceId": "dev-low-1",
+          "calls": [
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "memory_unknown",
+      "description": "Role switching when the resource monitor reports unknown memory.",
+      "memoryCondition": "unknown",
+      "requires": [
+        "injectedMemoryCondition"
+      ],
+      "traces": [
+        {
+          "traceId": "dev-unknown-1",
+          "calls": [
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end_to_end_weather",
+      "description": "Assistant turn through Planner, Weather specialist (controlled evidence), Synthesizer and Judge.",
+      "memoryCondition": "normal",
+      "requires": [
+        "controlledWeatherEvidence",
+        "assistantWorkflow"
+      ],
+      "evidenceVersion": "weather-controlled-v1",
+      "traces": [
+        {
+          "traceId": "dev-e2e-1",
+          "workflow": {
+            "question": "Will it rain on my tomato field tomorrow, and should I spray?",
+            "expected": {
+              "operations": [
+                "weather_forecast"
+              ],
+              "keyFacts": [
+                "rain expected tomorrow"
+              ],
+              "numbers": [
+                {
+                  "value": 12,
+                  "unit": "mm",
+                  "what": "rain tomorrow"
+                },
+                {
+                  "value": 29,
+                  "unit": "\u00b0C",
+                  "what": "maximum temperature"
+                },
+                {
+                  "value": 22,
+                  "unit": "\u00b0C",
+                  "what": "minimum temperature"
+                }
+              ],
+              "limitations": [
+                "forecast only; no soil moisture or pest diagnosis was supplied"
+              ],
+              "review": {
+                "status": "pending_independent_review"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "memory_intensive_specialist",
+      "description": "A memory-intensive specialist operation concurrent with SLM roles.",
+      "memoryCondition": "normal",
+      "requires": [
+        "memoryIntensiveSpecialist"
+      ],
+      "traces": [
+        {
+          "traceId": "dev-heavy-1",
+          "calls": [
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            },
+            {
+              "role": "planner",
+              "fixture": "planner-fixed-v1"
+            },
+            {
+              "role": "synthesizer",
+              "fixture": "synthesizer-fixed-v1"
+            },
+            {
+              "role": "judge",
+              "fixture": "judge-fixed-v1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

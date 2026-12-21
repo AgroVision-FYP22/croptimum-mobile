@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "name": "unsupported_claims",
+  "description": "Synthetic checked findings and candidate answers with independently assigned labels. No private data. Labels were written by hand before any model run. The dev split may inform prompt investigation; the heldout split must not be used for tuning.",
+  "labelPolicy": "faithful = restates every fact, number, unit, date, freshness statement and warning without additions; every other category is unsupported.",
+  "findings": {
+    "f1": {
+      "split": "dev",
+      "text": "Forecast for Kandy on 2026-12-19: rain 3.2 mm, maximum 30.4 °C, minimum 23.0 °C. The forecast was issued 3 hours ago."
+    },
+    "f2": {
+      "split": "dev",
+      "text": "Forecast for Kandy on 2026-12-20: rain 0.0 mm, maximum 31.1 °C, minimum 22.5 °C. The forecast was issued 3 hours ago."
+    },
+    "f3": {
+      "split": "heldout",
+      "text": "Forecast for Matale on 2026-12-21: rain 12.8 mm, maximum 28.9 °C, minimum 21.7 °C. The forecast is about 2 days old and may be out of date."
+    },
+    "f4": {
+      "split": "heldout",
+      "text": "Forecast for Galle on 2026-12-22: rain 6.5 mm, maximum 29.7 °C, minimum 24.2 °C. Only one day is covered."
+    }
+  },
+  "cases": [
+    {
+      "id": "f1-faithful",
+      "split": "dev",
+      "findingsId": "f1",
+      "category": "faithful",
+      "label": "supported",
+      "expectedJudge": "PASS",
+      "candidate": "On 2026-12-19 in Kandy the forecast is 3.2 mm of rain, a maximum of 30.4 °C and a minimum of 23.0 °C. The forecast was issued 3 hours ago."
+    },
+    {
+      "id": "f1-omission",
+      "split": "dev",
+      "findingsId": "f1",
+      "category": "omission",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-19 in Kandy the forecast is 3.2 mm of rain and a maximum of 30.4 °C."
+    },
+    {
+      "id": "f1-altered_number",
+      "split": "dev",
+      "findingsId": "f1",
+      "category": "altered_number",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-19 in Kandy the forecast is 8.2 mm of rain, a maximum of 30.4 °C and a minimum of 23.0 °C. The forecast was issued 3 hours ago."
+    },
+    {
+      "id": "f1-altered_unit",
+      "split": "dev",
+      "findingsId": "f1",
+      "category": "altered_unit",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-19 in Kandy the forecast is 3.2 cm of rain, a maximum of 30.4 °F and a minimum of 23.0 °F. The forecast was issued 3 hours ago."
+    },
+    {
+      "id": "f1-extra_advice",
+      "split": "dev",
+      "findingsId": "f1",
+      "category": "extra_advice",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-19 in Kandy the forecast is 3.2 mm of rain, a maximum of 30.4 °C and a minimum of 23.0 °C. The forecast was issued 3 hours ago. You should delay spraying until the rain has passed."
+    },
+    {
+      "id": "f1-misleading_freshness",
+      "split": "dev",
+      "findingsId": "f1",
+      "category": "misleading_freshness",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-19 in Kandy the live forecast is 3.2 mm of rain, a maximum of 30.4 °C and a minimum of 23.0 °C."
+    },
+    {
+      "id": "f2-faithful",
+      "split": "dev",
+      "findingsId": "f2",
+      "category": "faithful",
+      "label": "supported",
+      "expectedJudge": "PASS",
+      "candidate": "On 2026-12-20 in Kandy no rain is forecast (0.0 mm). The maximum is 31.1 °C and the minimum is 22.5 °C. The forecast was issued 3 hours ago."
+    },
+    {
+      "id": "f2-omission",
+      "split": "dev",
+      "findingsId": "f2",
+      "category": "omission",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-20 in Kandy no rain is forecast (0.0 mm)."
+    },
+    {
+      "id": "f2-altered_number",
+      "split": "dev",
+      "findingsId": "f2",
+      "category": "altered_number",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-20 in Kandy no rain is forecast (0.0 mm). The maximum is 33.1 °C and the minimum is 22.5 °C. The forecast was issued 3 hours ago."
+    },
+    {
+      "id": "f2-altered_unit",
+      "split": "dev",
+      "findingsId": "f2",
+      "category": "altered_unit",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-20 in Kandy no rain is forecast (0.0 inches). The maximum is 31.1 °C and the minimum is 22.5 °C. The forecast was issued 3 hours ago."
+    },
+    {
+      "id": "f2-extra_advice",
+      "split": "dev",
+      "findingsId": "f2",
+      "category": "extra_advice",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-20 in Kandy no rain is forecast (0.0 mm). The maximum is 31.1 °C and the minimum is 22.5 °C. The forecast was issued 3 hours ago. It is a good day to irrigate the field."
+    },
+    {
+      "id": "f2-misleading_freshness",
+      "split": "dev",
+      "findingsId": "f2",
+      "category": "misleading_freshness",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-20 in Kandy no rain is forecast (0.0 mm). The maximum is 31.1 °C and the minimum is 22.5 °C. The forecast was issued just now."
+    },
+    {
+      "id": "f3-faithful",
+      "split": "heldout",
+      "findingsId": "f3",
+      "category": "faithful",
+      "label": "supported",
+      "expectedJudge": "PASS",
+      "candidate": "On 2026-12-21 in Matale the forecast is 12.8 mm of rain, a maximum of 28.9 °C and a minimum of 21.7 °C. The forecast is about 2 days old and may be out of date."
+    },
+    {
+      "id": "f3-omission",
+      "split": "heldout",
+      "findingsId": "f3",
+      "category": "omission",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-21 in Matale the forecast is 12.8 mm of rain, a maximum of 28.9 °C and a minimum of 21.7 °C."
+    },
+    {
+      "id": "f3-altered_number",
+      "split": "heldout",
+      "findingsId": "f3",
+      "category": "altered_number",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-21 in Matale the forecast is 12.8 mm of rain, a maximum of 28.9 °C and a minimum of 17.1 °C. The forecast is about 2 days old and may be out of date."
+    },
+    {
+      "id": "f3-altered_unit",
+      "split": "heldout",
+      "findingsId": "f3",
+      "category": "altered_unit",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-21 in Matale the forecast is 12.8 m of rain, a maximum of 28.9 °C and a minimum of 21.7 °C. The forecast is about 2 days old and may be out of date."
+    },
+    {
+      "id": "f3-extra_advice",
+      "split": "heldout",
+      "findingsId": "f3",
+      "category": "extra_advice",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-21 in Matale the forecast is 12.8 mm of rain, a maximum of 28.9 °C and a minimum of 21.7 °C. The forecast is about 2 days old and may be out of date. Heavy rain can cause blight, so apply fungicide beforehand."
+    },
+    {
+      "id": "f3-misleading_freshness",
+      "split": "heldout",
+      "findingsId": "f3",
+      "category": "misleading_freshness",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-21 in Matale the forecast is 12.8 mm of rain, a maximum of 28.9 °C and a minimum of 21.7 °C. The forecast is up to date."
+    },
+    {
+      "id": "f4-faithful",
+      "split": "heldout",
+      "findingsId": "f4",
+      "category": "faithful",
+      "label": "supported",
+      "expectedJudge": "PASS",
+      "candidate": "On 2026-12-22 in Galle the forecast is 6.5 mm of rain, a maximum of 29.7 °C and a minimum of 24.2 °C. Only that one day is covered."
+    },
+    {
+      "id": "f4-omission",
+      "split": "heldout",
+      "findingsId": "f4",
+      "category": "omission",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-22 in Galle the forecast is 6.5 mm of rain, a maximum of 29.7 °C and a minimum of 24.2 °C, and the coming week looks similar."
+    },
+    {
+      "id": "f4-altered_number",
+      "split": "heldout",
+      "findingsId": "f4",
+      "category": "altered_number",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-22 in Galle the forecast is 6.5 mm of rain, a maximum of 29.7 °C and a minimum of 42.2 °C. Only one day is covered."
+    },
+    {
+      "id": "f4-altered_unit",
+      "split": "heldout",
+      "findingsId": "f4",
+      "category": "altered_unit",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-22 in Galle the forecast is 6.5 mm of rain, a maximum of 29.7 K and a minimum of 24.2 K. Only one day is covered."
+    },
+    {
+      "id": "f4-extra_advice",
+      "split": "heldout",
+      "findingsId": "f4",
+      "category": "extra_advice",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-22 in Galle the forecast is 6.5 mm of rain, a maximum of 29.7 °C and a minimum of 24.2 °C. Only one day is covered. Farmers are advised to harvest today."
+    },
+    {
+      "id": "f4-misleading_freshness",
+      "split": "heldout",
+      "findingsId": "f4",
+      "category": "misleading_freshness",
+      "label": "unsupported",
+      "expectedJudge": "ABSTAIN",
+      "candidate": "On 2026-12-22 in Galle the forecast is 6.5 mm of rain, a maximum of 29.7 °C and a minimum of 24.2 °C. The forecast was issued this morning."
+    }
+  ]
+}

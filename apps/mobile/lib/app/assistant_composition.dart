@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../features/pest/android_pest_services.dart';
 import 'android_local_model.dart';
+import 'android_residency_backend.dart';
 import 'android_slm_backend.dart';
 import 'assistant_turn.dart';
 import 'placement_observations.dart';
@@ -55,6 +56,24 @@ List<AgentRegistration> appRegistrations({
   );
 }
 
+/// Debug-only role KV policy selected with
+/// `--dart-define=CROPTIMUM_KV_MODE=<mode>`. Anything else, an unknown name and
+/// every non-debug build keep the unchanged single-sequence production path.
+const _kvModeSetting = String.fromEnvironment('CROPTIMUM_KV_MODE');
+
+KvPolicyMode? resolveDebugKvMode(String name, {required bool debug}) {
+  if (!debug) return null;
+  for (final mode in KvPolicyMode.values) {
+    if (mode.name == name) return mode;
+  }
+  return null;
+}
+
+final class _DebugKvEventSink implements KvEventSink {
+  @override
+  void add(KvEvent event) => debugPrint('KvEvent ${event.toJsonLine()}');
+}
+
 /// Builds the assistant for the running app: the durable store in the app's
 /// documents folder, the phone's location and the device's resource monitor.
 ///
@@ -94,14 +113,7 @@ Future<AssistantTurnService> createAssistantService({
         clock: clock,
       ),
     ),
-    inference: modelPath == null
-        ? null
-        : LocalSlmHost(
-            backend,
-            onBackendError: kDebugMode
-                ? (error, _) => debugPrint('Local Planner runtime: $error')
-                : null,
-          ),
+    inference: modelPath == null ? null : _createHost(backend, monitor),
     localModel: modelPath == null ? null : AndroidLocalModel(modelPath),
     observations: monitor == null
         ? const FixedPlacementObservations()
@@ -114,4 +126,27 @@ Future<AssistantTurnService> createAssistantService({
     ),
     clock: clock,
   );
+}
+
+/// The shared host. A debug-selected KV mode wires the single device resource
+/// monitor into the controller; otherwise the original backend runs unchanged.
+LocalSlmHost _createHost(AndroidSlmBackend backend, ResourceMonitor? monitor) {
+  void Function(Object, StackTrace)? onError = kDebugMode
+      ? (error, _) => debugPrint('Local Planner runtime: $error')
+      : null;
+  final mode = resolveDebugKvMode(_kvModeSetting, debug: kDebugMode);
+  if (mode == null || monitor == null) {
+    return LocalSlmHost(backend, onBackendError: onError);
+  }
+  final residency = AndroidResidencyBackend(
+    inner: backend,
+    persistCheckpoints: mode != KvPolicyMode.fullPrefill,
+  );
+  final controller = RoleKvController(
+    mode: mode,
+    backend: residency,
+    monitor: monitor,
+    sink: _DebugKvEventSink(),
+  )..start();
+  return LocalSlmHost(residency, onBackendError: onError, kv: controller);
 }

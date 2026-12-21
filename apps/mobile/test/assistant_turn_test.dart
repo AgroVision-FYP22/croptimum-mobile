@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_blackboard/croptimum_blackboard.dart';
@@ -81,7 +82,14 @@ void main() {
       'sees every registered operation and the slots, and its plan runs',
       () async {
         final seen = <String>[];
+        final roles = <SlmRole>[];
         final model = scriptedModel((request) {
+          roles.add(request.role);
+          if (request.role == SlmRole.synthesizer) {
+            return (jsonDecode(request.input) as Map)['checkedFindings']
+                as String;
+          }
+          if (request.role == SlmRole.judge) return 'PASS';
           seen.add('${request.instructions}\n${request.input}');
           return weatherPlan;
         });
@@ -94,6 +102,7 @@ void main() {
         expect(answer.status, AssistantStatus.answered, reason: _why(answer));
         expect(answer.planSource, PlanSource.languageModel);
         expect(seen, hasLength(1), reason: 'one planning call');
+        expect(roles, [SlmRole.planner, SlmRole.synthesizer, SlmRole.judge]);
         final prompt = seen.single;
         for (final operation in [
           'weather.forecast',
@@ -118,7 +127,14 @@ void main() {
       ];
       for (final output in outputs) {
         final r = await rig(
-          model: scriptedModel((_) => output),
+          model: scriptedModel(
+            (request) => switch (request.role) {
+              SlmRole.planner => output,
+              SlmRole.synthesizer =>
+                (jsonDecode(request.input) as Map)['checkedFindings'] as String,
+              SlmRole.judge => 'PASS',
+            },
+          ),
           phone: FakePhone(kandy),
         );
         final answer = await r.service.ask(

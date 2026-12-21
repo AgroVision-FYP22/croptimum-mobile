@@ -58,6 +58,74 @@ void main() {
   );
 
   test(
+    'passes only the shared token prefix to checkpoint generation',
+    () async {
+      const fixedRequest = SlmRequest(
+        role: SlmRole.planner,
+        instructions: 'Fixed rules. Dynamic input.',
+        fixedInstructionPrefix: 'Fixed rules. ',
+        input: 'private question',
+        maxOutputTokens: 16,
+      );
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'prepare') {
+          final instructions = utf8.decode(
+            call.arguments['instructions'] as Uint8List,
+          );
+          if (instructions == 'Fixed rules. A') {
+            return Int32List.fromList([1, 2, 3, 8]);
+          }
+          if (instructions == 'Fixed rules. Z') {
+            return Int32List.fromList([1, 2, 3, 9]);
+          }
+          return Int32List.fromList([1, 2, 3, 4, 5]);
+        }
+        if (call.method == 'generate') {
+          expect(call.arguments['role'], 'planner');
+          expect(call.arguments['fixedPrefix'], [1, 2, 3]);
+          return {
+            'output': utf8.encode('ok'),
+            'metrics': Int64List.fromList([1, 2, 3, 4]),
+            'cachePath': 'restored',
+            'cacheUs': 123,
+            'reusedTokens': 3,
+          };
+        }
+        fail('Unexpected call ${call.method}');
+      });
+      final cancellation = SlmCancellation();
+      final prompt = await backend.prepare(fixedRequest, cancellation);
+      expect(prompt.fixedPrefixTokens, [1, 2, 3]);
+      final result = await backend.generate(fixedRequest, prompt, cancellation);
+      expect(result.checkpointPath, 'restored');
+      expect(result.checkpointTime, const Duration(microseconds: 123));
+      expect(result.reusedPromptTokens, 3);
+    },
+  );
+
+  test(
+    'does not cache a prefix that does not match the instructions',
+    () async {
+      var prepareCalls = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'prepare');
+        prepareCalls++;
+        return Int32List.fromList([1, 2, 3]);
+      });
+      const invalid = SlmRequest(
+        role: SlmRole.planner,
+        instructions: 'Actual instructions',
+        fixedInstructionPrefix: 'Different instructions',
+        input: 'question',
+        maxOutputTokens: 4,
+      );
+      final prompt = await backend.prepare(invalid, SlmCancellation());
+      expect(prompt.fixedPrefixTokens, isEmpty);
+      expect(prepareCalls, 1);
+    },
+  );
+
+  test(
     'forwards cancellation and waits for the native request to settle',
     () async {
       final started = Completer<void>();

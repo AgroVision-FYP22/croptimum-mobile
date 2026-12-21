@@ -22,6 +22,9 @@ void logPlannerTiming(SlmMetrics metrics) {
     'firstTokenUsAfterPrefillStart': metrics.timeToFirstToken?.inMicroseconds,
     'promptTokens': metrics.promptTokens,
     'outputTokens': metrics.outputTokens,
+    'checkpointPath': metrics.checkpointPath,
+    'checkpointUs': metrics.checkpointTime?.inMicroseconds,
+    'reusedPromptTokens': metrics.reusedPromptTokens,
   });
 }
 

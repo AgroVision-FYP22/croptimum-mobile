@@ -95,6 +95,11 @@ void main() {
       expect(inference.requests, hasLength(1));
       expect(inference.requests.single.role, SlmRole.planner);
       expect(inference.requests.single.maxOutputTokens, 512);
+      expect(inference.requests.single.fixedInstructionPrefix, isNotEmpty);
+      expect(
+        inference.requests.single.instructions,
+        startsWith(inference.requests.single.fixedInstructionPrefix!),
+      );
       expect(inference.requests.single.outputConstraint, 'json');
       final grammar = inference.requests.single.outputGrammar;
       expect(grammar, contains('weather.forecast'));

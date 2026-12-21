@@ -21,6 +21,26 @@ SlmRequest request(
 const answer = SlmGeneration(output: 'answer', outputTokens: 1);
 
 void main() {
+  test('reports checkpoint metrics through the host', () async {
+    final backend = ScriptedSlmBackend(
+      respond: (_, _) => const SlmGeneration(
+        output: 'answer',
+        outputTokens: 1,
+        checkpointPath: 'restored',
+        checkpointTime: Duration(microseconds: 42),
+        reusedPromptTokens: 12,
+      ),
+    );
+    final host = LocalSlmHost(backend)
+      ..updateActivity((chatOpen: true, turnActive: false));
+    addTearDown(host.close);
+    final result = await host.infer(request(SlmRole.planner));
+    expect(result.metrics.checkpointPath, 'restored');
+    expect(result.metrics.checkpointTime, const Duration(microseconds: 42));
+    expect(result.metrics.reusedPromptTokens, 12);
+    expect(backend.resets, 1);
+  });
+
   testWidgets('serializes calls and keeps one model through an active turn', (
     tester,
   ) async {

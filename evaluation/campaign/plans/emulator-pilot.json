@@ -1,0 +1,37 @@
+{
+  "schema": "croptimum.campaignplan/1",
+  "experimentId": "kv-role-cache-pilot",
+  "protocolVersion": "0.1.0",
+  "stage": "pilot",
+  "operator": "REPLACE_WITH_OPERATOR_ID",
+  "orderSeed": 20261221,
+  "repetitions": 2,
+  "outputDir": "runs",
+  "devices": [
+    {"serial": "emulator-5554", "isEmulator": true, "model": null, "installedRamMb": null, "abi": null}
+  ],
+  "workloads": [
+    {"path": "workloads/dev-v1.json",
+     "scenarios": ["repeated_same_role", "role_switch", "end_to_end_weather"]}
+  ],
+  "arms": ["full_prefill", "all_resident", "fixed_on_demand", "fixed_budget", "adaptive"],
+  "armParameters": {"fixed_budget": {"budgetBytes": null, "note": "set by the adaptive owner"}},
+  "declaredCapabilities": {
+    "arm:all_resident": {"supported": false, "reason": "multi-role residency not qualified on this runtime (see READINESS.md)"},
+    "arm:fixed_on_demand": {"supported": false, "reason": "not qualified; see READINESS.md"},
+    "arm:fixed_budget": {"supported": false, "reason": "not qualified; see READINESS.md"},
+    "arm:adaptive": {"supported": false, "reason": "adaptive controller owned by the KV-cache thread; not qualified"},
+    "controlledWeatherEvidence": true,
+    "assistantWorkflow": false,
+    "injectedMemoryCondition": false,
+    "memoryIntensiveSpecialist": false
+  },
+  "build": {"commit": "unknown", "dirty": true},
+  "model": {"filename": "LFM2-700M-Q4_K_M.gguf",
+            "sha256": "684e8406dc13321452b3f6aeca432776e2a6a7e1ad6c23f7887b8fe3efbe2efa"},
+  "runtime": {"revision": "09c1410642fa0395ca234571980093bc5c7f2ef5", "threads": 2,
+              "contextTokens": 2048, "decoding": {"temperature": 0, "seed": 0, "maxOutputTokens": 64}},
+  "residency": {"processState": "process_cold", "checkpointRead": "none"},
+  "limits": {"runTimeoutS": 600, "turnDeadlineS": 120, "failurePolicy": "record_and_continue"},
+  "sampling": {"enabled": true, "intervalMs": 1000, "method": "adb dumpsys meminfo + /proc/<pid>/status"}
+}

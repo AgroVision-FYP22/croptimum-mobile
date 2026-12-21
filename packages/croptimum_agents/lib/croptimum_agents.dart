@@ -8,6 +8,7 @@ export 'src/disease/disease_identify_worker.dart';
 export 'src/disease/disease_lookup_worker.dart';
 export 'src/disease/disease_registration.dart';
 export 'src/finalization/deterministic_finalizer.dart';
+export 'src/finalization/slm_finalizer.dart';
 export 'src/judge/deterministic_judge.dart';
 export 'src/judge/issue.dart';
 export 'src/judge/judge_input.dart';

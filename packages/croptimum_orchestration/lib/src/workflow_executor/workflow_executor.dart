@@ -473,6 +473,8 @@ class WorkflowExecutor {
       );
       return null;
     }
+    // Placement may finish after the turn deadline; do not go on to dispatch.
+    if (await _settleIfExpired(run, taskId)) return null;
     final operation = run.catalog.operation(task.operationId);
     if (implementation == null ||
         operation == null ||
@@ -514,6 +516,8 @@ class WorkflowExecutor {
       await _deferTask(run, taskId, TaskState.failed, inputError);
       return null;
     }
+    // Input resolution may also finish after the turn deadline.
+    if (await _settleIfExpired(run, taskId)) return null;
     final requestId = identityGenerator.createId();
     final invocationId = identityGenerator.createId();
     if (requestId.isEmpty ||
@@ -525,7 +529,14 @@ class WorkflowExecutor {
     // Claim against the freshest sequence: other attempts commit concurrently,
     // and the Blackboard still validates the input versions at claim time.
     final impl = implementation;
+    var expiredAtClaim = false;
     final claimed = await _serializeMutation<_ClaimedTask?>(() async {
+      // Last check before claiming: waiting for the mutation lock can also
+      // outlast the deadline.
+      if (DateTime.now().isAfter(run.deadline)) {
+        expiredAtClaim = true;
+        return null;
+      }
       final fresh = await _read(run);
       if (fresh.outcome != null ||
           !run.engine.assess(fresh).readyTaskIds.contains(taskId)) {
@@ -576,7 +587,23 @@ class WorkflowExecutor {
         ),
       );
     });
+    if (expiredAtClaim) {
+      await _settleIfExpired(run, taskId);
+    }
     return claimed;
+  }
+
+  /// Settles [taskId] as timed out when the turn deadline has passed. Returns
+  /// whether it did, in which case the caller must not dispatch the task.
+  Future<bool> _settleIfExpired(_AdvanceRun run, String taskId) async {
+    if (!DateTime.now().isAfter(run.deadline)) return false;
+    await _deferTask(
+      run,
+      taskId,
+      TaskState.timedOut,
+      'Turn deadline expired before dispatch.',
+    );
+    return true;
   }
 
   Future<void> _deferTask(

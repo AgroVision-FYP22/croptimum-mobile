@@ -7,3 +7,5 @@ Test plan correctness and output tokens, offline task quality, placement during 
 Use the [placement evaluation guide](../docs/research/edge-cloud-placement.md) for fixed, greedy and learned comparisons, held-out replay, and physical Android verification of the lookahead policy.
 
 The [SLM benchmark](slm/README.md) runs labeled Planner cases through the same inference interface used by the app and reports task selection, arguments, dependencies, and available resource measurements.
+
+The [campaign setup](campaign/README.md) holds the reproducible runner, run specification, protocol, readiness matrix and analysis tool for the physical-device study.

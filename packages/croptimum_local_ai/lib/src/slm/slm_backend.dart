@@ -29,10 +29,14 @@ abstract interface class SlmBackend {
 }
 
 final class SlmPreparedPrompt {
-  SlmPreparedPrompt(Iterable<int> tokenIds)
-    : tokenIds = List.unmodifiable(tokenIds);
+  SlmPreparedPrompt(
+    Iterable<int> tokenIds, {
+    Iterable<int> fixedPrefixTokens = const [],
+  }) : tokenIds = List.unmodifiable(tokenIds),
+       fixedPrefixTokens = List.unmodifiable(fixedPrefixTokens);
 
   final List<int> tokenIds;
+  final List<int> fixedPrefixTokens;
 }
 
 final class SlmGeneration {
@@ -43,6 +47,9 @@ final class SlmGeneration {
     this.decode,
     this.timeToFirstToken,
     this.peakAppMemoryBytes,
+    this.checkpointPath,
+    this.checkpointTime,
+    this.reusedPromptTokens,
   });
 
   final String output;
@@ -51,4 +58,7 @@ final class SlmGeneration {
   final Duration? decode;
   final Duration? timeToFirstToken;
   final int? peakAppMemoryBytes;
+  final String? checkpointPath;
+  final Duration? checkpointTime;
+  final int? reusedPromptTokens;
 }

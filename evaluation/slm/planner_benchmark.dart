@@ -167,4 +167,7 @@ Map<String, Object?> _metrics(SlmMetrics metrics) => {
   'promptTokens': metrics.promptTokens,
   'outputTokens': metrics.outputTokens,
   'peakAppMemoryBytes': metrics.peakAppMemoryBytes,
+  'checkpointPath': metrics.checkpointPath,
+  'checkpointUs': metrics.checkpointTime?.inMicroseconds,
+  'reusedPromptTokens': metrics.reusedPromptTokens,
 };

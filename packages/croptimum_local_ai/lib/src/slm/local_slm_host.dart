@@ -3,6 +3,9 @@ import 'dart:collection';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
+import '../kv_cache/role_kv_controller.dart';
+import '../kv_cache/role_kv_policy.dart';
+import '../kv_cache/role_residency_backend.dart';
 import 'model_residency_policy.dart';
 import 'slm_backend.dart';
 
@@ -14,11 +17,22 @@ final class LocalSlmHost implements SlmInference {
       gracePeriod: Duration(seconds: 30),
     ),
     this._onBackendError,
-  });
+    this._kv,
+  }) {
+    final backend = _backend;
+    if (_kv case final kv? when backend is RoleResidencyBackend) {
+      kv.isBusy = () => _active != null;
+      kv.requestReevaluation = _startKvBoundary;
+    }
+  }
 
   final SlmBackend _backend;
   final SlmResidencyPolicy _residency;
   final void Function(Object, StackTrace)? _onBackendError;
+
+  /// Optional resource-aware role-prefix controller. Requires a backend that
+  /// also implements [RoleResidencyBackend]; otherwise the known-good path runs.
+  final RoleKvController? _kv;
   final _queue = Queue<_InferenceJob>();
   _InferenceJob? _active;
   Future<void>? _worker;
@@ -81,6 +95,7 @@ final class LocalSlmHost implements SlmInference {
       final result = await _run(job);
       _active = null;
       job.complete(result);
+      await _kvBoundary();
     }
   }
 
@@ -88,6 +103,9 @@ final class LocalSlmHost implements SlmInference {
     if (_faulted) return SlmFailure(SlmFailureReason.unavailable, job.metrics);
     var needsReset = false;
     SlmFailureReason? reason;
+    KvDispatchPlan? plan;
+    KvRoleCheckpoint? retainedCheckpoint;
+    var retained = false;
     try {
       job.checkStopped();
       if (!_loaded) {
@@ -107,16 +125,55 @@ final class LocalSlmHost implements SlmInference {
           _backend.contextTokens) {
         reason = SlmFailureReason.contextOverflow;
       } else {
-        needsReset = true;
-        final generated = await _backend.generate(
-          job.request,
-          prompt,
-          job.stopSignal,
-        );
-        job.generation = generated;
+        final kv = _kv;
+        final residency = _backend is RoleResidencyBackend
+            ? _backend as RoleResidencyBackend
+            : null;
+        if (kv != null && residency != null) {
+          plan = await kv.planDispatch(
+            role: job.request.role,
+            prompt: prompt,
+            maxOutputTokens: job.request.maxOutputTokens,
+            compatibilityIdentity: residency.compatibilityIdentity,
+          );
+          job.checkStopped();
+          if (plan.isFailure) {
+            reason = SlmFailureReason.unavailable;
+          } else {
+            for (final victim in plan.evict) {
+              await residency.releaseRole(victim);
+            }
+            kv.forget(plan.evict);
+          }
+        }
+        if (reason == null) {
+          needsReset = true;
+          final generated = plan == null
+              ? await _backend.generate(job.request, prompt, job.stopSignal)
+              : await residency!.generateWithPath(
+                  job.request,
+                  prompt,
+                  job.stopSignal,
+                  plan.path,
+                );
+          job.generation = generated;
+          if (plan != null) kv!.reconcile(residency!.residentRoles);
+          if (plan != null && plan.retainAfter && !job.isStopped) {
+            final candidate = KvRoleCheckpoint(
+              role: job.request.role,
+              compatibilityIdentity:
+                  residency!.compatibilityIdentity,
+              tokenIds: prompt.fixedPrefixTokens,
+            );
+            retained = await residency.retainRole(job.request.role, candidate);
+            if (retained) retainedCheckpoint = candidate;
+          }
+        }
         job.checkStopped();
-        if (generated.outputTokens < 0 ||
-            generated.outputTokens > job.request.maxOutputTokens) {
+        final generated = job.generation;
+        if (generated != null &&
+            (generated.outputTokens < 0 ||
+                generated.outputTokens > job.request.maxOutputTokens)) {
           reason = SlmFailureReason.runtimeFailure;
         }
       }
@@ -137,9 +194,42 @@ final class LocalSlmHost implements SlmInference {
       }
     }
     final failure = job.stopReason ?? reason;
-    return failure == null
+    final SlmResult outcome = failure == null
         ? SlmSuccess(job.generation!.output, job.metrics)
         : SlmFailure(failure, job.metrics);
+    if (plan != null) {
+      _kv?.observe(
+        plan: plan,
+        role: job.request.role,
+        result: outcome,
+        checkpoint: retainedCheckpoint,
+        retained: retained && failure == null,
+      );
+    }
+    return outcome;
+  }
+
+  /// Safe-boundary work: release inactive states the controller selected.
+  Future<void> _kvBoundary() async {
+    final kv = _kv;
+    if (kv == null || _backend is! RoleResidencyBackend || !_loaded) return;
+    final backend = _backend as RoleResidencyBackend;
+    try {
+      for (final role in await kv.reevaluate()) {
+        await backend.releaseRole(role);
+      }
+    } catch (error, stack) {
+      _faulted = true;
+      _onBackendError?.call(error, stack);
+    }
+  }
+
+  void _startKvBoundary() {
+    if (_worker != null || _closing != null || _queue.isNotEmpty) return;
+    _worker = Future<void>.microtask(_kvBoundary).whenComplete(() {
+      _worker = null;
+      if (_queue.isNotEmpty && _closing == null) _startWorker();
+    });
   }
 
   void _stop(_InferenceJob job, SlmFailureReason reason) {
@@ -181,6 +271,7 @@ final class LocalSlmHost implements SlmInference {
     try {
       await _backend.unload();
       _loaded = false;
+      _kv?.forget(SlmRole.values);
     } catch (error, stack) {
       _faulted = true;
       _onBackendError?.call(error, stack);
@@ -236,11 +327,16 @@ final class _InferenceJob {
     decode: generation?.decode,
     timeToFirstToken: generation?.timeToFirstToken,
     peakAppMemoryBytes: generation?.peakAppMemoryBytes,
+    checkpointPath: generation?.checkpointPath,
+    checkpointTime: generation?.checkpointTime,
+    reusedPromptTokens: generation?.reusedPromptTokens,
   );
 
   void listen(void Function() onCancel) {
     subscription = request.cancellation?.onCancel.listen((_) => onCancel());
   }
+
+  bool get isStopped => stopReason != null;
 
   void checkStopped() {
     if (stopReason != null) throw _Stopped();

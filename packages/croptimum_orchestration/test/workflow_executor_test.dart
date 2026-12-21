@@ -423,6 +423,64 @@ void main() {
     );
 
     test(
+      'does not dispatch a task whose placement finishes after the deadline',
+      () async {
+        placement.delay = const Duration(milliseconds: 150);
+
+        final report = await executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(milliseconds: 60)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        );
+
+        expect(runner.attempts, isEmpty);
+        expect(
+          report.snapshot.tasks
+              .firstWhere((task) => task.taskId == 'weather')
+              .state,
+          TaskState.timedOut,
+        );
+      },
+    );
+
+    test(
+      'does not dispatch a task whose inputs resolve after the deadline',
+      () async {
+        final slowExecutor = WorkflowExecutor(
+          stateStore: store,
+          catalogProvider: (plan) => catalogFor(plan.turn),
+          placement: placement,
+          inputResolver: _FakeInputResolver(
+            catalog,
+            delay: const Duration(milliseconds: 150),
+          ),
+          taskRunner: runner,
+          identityGenerator: _FakeIdentityGenerator(),
+        );
+
+        final report = await slowExecutor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(milliseconds: 60)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        );
+
+        expect(runner.attempts, isEmpty);
+        expect(
+          report.snapshot.tasks
+              .firstWhere((task) => task.taskId == 'weather')
+              .state,
+          TaskState.timedOut,
+        );
+      },
+    );
+
+    test(
       'times out unresponsive workers without accepting a late reply',
       () async {
         runner.neverComplete = true;
@@ -1093,6 +1151,7 @@ class _FakePlacement implements TaskPlacementCoordinator {
   final forceCloudTaskIds = <String>{};
   final placementByTask = <String, String>{};
   final errorForTask = <String, Object>{};
+  Duration? delay;
   final Map<String, ImplementationDescriptor> _implementations = {};
 
   @override
@@ -1102,6 +1161,7 @@ class _FakePlacement implements TaskPlacementCoordinator {
   ) async {
     final error = errorForTask[task.id];
     if (error != null) throw error;
+    if (delay != null) await Future<void>.delayed(delay!);
     if (forceCloudTaskIds.contains(task.id)) {
       final id = 'impl-cloud-${task.id}';
       _implementations[id] = ImplementationDescriptor(
@@ -1148,9 +1208,10 @@ class _FakePlacement implements TaskPlacementCoordinator {
 }
 
 class _FakeInputResolver implements TaskInputResolver {
-  _FakeInputResolver(this.catalog);
+  _FakeInputResolver(this.catalog, {this.delay});
 
   final OperationCatalog catalog;
+  final Duration? delay;
 
   @override
   Future<ResolvedTaskInputs> resolve({
@@ -1158,6 +1219,7 @@ class _FakeInputResolver implements TaskInputResolver {
     required WorkflowSnapshot snapshot,
     required ImplementationDescriptor implementation,
   }) async {
+    if (delay != null) await Future<void>.delayed(delay!);
     final operation = catalog.operation(task.operationId)!;
     final reads = [
       for (final entry in task.inputs.entries)

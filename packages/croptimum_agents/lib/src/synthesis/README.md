@@ -1,5 +1,11 @@
 # Synthesis
 
+When an SLM host is supplied to the Assistant, `SlmFinalizer` first obtains a
+checked template draft, then asks the shared model to produce an answer from
+that draft. Its fixed instructions are eligible for the Synthesizer checkpoint.
+The generated wording is not covered by the template's structured claim
+checks; the semantic Judge reviews it, and quality still requires evaluation.
+
 `TemplateSynthesizer` writes the answer from accepted findings using fixed templates. It uses no language model, and the same inputs always give the same text.
 
 It reads a `WorkflowSnapshot` and the settled gaps and returns a `Draft`: the answer text plus a list of claims. Each line of text is produced together with its claim, so text and claims cannot drift apart. The Judge then checks the claims, never the wording.

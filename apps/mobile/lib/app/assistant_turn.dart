@@ -118,7 +118,8 @@ class AssistantAnswer {
 ///
 /// The Planner is used when a language model is supplied. When it is absent,
 /// fails, or proposes a plan that does not validate, the keyword plan is used
-/// instead. Everything after planning is deterministic.
+/// instead. When a model is supplied, finalization also uses it for synthesis
+/// and semantic judging after the deterministic evidence gate.
 class AssistantTurnService {
   AssistantTurnService({
     required this.registrations,
@@ -433,6 +434,7 @@ class AssistantTurnService {
       identities: _ids,
       clock: _clock,
       retryDelay: retryDelay,
+      inference: inference,
       onRunnerError: onRunnerError,
     );
     _executor = executor;
