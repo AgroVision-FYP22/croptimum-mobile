@@ -38,7 +38,7 @@ On the phone there is no language model after planning ([AGENTS.md](../../AGENTS
 |---|---|
 | Passages only, no structured amounts | Rejected. Most soil questions ask "how much", and a passage cannot be converted to the farmer's area or checked number by number. |
 | Parse every markdown table generically | Rejected. The tables come in five shapes (stage rows, fertilizer rows, grams per plant, the paddy matrix, plantation tables). A generic parser would guess meaning; a selection file states it once and is reviewable. |
-| Bundle the cloud's raster files | Rejected. A sparse integer grid with the same cells is about 1.2 MB compressed and needs no raster library on the phone. |
+| Bundle the cloud's raster files | Rejected. A sparse integer grid with the same cells is 8.1 MB on disk (2.3 MB gzip-compressed for download) and needs no raster library on the phone. |
 | One pack for everything | Rejected. The map is ten times larger and changes far less often than the fertilizer text; separate packs keep updates small. |
 
 ## Consequences
