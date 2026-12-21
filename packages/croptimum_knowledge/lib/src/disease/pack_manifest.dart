@@ -34,10 +34,25 @@ final class PackManifest {
 
   /// Decodes a manifest; throws [DecodeException] if it is not for a disease
   /// pack this reader can use.
-  static PackManifest fromJson(Object? json) {
+  static PackManifest fromJson(Object? json) => fromJsonFor(
+    json,
+    packId: packId,
+    schemaVersion: schemaVersion,
+    kind: 'disease',
+  );
+
+  /// Decodes the manifest of any pack this repository builds; throws
+  /// [DecodeException] unless it names [packId] and [schemaVersion]. [kind]
+  /// names the pack in the error.
+  static PackManifest fromJsonFor(
+    Object? json, {
+    required String packId,
+    required int schemaVersion,
+    required String kind,
+  }) {
     final r = JsonReader(json, r'$');
     if (r.requireString('packId') != packId) {
-      r.fail('packId', 'not a disease pack');
+      r.fail('packId', 'not a $kind pack');
     }
     if (r.requireInt('schemaVersion') != schemaVersion) {
       r.fail('schemaVersion', 'unsupported schema version');
