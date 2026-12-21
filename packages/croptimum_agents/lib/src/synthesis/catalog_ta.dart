@@ -1,3 +1,4 @@
+import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
 /// Tamil wording. DRAFT: a native speaker must review it before release.
@@ -46,5 +47,6 @@ const tamilCatalog = MessageCatalog(
     'abstain.not_verified':
         'பதிலை உறுதிப்படுத்த முடியாததால் அது காட்டப்படவில்லை.',
     'abstain.needs_input': 'இதற்குப் பதிலளிக்கக் கூடுதல் தகவல் தேவை.',
+    ...soilMessagesEn,
   },
 );

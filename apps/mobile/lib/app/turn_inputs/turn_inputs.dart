@@ -12,7 +12,7 @@ const turnSlotDate = 'date';
 const turnSlotCrop = 'crop';
 const turnSlotPhoto = 'photo';
 
-const cropValueType = ValueType('Crop');
+// `cropValueType` comes from croptimum_contracts, shared with the soil agent.
 
 /// Notes about how an input was obtained. See [turnNoteVersionKey].
 const noteApproximateLocation = 'approximate_location';
