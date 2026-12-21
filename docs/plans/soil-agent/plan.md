@@ -4,16 +4,16 @@ Decision record: [ADR 0007](../../decisions/0007-offline-soil-agent.md). Scope f
 
 ## Milestones
 
-| # | What | Where | Done when |
-|---|---|---|---|
-| S0 | ADR and this plan | `docs/` | Reviewed |
-| S1 | Pack builders, schemas, source list, selection file, tests | `knowledge_packs/` | `pytest` and `ruff` pass; both packs build from the cloud files |
-| S2 | Soil port and value types | `croptimum_contracts` | Contract tests pass |
-| S3 | Pack readers | `croptimum_knowledge/lib/src/soil/` | Reader tests pass on a fixture pack |
-| S4 | Domain rules: crop names, variant choice, unit conversion, texture class, lime | `croptimum_agents/lib/src/soil/` | Unit tests pass |
-| S5 | Runner for the four operations, codecs | same | Failure paths tested |
-| S6 | Renderer, catalogs, payload view, registration, conformance | same | Conformance kit passes for each operation |
-| S7 | App wiring: copy packs out of the bundle, gate on availability | `apps/mobile` | App builds; agent absent when packs are missing |
+| # | What | Where | Done when | Status |
+|---|---|---|---|---|
+| S0 | ADR and this plan | `docs/` | Reviewed | Written, awaiting review |
+| S1 | Pack builders, schemas, source list, selection file, tests | `knowledge_packs/` | `pytest` and `ruff` pass; both packs build from the cloud files | Done |
+| S2 | Soil port and value types | `croptimum_contracts` | Contract tests pass | Done |
+| S3 | Pack readers | `croptimum_knowledge/lib/src/soil/` | Reader tests pass on a fixture pack | Done |
+| S4 | Domain rules: crop names, variant choice, unit conversion, texture class, lime | `croptimum_agents/lib/src/soil/` | Unit tests pass | Done |
+| S5 | Runner for the four operations, codecs | same | Failure paths tested | Done |
+| S6 | Renderer, catalogs, payload view, registration, conformance | same | Conformance kit passes for each operation | Done; also passes the real synthesizer and Judge |
+| S7 | App wiring: open the packs from app storage, gate on availability | `apps/mobile` | App builds; agent absent when packs are missing | Done; pack delivery is follow-up |
 
 ## Data sources (from `product-agrovision`)
 

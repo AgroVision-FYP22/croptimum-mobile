@@ -30,7 +30,7 @@ On the phone there is no language model after planning ([AGENTS.md](../../AGENTS
    - **Caveated.** Each schedule carries the source, its snapshot date and a line telling the farmer to confirm with their Agriculture Instructor.
    No language model produces, changes or chooses an amount.
 
-4. **Ambiguity is not guessed away.** If zone, water regime, district or variety age leaves more than one table variant, the agent shows each candidate with its label when the answer stays short. Otherwise it returns a partial result that names what is needed.
+4. **Ambiguity is not guessed away.** If zone, water regime, district, variety age, growth habit or cropping system leaves more than one table variant, the agent does not print several schedules. It returns a partial result that lists the candidate tables by label (at most six, with the condition that tells same-named tables apart) and a limitation naming what the farmer can say to pick one. Printing every candidate's amounts would break the answer size limits (12 claims, 1,200 characters) and invite the farmer to pick the wrong one.
 
 ## Alternatives considered
 
@@ -47,5 +47,16 @@ On the phone there is no language model after planning ([AGENTS.md](../../AGENTS
 - `soil.fertilizer`, `soil.profile` and `soil.guidance` can be planned from today's turn slots. The `area`, `conditions` and `test` inputs need typed turn slots, which the planned question parser will fill; until then those inputs are absent and the agent says what it would need.
 - Redistribution rights for the DOA text and the soil database are unconfirmed, as for the disease pack. Packs and inputs are not committed and are not shipped until the rights are confirmed.
 - Plantation crops (tea, rubber, coconut) are served as passages, not as structured schedules, until their tables are modelled.
+
+## Implementation notes (22 December 2026)
+
+Decisions taken while building, recorded here so they are not mistaken for accidents:
+
+- **Schedules are facts, not advice.** A DOA table is worded as a `fact` claim that cites the table. The freshness policy treats a document with no validity date as `unknown`, and `unknown` evidence can never support `advice` (rule FRS-04). Calling a copied table a fact is also the honest description: the agent reports what the page says.
+- **The soil map is model evidence.** Map values are `EvidenceKind.model` with uncertainty `modelled_1km_grid`, and every map answer says they are modelled values for a 1 km square, not a test of the field.
+- **The farmer's own test is user evidence.** `soil.test` records the test values as `EvidenceKind.user`, so the answer separates what the farmer said from what the guides say.
+- **The lime table is international.** The only numeric lime table in the knowledge base is FAO Bulletin 16, Table 38 (kg/ha of agricultural lime to raise the top 15 cm to about pH 6.5). The answer says so, shows rows without interpolating, and says to split large amounts.
+- **Zone from the map, facts from the farmer.** A field location narrows paddy tables to the zone of its map cell; any fact the farmer states wins over the map.
+- **Packs are read, not bundled.** The app opens the packs from `<documents>/packs/soil` and `<documents>/packs/soil_map`, each checked against its manifest. Missing packs leave the agent out; a pack that fails its checks is left out and its reason logged. Delivering the packs (bundle or download) waits for the redistribution question above.
 
 Revisit when the question parser lands, or when a reviewer finds a table whose meaning the selection file cannot express.
