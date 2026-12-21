@@ -103,6 +103,30 @@ Future<void> main() async {
       }
     });
 
+    test('its keywords pick soil questions and nothing else', () {
+      List<String> picked(String question) => [
+        for (final id in keywordFallback([soil(), weather()], question, 'en'))
+          id.value,
+      ];
+
+      expect(
+        picked('How much fertiliser for okra?'),
+        contains('soil.fertilizer'),
+      );
+      expect(picked('My soil is acidic'), contains('soil.test'));
+      for (final other in [
+        'Will the climate be dry tomorrow?',
+        'Here is a photo of my phone',
+        'Is it a good time to mop the floor?',
+      ]) {
+        expect(
+          picked(other),
+          isNot(contains('soil.fertilizer')),
+          reason: other,
+        );
+      }
+    });
+
     test('is offered only when both packs are present', () {
       List<String> operations(List<AgentRegistration> list) => [
         for (final r in list)

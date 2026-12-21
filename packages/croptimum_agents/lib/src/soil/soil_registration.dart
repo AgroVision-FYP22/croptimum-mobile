@@ -159,17 +159,18 @@ final soilRoster = <String, AgentRoster>{
     description:
         'Fertilizer amounts, soil of a place, soil test pH and lime, soil '
         'questions',
+    // Matched as substrings of the question, so none may sit inside a
+    // common word: "ph" is in "photo", "lime" is in "climate".
     keywords: [
       'soil',
-      'fertilizer',
-      'fertiliser',
+      'fertili',
       'urea',
       'tsp',
-      'mop',
-      'lime',
-      'ph',
       'manure',
       'compost',
+      'dolomite',
+      'liming',
+      'acidic',
     ],
   ),
   'si': AgentRoster(
