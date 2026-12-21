@@ -50,7 +50,7 @@ Status words: **ready** (implemented and tested here), **provisional** (works, n
 
 ## Test outcomes (this change)
 
-* `python -m unittest discover -s tests` in `evaluation/campaign`: 35 tests, OK.
+* `python -m unittest discover -s tests` in `evaluation/campaign`: 40 tests, OK.
 * `dart test` in `packages/croptimum_orchestration`: 444 passed (includes two new deadline regressions); `dart analyze`: no issues.
 * `flutter test test/research_readiness_test.dart test/assistant_turn_test.dart test/turn_composition_test.dart`: 47 passed. `flutter analyze` on the new files: no issues.
 * Android build and emulator pilot against the real app: **not run** (B-3, B-6).
