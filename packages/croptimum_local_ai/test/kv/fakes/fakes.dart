@@ -67,6 +67,7 @@ final class FakeBackend implements SlmBackend, RoleResidencyBackend {
     RoleResidencyCapabilities? capabilities,
     this.fixedLength = 100,
     this.promptLength = 160,
+    this.adapters = const {},
   }) : residencyCapabilities =
            capabilities ??
            const RoleResidencyCapabilities(
@@ -81,6 +82,9 @@ final class FakeBackend implements SlmBackend, RoleResidencyBackend {
   final RoleResidencyCapabilities residencyCapabilities;
   final int fixedLength;
   final int promptLength;
+
+  /// Adapter identity per role; may be replaced to simulate another file.
+  Map<SlmRole, RoleAdapter> adapters;
   final calls = <String>[];
   final _resident = <SlmRole, KvRoleCheckpoint>{};
   final persisted = <SlmRole, KvRoleCheckpoint>{};
@@ -90,7 +94,8 @@ final class FakeBackend implements SlmBackend, RoleResidencyBackend {
   int resets = 0;
 
   @override
-  String get compatibilityIdentity => 'model-a:ctx2048';
+  String compatibilityIdentityFor(SlmRole role) =>
+      'model-a:ctx2048:${adapters[role]?.identity ?? 'none'}';
   @override
   int get contextTokens => residencyCapabilities.contextTokens;
   @override
@@ -104,7 +109,7 @@ final class FakeBackend implements SlmBackend, RoleResidencyBackend {
   /// Seeds a verified persisted checkpoint, as after a first run and restart.
   void persist(SlmRole role) => persisted[role] = KvRoleCheckpoint(
     role: role,
-    compatibilityIdentity: compatibilityIdentity,
+    compatibilityIdentity: compatibilityIdentityFor(role),
     tokenIds: tokens(role).take(fixedLength),
   );
 

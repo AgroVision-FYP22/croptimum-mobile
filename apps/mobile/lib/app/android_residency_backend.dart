@@ -40,6 +40,7 @@ final class AndroidResidencyBackend
         reason: 'model_not_loaded',
       );
   String _identity = '';
+  Map<SlmRole, String> _identities = const {};
   Set<SlmRole> _resident = {};
 
   @override
@@ -48,8 +49,13 @@ final class AndroidResidencyBackend
   @override
   RoleResidencyCapabilities get residencyCapabilities => _capabilities;
 
-  @override
+  /// The whole configuration, adapters of all roles included. For reports; a
+  /// cached state is compared with [compatibilityIdentityFor].
   String get compatibilityIdentity => _identity;
+
+  /// Empty, which matches nothing, until the model is loaded.
+  @override
+  String compatibilityIdentityFor(SlmRole role) => _identities[role] ?? '';
 
   @override
   Set<SlmRole> get residentRoles => Set.unmodifiable(_resident);
@@ -73,6 +79,12 @@ final class AndroidResidencyBackend
       return;
     }
     _identity = info['identity'] as String? ?? '';
+    final identities = info['identities'];
+    _identities = {
+      if (identities is Map)
+        for (final role in SlmRole.values)
+          if (identities[role.name] case final String identity) role: identity,
+    };
     final sequences = info['sequenceCapacity'] as int? ?? 1;
     _capabilities = RoleResidencyCapabilities(
       sequenceCapacity: sequences,
@@ -81,6 +93,7 @@ final class AndroidResidencyBackend
       contextTokens: info['contextTokens'] as int? ?? 2048,
       stateVerified: info['stateVerified'] == true,
       unsupportedReason: sequences < 2 ? 'single_sequence_context' : null,
+      adapterBytes: info['adapterBytes'] as int? ?? 0,
     );
     _resident = _roles(info['residentRoles']);
   }
@@ -217,8 +230,7 @@ final class AndroidResidencyBackend
     final byName = {for (final role in SlmRole.values) role.name: role};
     return {
       if (names is List)
-        for (final name in names)
-          ?byName[name],
+        for (final name in names) ?byName[name],
     };
   }
 }

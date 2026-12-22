@@ -13,6 +13,7 @@ import 'android_residency_backend.dart';
 import 'android_slm_backend.dart';
 import 'assistant_turn.dart';
 import 'placement_observations.dart';
+import 'role_adapters.dart';
 import 'soil_packs.dart';
 import 'turn_composition.dart';
 import 'turn_inputs/geolocator_phone_location.dart';
@@ -75,8 +76,8 @@ KvPolicyMode? resolveDebugKvMode(String name, {required bool debug}) {
 }
 
 /// Selects the prompt of the Planner's LoRA adapter, with
-/// `--dart-define=CROPTIMUM_TRAINED_PLANNER=true`. Leave it off until the
-/// native runtime applies that adapter: without it the prompt performs badly.
+/// `--dart-define=CROPTIMUM_TRAINED_PLANNER=true`. It takes effect only when
+/// that adapter is usable: without it the prompt performs badly.
 const _trainedPlanner = bool.fromEnvironment('CROPTIMUM_TRAINED_PLANNER');
 
 final class _DebugKvEventSink implements KvEventSink {
@@ -110,15 +111,18 @@ Future<AssistantTurnService> createAssistantService({
     clock: clock,
   );
   await abandonUnfinishedTurns(store);
-  const backend = AndroidSlmBackend();
   String? modelPath;
   if (Platform.isAndroid) {
     try {
-      modelPath = await backend.modelPath();
+      modelPath = await const AndroidSlmBackend().modelPath();
     } on MissingPluginException {
       // A build without the native runtime can still use keyword planning.
     }
   }
+  final adapters = modelPath == null
+      ? const <SlmRole, RoleAdapter>{}
+      : await usableRoleAdapters(modelPath, trainedPlanner: _trainedPlanner);
+  final backend = AndroidSlmBackend(adapters: adapters);
   return AssistantTurnService(
     registrations: registrations,
     store: store,
@@ -140,7 +144,7 @@ Future<AssistantTurnService> createAssistantService({
         defaultValue: 60,
       ),
     ),
-    trainedPlanner: _trainedPlanner,
+    trainedPlanner: adapters.containsKey(SlmRole.planner),
     clock: clock,
   );
 }

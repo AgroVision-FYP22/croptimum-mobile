@@ -8,7 +8,13 @@ import 'package:flutter/services.dart';
 import 'turn_timing.dart';
 
 final class AndroidSlmBackend implements SlmBackend {
-  const AndroidSlmBackend();
+  const AndroidSlmBackend({this.adapters = const {}});
+
+  /// The adapter each role runs with; a role that is not listed runs without
+  /// one. The native side verifies each file when it loads the model, applies
+  /// exactly the listed adapter to every call, and fails the calls of a role
+  /// whose adapter it could not use.
+  final Map<SlmRole, RoleAdapter> adapters;
 
   static const _channel = MethodChannel('croptimum/slm');
 
@@ -24,7 +30,17 @@ final class AndroidSlmBackend implements SlmBackend {
       _invoke<void>(
         'load',
         cancellation,
-        residency ? const {'residency': true} : null,
+        !residency && adapters.isEmpty
+            ? null
+            : {
+                if (residency) 'residency': true,
+                if (adapters.isNotEmpty)
+                  'adapters': {
+                    for (final MapEntry(key: role, value: adapter)
+                        in adapters.entries)
+                      role.name: ?_arguments(adapter),
+                  },
+              },
       );
 
   @override
@@ -98,10 +114,12 @@ final class AndroidSlmBackend implements SlmBackend {
         'tokens': Int32List.fromList(prompt.tokenIds),
         'limit': request.maxOutputTokens,
         'json': constraint == 'json',
-        if (prompt.fixedPrefixTokens.isNotEmpty) ...{
+        if (adapters.isNotEmpty || prompt.fixedPrefixTokens.isNotEmpty) ...{
           'role': request.role.name,
-          'fixedPrefix': Int32List.fromList(prompt.fixedPrefixTokens),
         },
+        'adapter': ?_arguments(adapters[request.role]),
+        if (prompt.fixedPrefixTokens.isNotEmpty)
+          'fixedPrefix': Int32List.fromList(prompt.fixedPrefixTokens),
         if (request.outputGrammar case final grammar?)
           'grammar': utf8.encode(grammar),
         if (path != null) 'path': path,
@@ -139,6 +157,11 @@ final class AndroidSlmBackend implements SlmBackend {
       reusedPromptTokens: response['reusedTokens'] as int?,
     );
   }
+
+  static Map<String, Object>? _arguments(RoleAdapter? adapter) =>
+      adapter == null
+      ? null
+      : {'sha256': adapter.sha256, 'scale': adapter.scale};
 
   @override
   Future<void> resetSequence() => _channel.invokeMethod<void>('reset');

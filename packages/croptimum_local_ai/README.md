@@ -78,6 +78,36 @@ Checkpoints are stored in the app's private no-backup directory. The worker vali
 
 The model file is hashed when loaded so that the checkpoint identity reflects the installed bytes. Checkpoint preparation time, the selected path and reused-token count are returned with inference metrics. Prefill and time-to-first-token measurements from the native generation start after checkpoint preparation, so include the checkpoint duration when calculating a complete cache-path cost.
 
+### Role adapters
+
+The Planner and the Judge can each run with their own LoRA adapter on the shared model; the Synthesizer runs on the bare model. No adapter is configured by default. The native side applies exactly the calling role's adapter, or none, before it decodes anything, and the adapter's hash and scale are part of every checkpoint and resident-state identity. The reasons and limits are in [ADR 0011](../../docs/decisions/0011-role-lora-adapters.md).
+
+**The app installs LFM2-700M, and the trained Planner adapter is for Qwen3-0.6B, so the two do not work together yet.** The steps below apply once the base model matches the adapter.
+
+1. Get the hash of the adapter file with `shasum -a 256 planner_general.gguf`, or `Get-FileHash` on Windows.
+2. Build a debug app with that hash:
+
+   ```bash
+   flutter build apk --debug --dart-define=CROPTIMUM_TRAINED_PLANNER=true --dart-define=CROPTIMUM_PLANNER_ADAPTER_SHA256=<hash>
+   ```
+
+   For a Judge adapter, set `CROPTIMUM_JUDGE_ADAPTER_SHA256`. The two are independent.
+3. Install the app and open the Assistant once, so that its folder exists. Then copy the file beside the model under its fixed name, `planner-adapter.gguf` or `judge-adapter.gguf`:
+
+   ```bash
+   adb push planner_general.gguf /data/local/tmp/planner-adapter.gguf
+   ```
+
+   ```bash
+   adb shell run-as org.croptimum.croptimum_mobile cp /data/local/tmp/planner-adapter.gguf no_backup/
+   ```
+
+4. Restart the app. If an adapter is not used, the log says why, for example `planner adapter not used: incompatible`.
+
+`usableRoleAdapters` in the app returns the adapters that are ready; a role is a key exactly when its adapter can be used. The Planner's trained prompt is on only when its adapter is ready.
+
+**Checked:** see the evidence section of ADR 0011. **Not checked:** an Android build of the native code, any emulator or phone, speed and memory on a device, and a real Judge adapter.
+
 ### Shared model and chat lifecycle
 
 Create one host in the Android app's composition root. The Planner, Synthesizer, and optional semantic Judge share one instance of the model weights. Load the model on the first admitted request that needs local inference. Keep the weights resident for the rest of that turn, including time between local calls and waits for remote specialists. Keep them resident across turns while the chat page is open.

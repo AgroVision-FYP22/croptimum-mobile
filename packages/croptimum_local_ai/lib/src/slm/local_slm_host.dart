@@ -113,6 +113,7 @@ final class LocalSlmHost implements SlmInference {
         try {
           await _backend.load(job.stopSignal);
           _loaded = true;
+          _kv?.modelLoaded();
         } finally {
           job.loadTime = job.clock.elapsed - started;
         }
@@ -134,7 +135,9 @@ final class LocalSlmHost implements SlmInference {
             role: job.request.role,
             prompt: prompt,
             maxOutputTokens: job.request.maxOutputTokens,
-            compatibilityIdentity: residency.compatibilityIdentity,
+            compatibilityIdentity: residency.compatibilityIdentityFor(
+              job.request.role,
+            ),
           );
           job.checkStopped();
           if (plan.isFailure) {
@@ -162,7 +165,7 @@ final class LocalSlmHost implements SlmInference {
             final candidate = KvRoleCheckpoint(
               role: job.request.role,
               compatibilityIdentity:
-                  residency!.compatibilityIdentity,
+                  residency!.compatibilityIdentityFor(job.request.role),
               tokenIds: prompt.fixedPrefixTokens,
             );
             retained = await residency.retainRole(job.request.role, candidate);

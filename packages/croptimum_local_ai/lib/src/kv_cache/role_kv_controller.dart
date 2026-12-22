@@ -126,6 +126,7 @@ final class RoleKvController {
   int _callCounter = 0;
   int _runCounter = 0;
   Duration? _releasedAt;
+  Duration? _loadedAt;
   KvPressure _lastPressure = KvPressure.unknown;
   Set<SlmRole> _expectedNext = const {};
 
@@ -165,6 +166,18 @@ final class RoleKvController {
     _subscription = null;
   }
 
+  /// Called by the host after each model load.
+  void modelLoaded() => _loadedAt = monitor.now;
+
+  /// Adapter memory that [reading] cannot show yet, because it was taken before
+  /// the adapters were loaded. A later reading already includes them.
+  int _uncountedAdapterBytes(Duration? observedAt) {
+    final loadedAt = _loadedAt;
+    return loadedAt != null && observedAt != null && observedAt <= loadedAt
+        ? backend.residencyCapabilities.adapterBytes
+        : 0;
+  }
+
   Future<KvBudget> _budget() async {
     var snapshot = monitor.latest;
     if (!snapshot.memory.wasSampledWithin(
@@ -183,6 +196,7 @@ final class RoleKvController {
       reading: snapshot.memory,
       now: monitor.now,
       config: config.budget,
+      committedBytes: _uncountedAdapterBytes(snapshot.memory.observedAt),
     );
   }
 
@@ -238,6 +252,7 @@ final class RoleKvController {
         'budgetBasis': budget.basis.name,
         'pressure': budget.pressure.name,
         'estimatedFreeBytes': budget.freeBytes,
+        if (caps.adapterBytes > 0) 'adapterBytes': caps.adapterBytes,
         'evict': _names(plan.evict),
         'controllerUs': started.elapsedMicroseconds,
       },
