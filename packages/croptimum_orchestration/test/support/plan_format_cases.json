@@ -1,0 +1,3333 @@
+{
+ "source": "planner_plan_pack_v2 (made-up operations and messages)",
+ "format": "plan-v1",
+ "app_system": "Write the plan for a user's message, using only these operations:\n- weather.forecast(Location, Date) -> Forecast: Forecast rain and temperature for a place and a day.\n- pest.identify(Photo, Question?) -> PestFinding: Identify a pest from a photo.\n- pest.lookup(PestName, Question?) -> PestFinding: Look up guidance for a named pest.\n- soil.fertilizer(Crop, Location?, Area?, FertilizerConditions?) -> SoilFinding: Department of Agriculture fertilizer amounts for a crop.\n- soil.profile(Location, Crop?) -> SoilFinding: Soil and agro-ecological zone of a place from the soil map.\n- soil.test(Crop, SoilTest) -> SoilFinding: Read a farmer's soil pH test against a crop's range and lime.\n- soil.guidance(Question, Crop?) -> SoilFinding: Answer a general soil question from the offline soil guides.\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+ "cases": [
+  {
+   "kind": "link_unavailable",
+   "ops": [
+    {
+     "id": "water.get",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Produce",
+       true
+      ]
+     ],
+     "output": "WaterInfo",
+     "desc": "getting water and using it on crops"
+    },
+    {
+     "id": "firstaid",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Location",
+       false
+      ]
+     ],
+     "output": "EmergencySteps",
+     "desc": "someone is hurt and needs help now"
+    },
+    {
+     "id": "farm.textdraft",
+     "inputs": [
+      [
+       "Member",
+       true
+      ],
+      [
+       "ItemQuote",
+       false
+      ],
+      [
+       "FeeNotice",
+       false
+      ],
+      [
+       "ShoppingList",
+       false
+      ]
+     ],
+     "output": "DraftMessage",
+     "desc": "write a message to a person"
+    },
+    {
+     "id": "houseplants",
+     "inputs": [
+      [
+       "Photo",
+       false
+      ],
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "GardenTips",
+     "desc": "decorative gardens and indoor plants"
+    }
+   ],
+   "slots": [
+    {
+     "name": "member",
+     "type": "Member",
+     "value": null
+    },
+    {
+     "name": "produce",
+     "type": "Produce",
+     "value": null
+    },
+    {
+     "name": "location",
+     "type": "Location",
+     "value": null
+    },
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "photo",
+     "type": "Photo",
+     "value": null
+    }
+   ],
+   "message": "Good morning. Check the overdue charge for Mr Perera and text it to them",
+   "system": "Write the plan for a user's message, using only these operations:\n- water.get(Question, Produce) -> WaterInfo: getting water and using it on crops\n- firstaid(Question, Location?) -> EmergencySteps: someone is hurt and needs help now\n- farm.textdraft(Member, ItemQuote?, FeeNotice?, ShoppingList?) -> DraftMessage: write a message to a person\n- houseplants(Photo?, Question) -> GardenTips: decorative gardens and indoor plants\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: member:Member, produce:Produce, location:Location, question:Question, photo:Photo\nMESSAGE:\nGood morning. Check the overdue charge for Mr Perera and text it to them\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"water.get(\" (\"question\") \", \" (\"produce\") \")\"\nt1o1 ::= \"firstaid(\" (\"question\") \", \" (\"location\" | \"-\") \")\"\nt1o2 ::= \"farm.textdraft(\" (\"member\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt1o3 ::= \"houseplants(\" (\"photo\" | \"-\") \", \" (\"question\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3\nt2o0 ::= \"water.get(\" (\"question\") \", \" (\"produce\") \")\"\nt2o1 ::= \"firstaid(\" (\"question\") \", \" (\"location\" | \"-\") \")\"\nt2o2 ::= \"farm.textdraft(\" (\"member\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt2o3 ::= \"houseplants(\" (\"photo\" | \"-\") \", \" (\"question\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3\nt3o0 ::= \"water.get(\" (\"question\") \", \" (\"produce\") \")\"\nt3o1 ::= \"firstaid(\" (\"question\") \", \" (\"location\" | \"-\") \")\"\nt3o2 ::= \"farm.textdraft(\" (\"member\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt3o3 ::= \"houseplants(\" (\"photo\" | \"-\") \", \" (\"question\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3\nt4o0 ::= \"water.get(\" (\"question\") \", \" (\"produce\") \")\"\nt4o1 ::= \"firstaid(\" (\"question\") \", \" (\"location\" | \"-\") \")\"\nt4o2 ::= \"farm.textdraft(\" (\"member\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt4o3 ::= \"houseplants(\" (\"photo\" | \"-\") \", \" (\"question\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3",
+   "target": "farm.textdraft(member, -, -, -)"
+  },
+  {
+   "kind": "link_unavailable",
+   "ops": [
+    {
+     "id": "freetime",
+     "inputs": [
+      [
+       "Member",
+       true
+      ],
+      [
+       "Day",
+       true
+      ]
+     ],
+     "output": "FreeTimes",
+     "desc": "open times on a day"
+    },
+    {
+     "id": "carservice.run",
+     "inputs": [
+      [
+       "Place",
+       true
+      ]
+     ],
+     "output": "GarageList",
+     "desc": "where to take a broken vehicle"
+    },
+    {
+     "id": "city.selling",
+     "inputs": [
+      [
+       "Crop",
+       true
+      ],
+      [
+       "Day",
+       false
+      ]
+     ],
+     "output": "PriceReport",
+     "desc": "current and past prices, buyers and exports"
+    },
+    {
+     "id": "climate.find",
+     "inputs": [
+      [
+       "Place",
+       true
+      ]
+     ],
+     "output": "SeasonOutlook",
+     "desc": "long-range rain patterns by month"
+    },
+    {
+     "id": "care.textdraft",
+     "inputs": [
+      [
+       "FeeNotice",
+       false
+      ],
+      [
+       "Member",
+       true
+      ],
+      [
+       "Request",
+       true
+      ],
+      [
+       "FungicideAdvice",
+       false
+      ],
+      [
+       "RepairEstimate",
+       false
+      ],
+      [
+       "ShoppingList",
+       false
+      ]
+     ],
+     "output": "DraftMessage",
+     "desc": "draft an email"
+    }
+   ],
+   "slots": [
+    {
+     "name": "request",
+     "type": "Request",
+     "value": null
+    },
+    {
+     "name": "member",
+     "type": "Member",
+     "value": "Kamala"
+    },
+    {
+     "name": "day",
+     "type": "Day",
+     "value": null
+    },
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": null
+    }
+   ],
+   "message": "Look up the fine of Kamala and send them a reminder with the amount. Thank you.",
+   "system": "Write the plan for a user's message, using only these operations:\n- freetime(Member, Day) -> FreeTimes: open times on a day\n- carservice.run(Place) -> GarageList: where to take a broken vehicle\n- city.selling(Crop, Day?) -> PriceReport: current and past prices, buyers and exports\n- climate.find(Place) -> SeasonOutlook: long-range rain patterns by month\n- care.textdraft(FeeNotice?, Member, Request, FungicideAdvice?, RepairEstimate?, ShoppingList?) -> DraftMessage: draft an email\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: request:Request, member:Member \"Kamala\", day:Day, crop:Crop\nMESSAGE:\nLook up the fine of Kamala and send them a reminder with the amount. Thank you.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"freetime(\" (\"member\") \", \" (\"day\") \")\"\nt1o1 ::= \"carservice.run(\" (\"?\") \")\"\nt1o2 ::= \"city.selling(\" (\"crop\") \", \" (\"day\" | \"-\") \")\"\nt1o3 ::= \"climate.find(\" (\"?\") \")\"\nt1o4 ::= \"care.textdraft(\" (\"-\") \", \" (\"member\") \", \" (\"request\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4\nt2o0 ::= \"freetime(\" (\"member\") \", \" (\"day\") \")\"\nt2o1 ::= \"carservice.run(\" (\"?\") \")\"\nt2o2 ::= \"city.selling(\" (\"crop\") \", \" (\"day\" | \"-\") \")\"\nt2o3 ::= \"climate.find(\" (\"?\") \")\"\nt2o4 ::= \"care.textdraft(\" (\"-\") \", \" (\"member\") \", \" (\"request\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4\nt3o0 ::= \"freetime(\" (\"member\") \", \" (\"day\") \")\"\nt3o1 ::= \"carservice.run(\" (\"?\") \")\"\nt3o2 ::= \"city.selling(\" (\"crop\") \", \" (\"day\" | \"-\") \")\"\nt3o3 ::= \"climate.find(\" (\"?\") \")\"\nt3o4 ::= \"care.textdraft(\" (\"-\") \", \" (\"member\") \", \" (\"request\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4\nt4o0 ::= \"freetime(\" (\"member\") \", \" (\"day\") \")\"\nt4o1 ::= \"carservice.run(\" (\"?\") \")\"\nt4o2 ::= \"city.selling(\" (\"crop\") \", \" (\"day\" | \"-\") \")\"\nt4o3 ::= \"climate.find(\" (\"?\") \")\"\nt4o4 ::= \"care.textdraft(\" (\"-\") \", \" (\"member\") \", \" (\"request\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4",
+   "target": "care.textdraft(-, member, request, -, -, -)"
+  },
+  {
+   "kind": "linked",
+   "ops": [
+    {
+     "id": "blightspray.get",
+     "inputs": [
+      [
+       "Crop",
+       true
+      ],
+      [
+       "Forecast",
+       false
+      ]
+     ],
+     "output": "FungicideAdvice",
+     "desc": "sprays against plant disease"
+    },
+    {
+     "id": "fertility.get",
+     "inputs": [
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "NutrientsInfo",
+     "desc": "what plants need as food and how much"
+    },
+    {
+     "id": "forecast",
+     "inputs": [
+      [
+       "Location",
+       true
+      ],
+      [
+       "When",
+       false
+      ]
+     ],
+     "output": "Forecast",
+     "desc": "short-term weather predictions for a place"
+    }
+   ],
+   "slots": [
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": "brinjal"
+    },
+    {
+     "name": "when",
+     "type": "When",
+     "value": "on Friday"
+    },
+    {
+     "name": "vehicle",
+     "type": "Vehicle",
+     "value": null
+    },
+    {
+     "name": "location",
+     "type": "Location",
+     "value": null
+    }
+   ],
+   "message": "Which fungicide should I use on brinjal if it will be wet on Friday?",
+   "system": "Write the plan for a user's message, using only these operations:\n- blightspray.get(Crop, Forecast?) -> FungicideAdvice: sprays against plant disease\n- fertility.get(Question) -> NutrientsInfo: what plants need as food and how much\n- forecast(Location, When?) -> Forecast: short-term weather predictions for a place\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: question:Question, crop:Crop \"brinjal\", when:When \"on Friday\", vehicle:Vehicle, location:Location\nMESSAGE:\nWhich fungicide should I use on brinjal if it will be wet on Friday?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"blightspray.get(\" (\"crop\") \", \" (\"-\") \")\"\nt1o1 ::= \"fertility.get(\" (\"question\") \")\"\nt1o2 ::= \"forecast(\" (\"location\") \", \" (\"when\" | \"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2\nt2o0 ::= \"blightspray.get(\" (\"crop\") \", \" (\"@1\" | \"-\") \")\"\nt2o1 ::= \"fertility.get(\" (\"question\") \")\"\nt2o2 ::= \"forecast(\" (\"location\") \", \" (\"when\" | \"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2\nt3o0 ::= \"blightspray.get(\" (\"crop\") \", \" (\"@1\" | \"@2\" | \"-\") \")\"\nt3o1 ::= \"fertility.get(\" (\"question\") \")\"\nt3o2 ::= \"forecast(\" (\"location\") \", \" (\"when\" | \"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2\nt4o0 ::= \"blightspray.get(\" (\"crop\") \", \" (\"@1\" | \"@2\" | \"@3\" | \"-\") \")\"\nt4o1 ::= \"fertility.get(\" (\"question\") \")\"\nt4o2 ::= \"forecast(\" (\"location\") \", \" (\"when\" | \"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2",
+   "target": "forecast(location, when); blightspray.get(crop, @1)"
+  },
+  {
+   "kind": "linked",
+   "ops": [
+    {
+     "id": "houseplants",
+     "inputs": [
+      [
+       "Photo",
+       false
+      ],
+      [
+       "Text",
+       true
+      ]
+     ],
+     "output": "GardenTips",
+     "desc": "decorative gardens and indoor plants"
+    },
+    {
+     "id": "compost.get",
+     "inputs": [
+      [
+       "Text",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "CompostGuide",
+     "desc": "making and using compost and manure"
+    },
+    {
+     "id": "sprayer",
+     "inputs": [
+      [
+       "Photo",
+       false
+      ],
+      [
+       "Text",
+       true
+      ]
+     ],
+     "output": "SprayerHelp",
+     "desc": "spray tanks, pressure and nozzles"
+    },
+    {
+     "id": "care.ground",
+     "inputs": [
+      [
+       "Town",
+       true
+      ]
+     ],
+     "output": "SoilProfile",
+     "desc": "soil structure, depth and erosion"
+    },
+    {
+     "id": "drip",
+     "inputs": [
+      [
+       "SoilProfile",
+       false
+      ],
+      [
+       "Text",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "WateringPlan",
+     "desc": "watering, drip lines and sprinklers"
+    }
+   ],
+   "slots": [
+    {
+     "name": "dish",
+     "type": "Dish",
+     "value": null
+    },
+    {
+     "name": "photo",
+     "type": "Photo",
+     "value": null
+    },
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": "tea"
+    },
+    {
+     "name": "book",
+     "type": "Book",
+     "value": null
+    },
+    {
+     "name": "text",
+     "type": "Text",
+     "value": null
+    },
+    {
+     "name": "town",
+     "type": "Town",
+     "value": "Polonnaruwa"
+    }
+   ],
+   "message": "Does the soil in Polonnaruwa hold water, and how much should I give the tea because of that?",
+   "system": "Write the plan for a user's message, using only these operations:\n- houseplants(Photo?, Text) -> GardenTips: decorative gardens and indoor plants\n- compost.get(Text, Crop?) -> CompostGuide: making and using compost and manure\n- sprayer(Photo?, Text) -> SprayerHelp: spray tanks, pressure and nozzles\n- care.ground(Town) -> SoilProfile: soil structure, depth and erosion\n- drip(SoilProfile?, Text, Crop?) -> WateringPlan: watering, drip lines and sprinklers\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: dish:Dish, photo:Photo, crop:Crop \"tea\", book:Book, text:Text, town:Town \"Polonnaruwa\"\nMESSAGE:\nDoes the soil in Polonnaruwa hold water, and how much should I give the tea because of that?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"houseplants(\" (\"photo\" | \"-\") \", \" (\"text\") \")\"\nt1o1 ::= \"compost.get(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt1o2 ::= \"sprayer(\" (\"photo\" | \"-\") \", \" (\"text\") \")\"\nt1o3 ::= \"care.ground(\" (\"town\") \")\"\nt1o4 ::= \"drip(\" (\"-\") \", \" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4\nt2o0 ::= \"houseplants(\" (\"photo\" | \"-\") \", \" (\"text\") \")\"\nt2o1 ::= \"compost.get(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt2o2 ::= \"sprayer(\" (\"photo\" | \"-\") \", \" (\"text\") \")\"\nt2o3 ::= \"care.ground(\" (\"town\") \")\"\nt2o4 ::= \"drip(\" (\"@1\" | \"-\") \", \" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4\nt3o0 ::= \"houseplants(\" (\"photo\" | \"-\") \", \" (\"text\") \")\"\nt3o1 ::= \"compost.get(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt3o2 ::= \"sprayer(\" (\"photo\" | \"-\") \", \" (\"text\") \")\"\nt3o3 ::= \"care.ground(\" (\"town\") \")\"\nt3o4 ::= \"drip(\" (\"@1\" | \"@2\" | \"-\") \", \" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4\nt4o0 ::= \"houseplants(\" (\"photo\" | \"-\") \", \" (\"text\") \")\"\nt4o1 ::= \"compost.get(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt4o2 ::= \"sprayer(\" (\"photo\" | \"-\") \", \" (\"text\") \")\"\nt4o3 ::= \"care.ground(\" (\"town\") \")\"\nt4o4 ::= \"drip(\" (\"@1\" | \"@2\" | \"@3\" | \"-\") \", \" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4",
+   "target": "care.ground(town); drip(@1, text, crop)"
+  },
+  {
+   "kind": "linked_deep",
+   "ops": [
+    {
+     "id": "soil",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "SoilInfo",
+     "desc": "land fertility, manure, urea and pH"
+    },
+    {
+     "id": "estimate",
+     "inputs": [
+      [
+       "FaultReport",
+       false
+      ],
+      [
+       "Machine",
+       true
+      ]
+     ],
+     "output": "RepairEstimate",
+     "desc": "garage charges"
+    },
+    {
+     "id": "breakdown",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ],
+      [
+       "Machine",
+       false
+      ]
+     ],
+     "output": "FaultReport",
+     "desc": "what is wrong with an engine"
+    },
+    {
+     "id": "boundary.advise",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Town",
+       false
+      ]
+     ],
+     "output": "LandInfo",
+     "desc": "legal questions about farm land"
+    },
+    {
+     "id": "farm.agenda",
+     "inputs": [
+      [
+       "Person",
+       false
+      ],
+      [
+       "When",
+       true
+      ]
+     ],
+     "output": "FreeTimes",
+     "desc": "open times on a day"
+    },
+    {
+     "id": "testsheet",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ]
+     ],
+     "output": "LabResult",
+     "desc": "what a laboratory result says"
+    },
+    {
+     "id": "storebugs",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "StoreFinding",
+     "desc": "insects in stored grain, seed or tubers"
+    },
+    {
+     "id": "picking",
+     "inputs": [
+      [
+       "Crop",
+       true
+      ]
+     ],
+     "output": "HarvestAdvice",
+     "desc": "when and how to pick a crop"
+    },
+    {
+     "id": "carservice",
+     "inputs": [
+      [
+       "Town",
+       true
+      ]
+     ],
+     "output": "GarageList",
+     "desc": "find a repair shop in a town"
+    },
+    {
+     "id": "loan",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Town",
+       false
+      ]
+     ],
+     "output": "LoanInfo",
+     "desc": "bank credit for growers"
+    },
+    {
+     "id": "mailer",
+     "inputs": [
+      [
+       "Person",
+       true
+      ],
+      [
+       "DocSummary",
+       false
+      ],
+      [
+       "RepairEstimate",
+       false
+      ]
+     ],
+     "output": "DraftMessage",
+     "desc": "send a short note to someone"
+    }
+   ],
+   "slots": [
+    {
+     "name": "town",
+     "type": "Town",
+     "value": null
+    },
+    {
+     "name": "picture",
+     "type": "Picture",
+     "value": null
+    },
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": null
+    },
+    {
+     "name": "machine",
+     "type": "Machine",
+     "value": "scooter"
+    },
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "person",
+     "type": "Person",
+     "value": "Anoma"
+    }
+   ],
+   "message": "Dear Sir, Find out what is wrong with this scooter, estimate the repair, and send Anoma the amount.",
+   "system": "Write the plan for a user's message, using only these operations:\n- soil(Question, Crop?) -> SoilInfo: land fertility, manure, urea and pH\n- estimate(FaultReport?, Machine) -> RepairEstimate: garage charges\n- breakdown(Picture, Machine?) -> FaultReport: what is wrong with an engine\n- boundary.advise(Question, Town?) -> LandInfo: legal questions about farm land\n- farm.agenda(Person?, When) -> FreeTimes: open times on a day\n- testsheet(Picture) -> LabResult: what a laboratory result says\n- storebugs(Question, Crop?) -> StoreFinding: insects in stored grain, seed or tubers\n- picking(Crop) -> HarvestAdvice: when and how to pick a crop\n- carservice(Town) -> GarageList: find a repair shop in a town\n- loan(Question, Town?) -> LoanInfo: bank credit for growers\n- mailer(Person, DocSummary?, RepairEstimate?) -> DraftMessage: send a short note to someone\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: town:Town, picture:Picture, crop:Crop, machine:Machine \"scooter\", question:Question, person:Person \"Anoma\"\nMESSAGE:\nDear Sir, Find out what is wrong with this scooter, estimate the repair, and send Anoma the amount.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"soil(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt1o1 ::= \"estimate(\" (\"-\") \", \" (\"machine\") \")\"\nt1o2 ::= \"breakdown(\" (\"picture\") \", \" (\"machine\" | \"-\") \")\"\nt1o3 ::= \"boundary.advise(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt1o4 ::= \"farm.agenda(\" (\"person\" | \"-\") \", \" (\"?\") \")\"\nt1o5 ::= \"testsheet(\" (\"picture\") \")\"\nt1o6 ::= \"storebugs(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt1o7 ::= \"picking(\" (\"crop\") \")\"\nt1o8 ::= \"carservice(\" (\"town\") \")\"\nt1o9 ::= \"loan(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt1o10 ::= \"mailer(\" (\"person\") \", \" (\"-\") \", \" (\"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6 | t1o7 | t1o8 | t1o9 | t1o10\nt2o0 ::= \"soil(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt2o1 ::= \"estimate(\" (\"@1\" | \"-\") \", \" (\"machine\") \")\"\nt2o2 ::= \"breakdown(\" (\"picture\") \", \" (\"machine\" | \"-\") \")\"\nt2o3 ::= \"boundary.advise(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt2o4 ::= \"farm.agenda(\" (\"person\" | \"-\") \", \" (\"?\") \")\"\nt2o5 ::= \"testsheet(\" (\"picture\") \")\"\nt2o6 ::= \"storebugs(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt2o7 ::= \"picking(\" (\"crop\") \")\"\nt2o8 ::= \"carservice(\" (\"town\") \")\"\nt2o9 ::= \"loan(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt2o10 ::= \"mailer(\" (\"person\") \", \" (\"-\") \", \" (\"@1\" | \"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6 | t2o7 | t2o8 | t2o9 | t2o10\nt3o0 ::= \"soil(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt3o1 ::= \"estimate(\" (\"@1\" | \"@2\" | \"-\") \", \" (\"machine\") \")\"\nt3o2 ::= \"breakdown(\" (\"picture\") \", \" (\"machine\" | \"-\") \")\"\nt3o3 ::= \"boundary.advise(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt3o4 ::= \"farm.agenda(\" (\"person\" | \"-\") \", \" (\"?\") \")\"\nt3o5 ::= \"testsheet(\" (\"picture\") \")\"\nt3o6 ::= \"storebugs(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt3o7 ::= \"picking(\" (\"crop\") \")\"\nt3o8 ::= \"carservice(\" (\"town\") \")\"\nt3o9 ::= \"loan(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt3o10 ::= \"mailer(\" (\"person\") \", \" (\"-\") \", \" (\"@1\" | \"@2\" | \"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6 | t3o7 | t3o8 | t3o9 | t3o10\nt4o0 ::= \"soil(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt4o1 ::= \"estimate(\" (\"@1\" | \"@2\" | \"@3\" | \"-\") \", \" (\"machine\") \")\"\nt4o2 ::= \"breakdown(\" (\"picture\") \", \" (\"machine\" | \"-\") \")\"\nt4o3 ::= \"boundary.advise(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt4o4 ::= \"farm.agenda(\" (\"person\" | \"-\") \", \" (\"?\") \")\"\nt4o5 ::= \"testsheet(\" (\"picture\") \")\"\nt4o6 ::= \"storebugs(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt4o7 ::= \"picking(\" (\"crop\") \")\"\nt4o8 ::= \"carservice(\" (\"town\") \")\"\nt4o9 ::= \"loan(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt4o10 ::= \"mailer(\" (\"person\") \", \" (\"-\") \", \" (\"@1\" | \"@2\" | \"@3\" | \"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6 | t4o7 | t4o8 | t4o9 | t4o10",
+   "target": "breakdown(picture, machine); estimate(@1, machine); mailer(person, -, @2)"
+  },
+  {
+   "kind": "linked_deep",
+   "ops": [
+    {
+     "id": "chemicals",
+     "inputs": [
+      [
+       "Image",
+       true
+      ],
+      [
+       "Text",
+       false
+      ]
+     ],
+     "output": "SafetySheet",
+     "desc": "storing, wearing protection for and disposing of farm chemicals"
+    },
+    {
+     "id": "farm.infection",
+     "inputs": [
+      [
+       "Text",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "DiseaseFinding",
+     "desc": "working out which disease a plant has"
+    },
+    {
+     "id": "soils.find",
+     "inputs": [
+      [
+       "Text",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "SoilInfo",
+     "desc": "soil condition and feeding crops"
+    },
+    {
+     "id": "desk.fungicide",
+     "inputs": [
+      [
+       "Crop",
+       true
+      ],
+      [
+       "DiseaseFinding",
+       true
+      ],
+      [
+       "Forecast",
+       false
+      ]
+     ],
+     "output": "FungicideAdvice",
+     "desc": "sprays against plant disease"
+    },
+    {
+     "id": "desk.textdraft",
+     "inputs": [
+      [
+       "Person",
+       true
+      ],
+      [
+       "FungicideAdvice",
+       true
+      ],
+      [
+       "FeeNotice",
+       false
+      ],
+      [
+       "RepairEstimate",
+       false
+      ]
+     ],
+     "output": "DraftMessage",
+     "desc": "write a message to a person"
+    }
+   ],
+   "slots": [
+    {
+     "name": "product",
+     "type": "Product",
+     "value": null
+    },
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": "pepper"
+    },
+    {
+     "name": "text",
+     "type": "Text",
+     "value": null
+    },
+    {
+     "name": "image",
+     "type": "Image",
+     "value": null
+    },
+    {
+     "name": "person",
+     "type": "Person",
+     "value": "Farook"
+    }
+   ],
+   "message": "Find what disease is on my pepper, choose the fungicide for it and tell Farook which one to buy.",
+   "system": "Write the plan for a user's message, using only these operations:\n- chemicals(Image, Text?) -> SafetySheet: storing, wearing protection for and disposing of farm chemicals\n- farm.infection(Text, Crop?) -> DiseaseFinding: working out which disease a plant has\n- soils.find(Text, Crop?) -> SoilInfo: soil condition and feeding crops\n- desk.fungicide(Crop, DiseaseFinding, Forecast?) -> FungicideAdvice: sprays against plant disease\n- desk.textdraft(Person, FungicideAdvice, FeeNotice?, RepairEstimate?) -> DraftMessage: write a message to a person\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: product:Product, crop:Crop \"pepper\", text:Text, image:Image, person:Person \"Farook\"\nMESSAGE:\nFind what disease is on my pepper, choose the fungicide for it and tell Farook which one to buy.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"chemicals(\" (\"image\") \", \" (\"text\" | \"-\") \")\"\nt1o1 ::= \"farm.infection(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt1o2 ::= \"soils.find(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt1o3 ::= \"desk.fungicide(\" (\"crop\") \", \" (\"?\") \", \" (\"-\") \")\"\nt1o4 ::= \"desk.textdraft(\" (\"person\") \", \" (\"?\") \", \" (\"-\") \", \" (\"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4\nt2o0 ::= \"chemicals(\" (\"image\") \", \" (\"text\" | \"-\") \")\"\nt2o1 ::= \"farm.infection(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt2o2 ::= \"soils.find(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt2o3 ::= \"desk.fungicide(\" (\"crop\") \", \" (\"@1\" | \"?\") \", \" (\"-\") \")\"\nt2o4 ::= \"desk.textdraft(\" (\"person\") \", \" (\"@1\" | \"?\") \", \" (\"-\") \", \" (\"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4\nt3o0 ::= \"chemicals(\" (\"image\") \", \" (\"text\" | \"-\") \")\"\nt3o1 ::= \"farm.infection(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt3o2 ::= \"soils.find(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt3o3 ::= \"desk.fungicide(\" (\"crop\") \", \" (\"@1\" | \"@2\" | \"?\") \", \" (\"-\") \")\"\nt3o4 ::= \"desk.textdraft(\" (\"person\") \", \" (\"@1\" | \"@2\" | \"?\") \", \" (\"-\") \", \" (\"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4\nt4o0 ::= \"chemicals(\" (\"image\") \", \" (\"text\" | \"-\") \")\"\nt4o1 ::= \"farm.infection(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt4o2 ::= \"soils.find(\" (\"text\") \", \" (\"crop\" | \"-\") \")\"\nt4o3 ::= \"desk.fungicide(\" (\"crop\") \", \" (\"@1\" | \"@2\" | \"@3\" | \"?\") \", \" (\"-\") \")\"\nt4o4 ::= \"desk.textdraft(\" (\"person\") \", \" (\"@1\" | \"@2\" | \"@3\" | \"?\") \", \" (\"-\") \", \" (\"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4",
+   "target": "farm.infection(text, crop); desk.fungicide(crop, @1, -); desk.textdraft(person, @2, -, -)"
+  },
+  {
+   "kind": "linked_plus",
+   "ops": [
+    {
+     "id": "home.sickness",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ],
+      [
+       "Produce",
+       false
+      ]
+     ],
+     "output": "DiseaseFinding",
+     "desc": "signs of fungal, bacterial or viral disease on crops"
+    },
+    {
+     "id": "prevention",
+     "inputs": [
+      [
+       "Request",
+       true
+      ],
+      [
+       "Produce",
+       true
+      ]
+     ],
+     "output": "PreventionPlan",
+     "desc": "ways to keep crops free of disease"
+    },
+    {
+     "id": "nutrition.find",
+     "inputs": [
+      [
+       "Dish",
+       true
+      ]
+     ],
+     "output": "NutritionFacts",
+     "desc": "calories and vitamins in a dish"
+    },
+    {
+     "id": "foodmaking",
+     "inputs": [
+      [
+       "Produce",
+       true
+      ]
+     ],
+     "output": "ProductGuide",
+     "desc": "small food processing"
+    },
+    {
+     "id": "fungicides.find",
+     "inputs": [
+      [
+       "DiseaseFinding",
+       true
+      ],
+      [
+       "Produce",
+       true
+      ],
+      [
+       "Request",
+       false
+      ]
+     ],
+     "output": "FungicideAdvice",
+     "desc": "which fungicide to use, how much and how often"
+    }
+   ],
+   "slots": [
+    {
+     "name": "dish",
+     "type": "Dish",
+     "value": "vegetable roti"
+    },
+    {
+     "name": "picture",
+     "type": "Picture",
+     "value": null
+    },
+    {
+     "name": "request",
+     "type": "Request",
+     "value": null
+    },
+    {
+     "name": "produce",
+     "type": "Produce",
+     "value": null
+    }
+   ],
+   "message": "uh which fungicide works against the disease on this radish? Also, is vegetable roti healthy for a child",
+   "system": "Write the plan for a user's message, using only these operations:\n- home.sickness(Picture, Produce?) -> DiseaseFinding: signs of fungal, bacterial or viral disease on crops\n- prevention(Request, Produce) -> PreventionPlan: ways to keep crops free of disease\n- nutrition.find(Dish) -> NutritionFacts: calories and vitamins in a dish\n- foodmaking(Produce) -> ProductGuide: small food processing\n- fungicides.find(DiseaseFinding, Produce, Request?) -> FungicideAdvice: which fungicide to use, how much and how often\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: dish:Dish \"vegetable roti\", picture:Picture, request:Request, produce:Produce\nMESSAGE:\nuh which fungicide works against the disease on this radish? Also, is vegetable roti healthy for a child\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"home.sickness(\" (\"picture\") \", \" (\"produce\" | \"-\") \")\"\nt1o1 ::= \"prevention(\" (\"request\") \", \" (\"produce\") \")\"\nt1o2 ::= \"nutrition.find(\" (\"dish\") \")\"\nt1o3 ::= \"foodmaking(\" (\"produce\") \")\"\nt1o4 ::= \"fungicides.find(\" (\"?\") \", \" (\"produce\") \", \" (\"request\" | \"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4\nt2o0 ::= \"home.sickness(\" (\"picture\") \", \" (\"produce\" | \"-\") \")\"\nt2o1 ::= \"prevention(\" (\"request\") \", \" (\"produce\") \")\"\nt2o2 ::= \"nutrition.find(\" (\"dish\") \")\"\nt2o3 ::= \"foodmaking(\" (\"produce\") \")\"\nt2o4 ::= \"fungicides.find(\" (\"@1\" | \"?\") \", \" (\"produce\") \", \" (\"request\" | \"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4\nt3o0 ::= \"home.sickness(\" (\"picture\") \", \" (\"produce\" | \"-\") \")\"\nt3o1 ::= \"prevention(\" (\"request\") \", \" (\"produce\") \")\"\nt3o2 ::= \"nutrition.find(\" (\"dish\") \")\"\nt3o3 ::= \"foodmaking(\" (\"produce\") \")\"\nt3o4 ::= \"fungicides.find(\" (\"@1\" | \"@2\" | \"?\") \", \" (\"produce\") \", \" (\"request\" | \"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4\nt4o0 ::= \"home.sickness(\" (\"picture\") \", \" (\"produce\" | \"-\") \")\"\nt4o1 ::= \"prevention(\" (\"request\") \", \" (\"produce\") \")\"\nt4o2 ::= \"nutrition.find(\" (\"dish\") \")\"\nt4o3 ::= \"foodmaking(\" (\"produce\") \")\"\nt4o4 ::= \"fungicides.find(\" (\"@1\" | \"@2\" | \"@3\" | \"?\") \", \" (\"produce\") \", \" (\"request\" | \"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4",
+   "target": "home.sickness(picture, produce); fungicides.find(@1, produce, request); nutrition.find(dish)"
+  },
+  {
+   "kind": "linked_plus",
+   "ops": [
+    {
+     "id": "home.instore",
+     "inputs": [
+      [
+       "Article",
+       true
+      ],
+      [
+       "Town",
+       false
+      ]
+     ],
+     "output": "StockReport",
+     "desc": "whether a shop has a product"
+    },
+    {
+     "id": "nutrients.run",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Town",
+       false
+      ]
+     ],
+     "output": "NutrientsInfo",
+     "desc": "what plants need as food and how much"
+    },
+    {
+     "id": "emergency.check",
+     "inputs": [
+      [
+       "Question",
+       false
+      ],
+      [
+       "Town",
+       true
+      ]
+     ],
+     "output": "EmergencySteps",
+     "desc": "someone is hurt and needs help now"
+    },
+    {
+     "id": "infestation.check",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "PestInfo",
+     "desc": "pest attacks and their control"
+    },
+    {
+     "id": "drip.run",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ],
+      [
+       "Forecast",
+       false
+      ],
+      [
+       "SoilProfile",
+       false
+      ]
+     ],
+     "output": "WateringPlan",
+     "desc": "watering, drip lines and sprinklers"
+    },
+    {
+     "id": "weeding",
+     "inputs": [
+      [
+       "Crop",
+       false
+      ],
+      [
+       "Picture",
+       true
+      ]
+     ],
+     "output": "WeedAdvice",
+     "desc": "grass and other weeds in crops"
+    },
+    {
+     "id": "message",
+     "inputs": [
+      [
+       "Contact",
+       true
+      ],
+      [
+       "DeliveryPlan",
+       false
+      ],
+      [
+       "DocSummary",
+       false
+      ],
+      [
+       "ShoppingList",
+       false
+      ],
+      [
+       "Timetable",
+       false
+      ]
+     ],
+     "output": "DraftMessage",
+     "desc": "send a short note to someone"
+    },
+    {
+     "id": "care.earth",
+     "inputs": [
+      [
+       "Crop",
+       false
+      ],
+      [
+       "Town",
+       true
+      ]
+     ],
+     "output": "SoilProfile",
+     "desc": "clay, sandy and other soils"
+    },
+    {
+     "id": "kitchen.run",
+     "inputs": [
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "KitchenHelp",
+     "desc": "how to make a dish"
+    },
+    {
+     "id": "farm.loan",
+     "inputs": [
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "LoanInfo",
+     "desc": "bank credit for growers"
+    },
+    {
+     "id": "plantdisease.check",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "DiseaseInfo",
+     "desc": "fungal, bacterial and viral crop illness"
+    }
+   ],
+   "slots": [
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": "pepper"
+    },
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "town",
+     "type": "Town",
+     "value": "Kegalle"
+    }
+   ],
+   "message": "Two things. Given the soil of Kegalle, how many times a week should pepper be watered. Pesticide splashed into my eyes it burns",
+   "system": "Write the plan for a user's message, using only these operations:\n- home.instore(Article, Town?) -> StockReport: whether a shop has a product\n- nutrients.run(Question, Town?) -> NutrientsInfo: what plants need as food and how much\n- emergency.check(Question?, Town) -> EmergencySteps: someone is hurt and needs help now\n- infestation.check(Question, Crop?) -> PestInfo: pest attacks and their control\n- drip.run(Question, Crop?, Forecast?, SoilProfile?) -> WateringPlan: watering, drip lines and sprinklers\n- weeding(Crop?, Picture) -> WeedAdvice: grass and other weeds in crops\n- message(Contact, DeliveryPlan?, DocSummary?, ShoppingList?, Timetable?) -> DraftMessage: send a short note to someone\n- care.earth(Crop?, Town) -> SoilProfile: clay, sandy and other soils\n- kitchen.run(Question) -> KitchenHelp: how to make a dish\n- farm.loan(Question) -> LoanInfo: bank credit for growers\n- plantdisease.check(Question, Crop?) -> DiseaseInfo: fungal, bacterial and viral crop illness\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: crop:Crop \"pepper\", question:Question, town:Town \"Kegalle\"\nMESSAGE:\nTwo things. Given the soil of Kegalle, how many times a week should pepper be watered. Pesticide splashed into my eyes it burns\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"home.instore(\" (\"?\") \", \" (\"town\" | \"-\") \")\"\nt1o1 ::= \"nutrients.run(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt1o2 ::= \"emergency.check(\" (\"question\" | \"-\") \", \" (\"town\") \")\"\nt1o3 ::= \"infestation.check(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt1o4 ::= \"drip.run(\" (\"question\") \", \" (\"crop\" | \"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt1o5 ::= \"weeding(\" (\"crop\" | \"-\") \", \" (\"?\") \")\"\nt1o6 ::= \"message(\" (\"?\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt1o7 ::= \"care.earth(\" (\"crop\" | \"-\") \", \" (\"town\") \")\"\nt1o8 ::= \"kitchen.run(\" (\"question\") \")\"\nt1o9 ::= \"farm.loan(\" (\"question\") \")\"\nt1o10 ::= \"plantdisease.check(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6 | t1o7 | t1o8 | t1o9 | t1o10\nt2o0 ::= \"home.instore(\" (\"?\") \", \" (\"town\" | \"-\") \")\"\nt2o1 ::= \"nutrients.run(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt2o2 ::= \"emergency.check(\" (\"question\" | \"-\") \", \" (\"town\") \")\"\nt2o3 ::= \"infestation.check(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt2o4 ::= \"drip.run(\" (\"question\") \", \" (\"crop\" | \"-\") \", \" (\"-\") \", \" (\"@1\" | \"-\") \")\"\nt2o5 ::= \"weeding(\" (\"crop\" | \"-\") \", \" (\"?\") \")\"\nt2o6 ::= \"message(\" (\"?\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt2o7 ::= \"care.earth(\" (\"crop\" | \"-\") \", \" (\"town\") \")\"\nt2o8 ::= \"kitchen.run(\" (\"question\") \")\"\nt2o9 ::= \"farm.loan(\" (\"question\") \")\"\nt2o10 ::= \"plantdisease.check(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6 | t2o7 | t2o8 | t2o9 | t2o10\nt3o0 ::= \"home.instore(\" (\"?\") \", \" (\"town\" | \"-\") \")\"\nt3o1 ::= \"nutrients.run(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt3o2 ::= \"emergency.check(\" (\"question\" | \"-\") \", \" (\"town\") \")\"\nt3o3 ::= \"infestation.check(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt3o4 ::= \"drip.run(\" (\"question\") \", \" (\"crop\" | \"-\") \", \" (\"-\") \", \" (\"@1\" | \"@2\" | \"-\") \")\"\nt3o5 ::= \"weeding(\" (\"crop\" | \"-\") \", \" (\"?\") \")\"\nt3o6 ::= \"message(\" (\"?\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt3o7 ::= \"care.earth(\" (\"crop\" | \"-\") \", \" (\"town\") \")\"\nt3o8 ::= \"kitchen.run(\" (\"question\") \")\"\nt3o9 ::= \"farm.loan(\" (\"question\") \")\"\nt3o10 ::= \"plantdisease.check(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6 | t3o7 | t3o8 | t3o9 | t3o10\nt4o0 ::= \"home.instore(\" (\"?\") \", \" (\"town\" | \"-\") \")\"\nt4o1 ::= \"nutrients.run(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt4o2 ::= \"emergency.check(\" (\"question\" | \"-\") \", \" (\"town\") \")\"\nt4o3 ::= \"infestation.check(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt4o4 ::= \"drip.run(\" (\"question\") \", \" (\"crop\" | \"-\") \", \" (\"-\") \", \" (\"@1\" | \"@2\" | \"@3\" | \"-\") \")\"\nt4o5 ::= \"weeding(\" (\"crop\" | \"-\") \", \" (\"?\") \")\"\nt4o6 ::= \"message(\" (\"?\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt4o7 ::= \"care.earth(\" (\"crop\" | \"-\") \", \" (\"town\") \")\"\nt4o8 ::= \"kitchen.run(\" (\"question\") \")\"\nt4o9 ::= \"farm.loan(\" (\"question\") \")\"\nt4o10 ::= \"plantdisease.check(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6 | t4o7 | t4o8 | t4o9 | t4o10",
+   "target": "care.earth(crop, town); drip.run(question, crop, -, @1); emergency.check(question, town)"
+  },
+  {
+   "kind": "missing_input",
+   "ops": [
+    {
+     "id": "city.message",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "FeeNotice",
+       false
+      ],
+      [
+       "Member",
+       false
+      ],
+      [
+       "DeliveryPlan",
+       false
+      ],
+      [
+       "Timetable",
+       false
+      ]
+     ],
+     "output": "DraftMessage",
+     "desc": "write a message to a person"
+    },
+    {
+     "id": "city.fines",
+     "inputs": [
+      [
+       "Member",
+       true
+      ],
+      [
+       "Title",
+       true
+      ]
+     ],
+     "output": "FeeNotice",
+     "desc": "overdue charges"
+    },
+    {
+     "id": "schedule",
+     "inputs": [
+      [
+       "Member",
+       true
+      ],
+      [
+       "When",
+       true
+      ]
+     ],
+     "output": "MeetingInvite",
+     "desc": "plan a call with someone"
+    },
+    {
+     "id": "care.doctor",
+     "inputs": [
+      [
+       "Site",
+       true
+      ],
+      [
+       "When",
+       false
+      ]
+     ],
+     "output": "VisitTimes",
+     "desc": "doctor appointments that are open"
+    }
+   ],
+   "slots": [
+    {
+     "name": "member2",
+     "type": "Member",
+     "value": "Farook"
+    },
+    {
+     "name": "member1",
+     "type": "Member",
+     "value": "Dilani"
+    },
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "site",
+     "type": "Site",
+     "value": null
+    }
+   ],
+   "message": "What is the fine on Dilani's account and also write to Farook that I will be late.",
+   "system": "Write the plan for a user's message, using only these operations:\n- city.message(Question, FeeNotice?, Member?, DeliveryPlan?, Timetable?) -> DraftMessage: write a message to a person\n- city.fines(Member, Title) -> FeeNotice: overdue charges\n- schedule(Member, When) -> MeetingInvite: plan a call with someone\n- care.doctor(Site, When?) -> VisitTimes: doctor appointments that are open\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: member2:Member \"Farook\", member1:Member \"Dilani\", question:Question, site:Site\nMESSAGE:\nWhat is the fine on Dilani's account and also write to Farook that I will be late.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"city.message(\" (\"question\") \", \" (\"-\") \", \" (\"member2\" | \"member1\" | \"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt1o1 ::= \"city.fines(\" (\"member2\" | \"member1\") \", \" (\"?\") \")\"\nt1o2 ::= \"schedule(\" (\"member2\" | \"member1\") \", \" (\"?\") \")\"\nt1o3 ::= \"care.doctor(\" (\"site\") \", \" (\"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3\nt2o0 ::= \"city.message(\" (\"question\") \", \" (\"@1\" | \"-\") \", \" (\"member2\" | \"member1\" | \"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt2o1 ::= \"city.fines(\" (\"member2\" | \"member1\") \", \" (\"?\") \")\"\nt2o2 ::= \"schedule(\" (\"member2\" | \"member1\") \", \" (\"?\") \")\"\nt2o3 ::= \"care.doctor(\" (\"site\") \", \" (\"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3\nt3o0 ::= \"city.message(\" (\"question\") \", \" (\"@1\" | \"@2\" | \"-\") \", \" (\"member2\" | \"member1\" | \"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt3o1 ::= \"city.fines(\" (\"member2\" | \"member1\") \", \" (\"?\") \")\"\nt3o2 ::= \"schedule(\" (\"member2\" | \"member1\") \", \" (\"?\") \")\"\nt3o3 ::= \"care.doctor(\" (\"site\") \", \" (\"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3\nt4o0 ::= \"city.message(\" (\"question\") \", \" (\"@1\" | \"@2\" | \"@3\" | \"-\") \", \" (\"member2\" | \"member1\" | \"-\") \", \" (\"-\") \", \" (\"-\") \")\"\nt4o1 ::= \"city.fines(\" (\"member2\" | \"member1\") \", \" (\"?\") \")\"\nt4o2 ::= \"schedule(\" (\"member2\" | \"member1\") \", \" (\"?\") \")\"\nt4o3 ::= \"care.doctor(\" (\"site\") \", \" (\"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3",
+   "target": "city.fines(member1, ?); city.message(question, -, member2, -, -)"
+  },
+  {
+   "kind": "missing_input",
+   "ops": [
+    {
+     "id": "computer",
+     "inputs": [
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "DeviceHelp",
+     "desc": "help with a device or app"
+    },
+    {
+     "id": "shortage",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "NutrientFinding",
+     "desc": "telling which plant food is missing"
+    },
+    {
+     "id": "farm.instore",
+     "inputs": [
+      [
+       "Product",
+       true
+      ]
+     ],
+     "output": "StockReport",
+     "desc": "whether a shop has a product"
+    },
+    {
+     "id": "equipment",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Site",
+       false
+      ]
+     ],
+     "output": "MachineHelp",
+     "desc": "engines, threshers and seeders"
+    },
+    {
+     "id": "care.chemicals",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Image",
+       false
+      ]
+     ],
+     "output": "SafetySheet",
+     "desc": "pesticide labels, empty bottles and waiting times"
+    },
+    {
+     "id": "care.rain",
+     "inputs": [
+      [
+       "Site",
+       true
+      ],
+      [
+       "Day",
+       true
+      ]
+     ],
+     "output": "Forecast",
+     "desc": "short-term weather predictions for a place"
+    },
+    {
+     "id": "city.bookloan",
+     "inputs": [
+      [
+       "Title",
+       true
+      ],
+      [
+       "Contact",
+       false
+      ],
+      [
+       "BookRecord",
+       false
+      ]
+     ],
+     "output": "LoanSlip",
+     "desc": "put a book on hold"
+    },
+    {
+     "id": "watering",
+     "inputs": [
+      [
+       "Forecast",
+       false
+      ],
+      [
+       "Crop",
+       true
+      ],
+      [
+       "Site",
+       false
+      ]
+     ],
+     "output": "WateringPlan",
+     "desc": "irrigation timing for crops"
+    },
+    {
+     "id": "credit",
+     "inputs": [
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "LoanInfo",
+     "desc": "bank credit for growers"
+    },
+    {
+     "id": "care.disease",
+     "inputs": [
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "DiseaseInfo",
+     "desc": "fungal, bacterial and viral crop illness"
+    }
+   ],
+   "slots": [
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "product",
+     "type": "Product",
+     "value": "table fan"
+    },
+    {
+     "name": "contact",
+     "type": "Contact",
+     "value": null
+    },
+    {
+     "name": "title",
+     "type": "Title",
+     "value": null
+    },
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": "ginger"
+    },
+    {
+     "name": "day",
+     "type": "Day",
+     "value": "the day after tomorrow"
+    }
+   ],
+   "message": "Do I still need to water the ginger the day after tomorrow if rain is coming to Kandy? How many units of the table fan are left in Hambantota?",
+   "system": "Write the plan for a user's message, using only these operations:\n- computer(Question) -> DeviceHelp: help with a device or app\n- shortage(Question, Crop?) -> NutrientFinding: telling which plant food is missing\n- farm.instore(Product) -> StockReport: whether a shop has a product\n- equipment(Question, Site?) -> MachineHelp: engines, threshers and seeders\n- care.chemicals(Question, Image?) -> SafetySheet: pesticide labels, empty bottles and waiting times\n- care.rain(Site, Day) -> Forecast: short-term weather predictions for a place\n- city.bookloan(Title, Contact?, BookRecord?) -> LoanSlip: put a book on hold\n- watering(Forecast?, Crop, Site?) -> WateringPlan: irrigation timing for crops\n- credit(Question) -> LoanInfo: bank credit for growers\n- care.disease(Question) -> DiseaseInfo: fungal, bacterial and viral crop illness\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: question:Question, product:Product \"table fan\", contact:Contact, title:Title, crop:Crop \"ginger\", day:Day \"the day after tomorrow\"\nMESSAGE:\nDo I still need to water the ginger the day after tomorrow if rain is coming to Kandy? How many units of the table fan are left in Hambantota?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"computer(\" (\"question\") \")\"\nt1o1 ::= \"shortage(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt1o2 ::= \"farm.instore(\" (\"product\") \")\"\nt1o3 ::= \"equipment(\" (\"question\") \", \" (\"-\") \")\"\nt1o4 ::= \"care.chemicals(\" (\"question\") \", \" (\"-\") \")\"\nt1o5 ::= \"care.rain(\" (\"?\") \", \" (\"day\") \")\"\nt1o6 ::= \"city.bookloan(\" (\"title\") \", \" (\"contact\" | \"-\") \", \" (\"-\") \")\"\nt1o7 ::= \"watering(\" (\"-\") \", \" (\"crop\") \", \" (\"-\") \")\"\nt1o8 ::= \"credit(\" (\"question\") \")\"\nt1o9 ::= \"care.disease(\" (\"question\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6 | t1o7 | t1o8 | t1o9\nt2o0 ::= \"computer(\" (\"question\") \")\"\nt2o1 ::= \"shortage(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt2o2 ::= \"farm.instore(\" (\"product\") \")\"\nt2o3 ::= \"equipment(\" (\"question\") \", \" (\"-\") \")\"\nt2o4 ::= \"care.chemicals(\" (\"question\") \", \" (\"-\") \")\"\nt2o5 ::= \"care.rain(\" (\"?\") \", \" (\"day\") \")\"\nt2o6 ::= \"city.bookloan(\" (\"title\") \", \" (\"contact\" | \"-\") \", \" (\"-\") \")\"\nt2o7 ::= \"watering(\" (\"@1\" | \"-\") \", \" (\"crop\") \", \" (\"-\") \")\"\nt2o8 ::= \"credit(\" (\"question\") \")\"\nt2o9 ::= \"care.disease(\" (\"question\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6 | t2o7 | t2o8 | t2o9\nt3o0 ::= \"computer(\" (\"question\") \")\"\nt3o1 ::= \"shortage(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt3o2 ::= \"farm.instore(\" (\"product\") \")\"\nt3o3 ::= \"equipment(\" (\"question\") \", \" (\"-\") \")\"\nt3o4 ::= \"care.chemicals(\" (\"question\") \", \" (\"-\") \")\"\nt3o5 ::= \"care.rain(\" (\"?\") \", \" (\"day\") \")\"\nt3o6 ::= \"city.bookloan(\" (\"title\") \", \" (\"contact\" | \"-\") \", \" (\"-\") \")\"\nt3o7 ::= \"watering(\" (\"@1\" | \"@2\" | \"-\") \", \" (\"crop\") \", \" (\"-\") \")\"\nt3o8 ::= \"credit(\" (\"question\") \")\"\nt3o9 ::= \"care.disease(\" (\"question\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6 | t3o7 | t3o8 | t3o9\nt4o0 ::= \"computer(\" (\"question\") \")\"\nt4o1 ::= \"shortage(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt4o2 ::= \"farm.instore(\" (\"product\") \")\"\nt4o3 ::= \"equipment(\" (\"question\") \", \" (\"-\") \")\"\nt4o4 ::= \"care.chemicals(\" (\"question\") \", \" (\"-\") \")\"\nt4o5 ::= \"care.rain(\" (\"?\") \", \" (\"day\") \")\"\nt4o6 ::= \"city.bookloan(\" (\"title\") \", \" (\"contact\" | \"-\") \", \" (\"-\") \")\"\nt4o7 ::= \"watering(\" (\"@1\" | \"@2\" | \"@3\" | \"-\") \", \" (\"crop\") \", \" (\"-\") \")\"\nt4o8 ::= \"credit(\" (\"question\") \")\"\nt4o9 ::= \"care.disease(\" (\"question\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6 | t4o7 | t4o8 | t4o9",
+   "target": "care.rain(?, day); watering(@1, crop, -); farm.instore(product)"
+  },
+  {
+   "kind": "no_port",
+   "ops": [
+    {
+     "id": "knapsack",
+     "inputs": [
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "SprayerHelp",
+     "desc": "spray tanks, pressure and nozzles"
+    },
+    {
+     "id": "forecast",
+     "inputs": [
+      [
+       "Town",
+       true
+      ],
+      [
+       "Date",
+       true
+      ]
+     ],
+     "output": "Forecast",
+     "desc": "rain, heat and wind on a given day"
+    },
+    {
+     "id": "gnawers",
+     "inputs": [
+      [
+       "Request",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "RodentAdvice",
+     "desc": "snails, slugs and rats that eat crops"
+    },
+    {
+     "id": "standards.run",
+     "inputs": [
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "CertificateInfo",
+     "desc": "getting and keeping an organic label"
+    },
+    {
+     "id": "fungicide.check",
+     "inputs": [
+      [
+       "Crop",
+       true
+      ]
+     ],
+     "output": "FungicideAdvice",
+     "desc": "which fungicide to use, how much and how often"
+    }
+   ],
+   "slots": [
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": "pumpkin"
+    },
+    {
+     "name": "food",
+     "type": "Food",
+     "value": null
+    },
+    {
+     "name": "request",
+     "type": "Request",
+     "value": null
+    },
+    {
+     "name": "town",
+     "type": "Town",
+     "value": null
+    },
+    {
+     "name": "date",
+     "type": "Date",
+     "value": "the day after tomorrow"
+    }
+   ],
+   "message": "Which fungicide should I use on pumpkin if it will be wet the day after tomorrow?",
+   "system": "Write the plan for a user's message, using only these operations:\n- knapsack(Request) -> SprayerHelp: spray tanks, pressure and nozzles\n- forecast(Town, Date) -> Forecast: rain, heat and wind on a given day\n- gnawers(Request, Crop?) -> RodentAdvice: snails, slugs and rats that eat crops\n- standards.run(Request) -> CertificateInfo: getting and keeping an organic label\n- fungicide.check(Crop) -> FungicideAdvice: which fungicide to use, how much and how often\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: crop:Crop \"pumpkin\", food:Food, request:Request, town:Town, date:Date \"the day after tomorrow\"\nMESSAGE:\nWhich fungicide should I use on pumpkin if it will be wet the day after tomorrow?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"knapsack(\" (\"request\") \")\"\nt1o1 ::= \"forecast(\" (\"town\") \", \" (\"date\") \")\"\nt1o2 ::= \"gnawers(\" (\"request\") \", \" (\"crop\" | \"-\") \")\"\nt1o3 ::= \"standards.run(\" (\"request\") \")\"\nt1o4 ::= \"fungicide.check(\" (\"crop\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4\nt2o0 ::= \"knapsack(\" (\"request\") \")\"\nt2o1 ::= \"forecast(\" (\"town\") \", \" (\"date\") \")\"\nt2o2 ::= \"gnawers(\" (\"request\") \", \" (\"crop\" | \"-\") \")\"\nt2o3 ::= \"standards.run(\" (\"request\") \")\"\nt2o4 ::= \"fungicide.check(\" (\"crop\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4\nt3o0 ::= \"knapsack(\" (\"request\") \")\"\nt3o1 ::= \"forecast(\" (\"town\") \", \" (\"date\") \")\"\nt3o2 ::= \"gnawers(\" (\"request\") \", \" (\"crop\" | \"-\") \")\"\nt3o3 ::= \"standards.run(\" (\"request\") \")\"\nt3o4 ::= \"fungicide.check(\" (\"crop\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4\nt4o0 ::= \"knapsack(\" (\"request\") \")\"\nt4o1 ::= \"forecast(\" (\"town\") \", \" (\"date\") \")\"\nt4o2 ::= \"gnawers(\" (\"request\") \", \" (\"crop\" | \"-\") \")\"\nt4o3 ::= \"standards.run(\" (\"request\") \")\"\nt4o4 ::= \"fungicide.check(\" (\"crop\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4",
+   "target": "forecast(town, date); fungicide.check(crop)"
+  },
+  {
+   "kind": "no_port",
+   "ops": [
+    {
+     "id": "bravo",
+     "inputs": [
+      [
+       "Plant",
+       true
+      ],
+      [
+       "Request",
+       false
+      ]
+     ],
+     "output": "FungicideAdvice",
+     "desc": "which fungicide to use, how much and how often"
+    },
+    {
+     "id": "quebec",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ],
+      [
+       "Plant",
+       false
+      ]
+     ],
+     "output": "DiseaseFinding",
+     "desc": "signs of fungal, bacterial or viral disease on crops"
+    },
+    {
+     "id": "papa",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ],
+      [
+       "Plant",
+       false
+      ]
+     ],
+     "output": "MiteFinding",
+     "desc": "mites that bronze or curl leaves"
+    },
+    {
+     "id": "sierra",
+     "inputs": [
+      [
+       "Plant",
+       false
+      ],
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "NutrientFinding",
+     "desc": "leaf signs that a plant lacks a nutrient"
+    },
+    {
+     "id": "echo",
+     "inputs": [
+      [
+       "Picture",
+       false
+      ],
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "SprayerHelp",
+     "desc": "sprayer parts, nozzles and calibration"
+    }
+   ],
+   "slots": [
+    {
+     "name": "plant",
+     "type": "Plant",
+     "value": "ginger"
+    },
+    {
+     "name": "picture",
+     "type": "Picture",
+     "value": null
+    },
+    {
+     "name": "request",
+     "type": "Request",
+     "value": null
+    }
+   ],
+   "message": "look at the sick leaves of my ginger and tell me what to treat them with",
+   "system": "Write the plan for a user's message, using only these operations:\n- bravo(Plant, Request?) -> FungicideAdvice: which fungicide to use, how much and how often\n- quebec(Picture, Plant?) -> DiseaseFinding: signs of fungal, bacterial or viral disease on crops\n- papa(Picture, Plant?) -> MiteFinding: mites that bronze or curl leaves\n- sierra(Plant?, Request) -> NutrientFinding: leaf signs that a plant lacks a nutrient\n- echo(Picture?, Request) -> SprayerHelp: sprayer parts, nozzles and calibration\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: plant:Plant \"ginger\", picture:Picture, request:Request\nMESSAGE:\nlook at the sick leaves of my ginger and tell me what to treat them with\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"bravo(\" (\"plant\") \", \" (\"request\" | \"-\") \")\"\nt1o1 ::= \"quebec(\" (\"picture\") \", \" (\"plant\" | \"-\") \")\"\nt1o2 ::= \"papa(\" (\"picture\") \", \" (\"plant\" | \"-\") \")\"\nt1o3 ::= \"sierra(\" (\"plant\" | \"-\") \", \" (\"request\") \")\"\nt1o4 ::= \"echo(\" (\"picture\" | \"-\") \", \" (\"request\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4\nt2o0 ::= \"bravo(\" (\"plant\") \", \" (\"request\" | \"-\") \")\"\nt2o1 ::= \"quebec(\" (\"picture\") \", \" (\"plant\" | \"-\") \")\"\nt2o2 ::= \"papa(\" (\"picture\") \", \" (\"plant\" | \"-\") \")\"\nt2o3 ::= \"sierra(\" (\"plant\" | \"-\") \", \" (\"request\") \")\"\nt2o4 ::= \"echo(\" (\"picture\" | \"-\") \", \" (\"request\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4\nt3o0 ::= \"bravo(\" (\"plant\") \", \" (\"request\" | \"-\") \")\"\nt3o1 ::= \"quebec(\" (\"picture\") \", \" (\"plant\" | \"-\") \")\"\nt3o2 ::= \"papa(\" (\"picture\") \", \" (\"plant\" | \"-\") \")\"\nt3o3 ::= \"sierra(\" (\"plant\" | \"-\") \", \" (\"request\") \")\"\nt3o4 ::= \"echo(\" (\"picture\" | \"-\") \", \" (\"request\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4\nt4o0 ::= \"bravo(\" (\"plant\") \", \" (\"request\" | \"-\") \")\"\nt4o1 ::= \"quebec(\" (\"picture\") \", \" (\"plant\" | \"-\") \")\"\nt4o2 ::= \"papa(\" (\"picture\") \", \" (\"plant\" | \"-\") \")\"\nt4o3 ::= \"sierra(\" (\"plant\" | \"-\") \", \" (\"request\") \")\"\nt4o4 ::= \"echo(\" (\"picture\" | \"-\") \", \" (\"request\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4",
+   "target": "quebec(picture, plant); bravo(plant, request)"
+  },
+  {
+   "kind": "none",
+   "ops": [
+    {
+     "id": "home.support",
+     "inputs": [
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "SupportInfo",
+     "desc": "subsidies, loans, insurance and government offices"
+    },
+    {
+     "id": "shortage.find",
+     "inputs": [
+      [
+       "Image",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "NutrientFinding",
+     "desc": "telling which plant food is missing"
+    },
+    {
+     "id": "organicmatter.find",
+     "inputs": [
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "CompostGuide",
+     "desc": "cow dung, green manure and compost"
+    },
+    {
+     "id": "home.husbandry",
+     "inputs": [
+      [
+       "Place",
+       false
+      ],
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "AnimalsInfo",
+     "desc": "care, feed and illness of cows and hens"
+    },
+    {
+     "id": "climate.get",
+     "inputs": [
+      [
+       "Place",
+       false
+      ],
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "SeasonOutlook",
+     "desc": "how wet or dry the season will be"
+    },
+    {
+     "id": "marketing.advise",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "TradeInfo",
+     "desc": "selling and moving produce"
+    },
+    {
+     "id": "agronomy.check",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Place",
+       false
+      ]
+     ],
+     "output": "CropsInfo",
+     "desc": "choosing, sowing and picking crops"
+    },
+    {
+     "id": "farm.diet",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Person",
+       false
+      ]
+     ],
+     "output": "DietPlan",
+     "desc": "a plan of meals for better health"
+    }
+   ],
+   "slots": [
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": null
+    },
+    {
+     "name": "person",
+     "type": "Person",
+     "value": "Ruwan"
+    },
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "book",
+     "type": "Book",
+     "value": "Oliver Twist"
+    },
+    {
+     "name": "place",
+     "type": "Place",
+     "value": null
+    },
+    {
+     "name": "machine",
+     "type": "Machine",
+     "value": null
+    }
+   ],
+   "message": "Dear Sir, Renew Oliver Twist for Ruwan please",
+   "system": "Write the plan for a user's message, using only these operations:\n- home.support(Question) -> SupportInfo: subsidies, loans, insurance and government offices\n- shortage.find(Image, Crop?) -> NutrientFinding: telling which plant food is missing\n- organicmatter.find(Question) -> CompostGuide: cow dung, green manure and compost\n- home.husbandry(Place?, Question) -> AnimalsInfo: care, feed and illness of cows and hens\n- climate.get(Place?, Question) -> SeasonOutlook: how wet or dry the season will be\n- marketing.advise(Question, Crop?) -> TradeInfo: selling and moving produce\n- agronomy.check(Question, Place?) -> CropsInfo: choosing, sowing and picking crops\n- farm.diet(Question, Person?) -> DietPlan: a plan of meals for better health\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: crop:Crop, person:Person \"Ruwan\", question:Question, book:Book \"Oliver Twist\", place:Place, machine:Machine\nMESSAGE:\nDear Sir, Renew Oliver Twist for Ruwan please\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"home.support(\" (\"question\") \")\"\nt1o1 ::= \"shortage.find(\" (\"?\") \", \" (\"crop\" | \"-\") \")\"\nt1o2 ::= \"organicmatter.find(\" (\"question\") \")\"\nt1o3 ::= \"home.husbandry(\" (\"place\" | \"-\") \", \" (\"question\") \")\"\nt1o4 ::= \"climate.get(\" (\"place\" | \"-\") \", \" (\"question\") \")\"\nt1o5 ::= \"marketing.advise(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt1o6 ::= \"agronomy.check(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt1o7 ::= \"farm.diet(\" (\"question\") \", \" (\"person\" | \"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6 | t1o7\nt2o0 ::= \"home.support(\" (\"question\") \")\"\nt2o1 ::= \"shortage.find(\" (\"?\") \", \" (\"crop\" | \"-\") \")\"\nt2o2 ::= \"organicmatter.find(\" (\"question\") \")\"\nt2o3 ::= \"home.husbandry(\" (\"place\" | \"-\") \", \" (\"question\") \")\"\nt2o4 ::= \"climate.get(\" (\"place\" | \"-\") \", \" (\"question\") \")\"\nt2o5 ::= \"marketing.advise(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt2o6 ::= \"agronomy.check(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt2o7 ::= \"farm.diet(\" (\"question\") \", \" (\"person\" | \"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6 | t2o7\nt3o0 ::= \"home.support(\" (\"question\") \")\"\nt3o1 ::= \"shortage.find(\" (\"?\") \", \" (\"crop\" | \"-\") \")\"\nt3o2 ::= \"organicmatter.find(\" (\"question\") \")\"\nt3o3 ::= \"home.husbandry(\" (\"place\" | \"-\") \", \" (\"question\") \")\"\nt3o4 ::= \"climate.get(\" (\"place\" | \"-\") \", \" (\"question\") \")\"\nt3o5 ::= \"marketing.advise(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt3o6 ::= \"agronomy.check(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt3o7 ::= \"farm.diet(\" (\"question\") \", \" (\"person\" | \"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6 | t3o7\nt4o0 ::= \"home.support(\" (\"question\") \")\"\nt4o1 ::= \"shortage.find(\" (\"?\") \", \" (\"crop\" | \"-\") \")\"\nt4o2 ::= \"organicmatter.find(\" (\"question\") \")\"\nt4o3 ::= \"home.husbandry(\" (\"place\" | \"-\") \", \" (\"question\") \")\"\nt4o4 ::= \"climate.get(\" (\"place\" | \"-\") \", \" (\"question\") \")\"\nt4o5 ::= \"marketing.advise(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt4o6 ::= \"agronomy.check(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt4o7 ::= \"farm.diet(\" (\"question\") \", \" (\"person\" | \"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6 | t4o7",
+   "target": "none"
+  },
+  {
+   "kind": "none",
+   "ops": [
+    {
+     "id": "visits.find",
+     "inputs": [
+      [
+       "Place",
+       true
+      ],
+      [
+       "When",
+       true
+      ]
+     ],
+     "output": "VisitTimes",
+     "desc": "free times to see a doctor"
+    },
+    {
+     "id": "help.attractions",
+     "inputs": [
+      [
+       "Place",
+       true
+      ]
+     ],
+     "output": "SightList",
+     "desc": "what visitors can look at"
+    },
+    {
+     "id": "schedule",
+     "inputs": [
+      [
+       "Member",
+       true
+      ],
+      [
+       "When",
+       true
+      ],
+      [
+       "FreeTimes",
+       false
+      ]
+     ],
+     "output": "MeetingInvite",
+     "desc": "plan a call with someone"
+    },
+    {
+     "id": "borrowing",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Place",
+       false
+      ]
+     ],
+     "output": "LoanInfo",
+     "desc": "borrowing money for farming"
+    },
+    {
+     "id": "courses.find",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Place",
+       false
+      ]
+     ],
+     "output": "CourseList",
+     "desc": "classes, field schools and farmer groups"
+    },
+    {
+     "id": "home.compost",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Plant",
+       false
+      ]
+     ],
+     "output": "CompostGuide",
+     "desc": "adding organic matter to soil"
+    },
+    {
+     "id": "mealplan.get",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Member",
+       false
+      ]
+     ],
+     "output": "DietPlan",
+     "desc": "a plan of meals for better health"
+    }
+   ],
+   "slots": [
+    {
+     "name": "when",
+     "type": "When",
+     "value": null
+    },
+    {
+     "name": "test_result",
+     "type": "TestResult",
+     "value": null
+    },
+    {
+     "name": "meal",
+     "type": "Meal",
+     "value": null
+    },
+    {
+     "name": "member",
+     "type": "Member",
+     "value": null
+    },
+    {
+     "name": "vehicle",
+     "type": "Vehicle",
+     "value": "car"
+    },
+    {
+     "name": "place",
+     "type": "Place",
+     "value": null
+    },
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    }
+   ],
+   "message": "is the car due for a check on friday?",
+   "system": "Write the plan for a user's message, using only these operations:\n- visits.find(Place, When) -> VisitTimes: free times to see a doctor\n- help.attractions(Place) -> SightList: what visitors can look at\n- schedule(Member, When, FreeTimes?) -> MeetingInvite: plan a call with someone\n- borrowing(Question, Place?) -> LoanInfo: borrowing money for farming\n- courses.find(Question, Place?) -> CourseList: classes, field schools and farmer groups\n- home.compost(Question, Plant?) -> CompostGuide: adding organic matter to soil\n- mealplan.get(Question, Member?) -> DietPlan: a plan of meals for better health\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: when:When, test_result:TestResult, meal:Meal, member:Member, vehicle:Vehicle \"car\", place:Place, question:Question\nMESSAGE:\nis the car due for a check on friday?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"visits.find(\" (\"place\") \", \" (\"when\") \")\"\nt1o1 ::= \"help.attractions(\" (\"place\") \")\"\nt1o2 ::= \"schedule(\" (\"member\") \", \" (\"when\") \", \" (\"-\") \")\"\nt1o3 ::= \"borrowing(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt1o4 ::= \"courses.find(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt1o5 ::= \"home.compost(\" (\"question\") \", \" (\"-\") \")\"\nt1o6 ::= \"mealplan.get(\" (\"question\") \", \" (\"member\" | \"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6\nt2o0 ::= \"visits.find(\" (\"place\") \", \" (\"when\") \")\"\nt2o1 ::= \"help.attractions(\" (\"place\") \")\"\nt2o2 ::= \"schedule(\" (\"member\") \", \" (\"when\") \", \" (\"-\") \")\"\nt2o3 ::= \"borrowing(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt2o4 ::= \"courses.find(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt2o5 ::= \"home.compost(\" (\"question\") \", \" (\"-\") \")\"\nt2o6 ::= \"mealplan.get(\" (\"question\") \", \" (\"member\" | \"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6\nt3o0 ::= \"visits.find(\" (\"place\") \", \" (\"when\") \")\"\nt3o1 ::= \"help.attractions(\" (\"place\") \")\"\nt3o2 ::= \"schedule(\" (\"member\") \", \" (\"when\") \", \" (\"-\") \")\"\nt3o3 ::= \"borrowing(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt3o4 ::= \"courses.find(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt3o5 ::= \"home.compost(\" (\"question\") \", \" (\"-\") \")\"\nt3o6 ::= \"mealplan.get(\" (\"question\") \", \" (\"member\" | \"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6\nt4o0 ::= \"visits.find(\" (\"place\") \", \" (\"when\") \")\"\nt4o1 ::= \"help.attractions(\" (\"place\") \")\"\nt4o2 ::= \"schedule(\" (\"member\") \", \" (\"when\") \", \" (\"-\") \")\"\nt4o3 ::= \"borrowing(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt4o4 ::= \"courses.find(\" (\"question\") \", \" (\"place\" | \"-\") \")\"\nt4o5 ::= \"home.compost(\" (\"question\") \", \" (\"-\") \")\"\nt4o6 ::= \"mealplan.get(\" (\"question\") \", \" (\"member\" | \"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6",
+   "target": "none"
+  },
+  {
+   "kind": "one",
+   "ops": [
+    {
+     "id": "desk.plantdisease",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "DiseaseInfo",
+     "desc": "plant diseases, their signs, prevention and treatment"
+    },
+    {
+     "id": "shortage",
+     "inputs": [
+      [
+       "Crop",
+       false
+      ],
+      [
+       "Photo",
+       true
+      ]
+     ],
+     "output": "NutrientFinding",
+     "desc": "telling which plant food is missing"
+    },
+    {
+     "id": "pests",
+     "inputs": [
+      [
+       "Question",
+       true
+      ]
+     ],
+     "output": "PestInfo",
+     "desc": "pest attacks and their control"
+    }
+   ],
+   "slots": [
+    {
+     "name": "product",
+     "type": "Product",
+     "value": null
+    },
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "photo",
+     "type": "Photo",
+     "value": null
+    },
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": "potato"
+    }
+   ],
+   "message": "Can I treat potato seed with something before sowing to prevent disease? Thank you.",
+   "system": "Write the plan for a user's message, using only these operations:\n- desk.plantdisease(Question, Crop?) -> DiseaseInfo: plant diseases, their signs, prevention and treatment\n- shortage(Crop?, Photo) -> NutrientFinding: telling which plant food is missing\n- pests(Question) -> PestInfo: pest attacks and their control\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: product:Product, question:Question, photo:Photo, crop:Crop \"potato\"\nMESSAGE:\nCan I treat potato seed with something before sowing to prevent disease? Thank you.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"desk.plantdisease(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt1o1 ::= \"shortage(\" (\"crop\" | \"-\") \", \" (\"photo\") \")\"\nt1o2 ::= \"pests(\" (\"question\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2\nt2o0 ::= \"desk.plantdisease(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt2o1 ::= \"shortage(\" (\"crop\" | \"-\") \", \" (\"photo\") \")\"\nt2o2 ::= \"pests(\" (\"question\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2\nt3o0 ::= \"desk.plantdisease(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt3o1 ::= \"shortage(\" (\"crop\" | \"-\") \", \" (\"photo\") \")\"\nt3o2 ::= \"pests(\" (\"question\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2\nt4o0 ::= \"desk.plantdisease(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt4o1 ::= \"shortage(\" (\"crop\" | \"-\") \", \" (\"photo\") \")\"\nt4o2 ::= \"pests(\" (\"question\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2",
+   "target": "desk.plantdisease(question, crop)"
+  },
+  {
+   "kind": "one",
+   "ops": [
+    {
+     "id": "desk.bees",
+     "inputs": [
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "HiveAdvice",
+     "desc": "keeping bees and taking honey"
+    },
+    {
+     "id": "repaircost.get",
+     "inputs": [
+      [
+       "Vehicle",
+       true
+      ]
+     ],
+     "output": "RepairEstimate",
+     "desc": "what a vehicle repair costs"
+    },
+    {
+     "id": "nutrition.get",
+     "inputs": [
+      [
+       "Meal",
+       true
+      ]
+     ],
+     "output": "NutritionFacts",
+     "desc": "protein, sugar and fat in a meal"
+    },
+    {
+     "id": "help.picking",
+     "inputs": [
+      [
+       "Image",
+       false
+      ],
+      [
+       "Crop",
+       true
+      ]
+     ],
+     "output": "HarvestAdvice",
+     "desc": "harvesting and ripening"
+    },
+    {
+     "id": "city.tools",
+     "inputs": [
+      [
+       "Crop",
+       false
+      ],
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "ToolsInfo",
+     "desc": "farm machines and their repair"
+    },
+    {
+     "id": "clinichours.get",
+     "inputs": [
+      [
+       "Place",
+       true
+      ],
+      [
+       "Date",
+       true
+      ]
+     ],
+     "output": "VisitTimes",
+     "desc": "doctor appointments that are open"
+    },
+    {
+     "id": "storebugs.find",
+     "inputs": [
+      [
+       "Crop",
+       true
+      ],
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "StoreFinding",
+     "desc": "insects in stored grain, seed or tubers"
+    },
+    {
+     "id": "garage.check",
+     "inputs": [
+      [
+       "Place",
+       true
+      ]
+     ],
+     "output": "GarageList",
+     "desc": "where to take a broken vehicle"
+    }
+   ],
+   "slots": [
+    {
+     "name": "vehicle",
+     "type": "Vehicle",
+     "value": null
+    },
+    {
+     "name": "request",
+     "type": "Request",
+     "value": null
+    },
+    {
+     "name": "image",
+     "type": "Image",
+     "value": null
+    },
+    {
+     "name": "place",
+     "type": "Place",
+     "value": "Matale"
+    },
+    {
+     "name": "date",
+     "type": "Date",
+     "value": null
+    }
+   ],
+   "message": "I broke down in Matale. Where is the closest garage?",
+   "system": "Write the plan for a user's message, using only these operations:\n- desk.bees(Request) -> HiveAdvice: keeping bees and taking honey\n- repaircost.get(Vehicle) -> RepairEstimate: what a vehicle repair costs\n- nutrition.get(Meal) -> NutritionFacts: protein, sugar and fat in a meal\n- help.picking(Image?, Crop) -> HarvestAdvice: harvesting and ripening\n- city.tools(Crop?, Request) -> ToolsInfo: farm machines and their repair\n- clinichours.get(Place, Date) -> VisitTimes: doctor appointments that are open\n- storebugs.find(Crop, Request) -> StoreFinding: insects in stored grain, seed or tubers\n- garage.check(Place) -> GarageList: where to take a broken vehicle\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: vehicle:Vehicle, request:Request, image:Image, place:Place \"Matale\", date:Date\nMESSAGE:\nI broke down in Matale. Where is the closest garage?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"desk.bees(\" (\"request\") \")\"\nt1o1 ::= \"repaircost.get(\" (\"vehicle\") \")\"\nt1o2 ::= \"nutrition.get(\" (\"?\") \")\"\nt1o3 ::= \"help.picking(\" (\"image\" | \"-\") \", \" (\"?\") \")\"\nt1o4 ::= \"city.tools(\" (\"-\") \", \" (\"request\") \")\"\nt1o5 ::= \"clinichours.get(\" (\"place\") \", \" (\"date\") \")\"\nt1o6 ::= \"storebugs.find(\" (\"?\") \", \" (\"request\") \")\"\nt1o7 ::= \"garage.check(\" (\"place\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6 | t1o7\nt2o0 ::= \"desk.bees(\" (\"request\") \")\"\nt2o1 ::= \"repaircost.get(\" (\"vehicle\") \")\"\nt2o2 ::= \"nutrition.get(\" (\"?\") \")\"\nt2o3 ::= \"help.picking(\" (\"image\" | \"-\") \", \" (\"?\") \")\"\nt2o4 ::= \"city.tools(\" (\"-\") \", \" (\"request\") \")\"\nt2o5 ::= \"clinichours.get(\" (\"place\") \", \" (\"date\") \")\"\nt2o6 ::= \"storebugs.find(\" (\"?\") \", \" (\"request\") \")\"\nt2o7 ::= \"garage.check(\" (\"place\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6 | t2o7\nt3o0 ::= \"desk.bees(\" (\"request\") \")\"\nt3o1 ::= \"repaircost.get(\" (\"vehicle\") \")\"\nt3o2 ::= \"nutrition.get(\" (\"?\") \")\"\nt3o3 ::= \"help.picking(\" (\"image\" | \"-\") \", \" (\"?\") \")\"\nt3o4 ::= \"city.tools(\" (\"-\") \", \" (\"request\") \")\"\nt3o5 ::= \"clinichours.get(\" (\"place\") \", \" (\"date\") \")\"\nt3o6 ::= \"storebugs.find(\" (\"?\") \", \" (\"request\") \")\"\nt3o7 ::= \"garage.check(\" (\"place\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6 | t3o7\nt4o0 ::= \"desk.bees(\" (\"request\") \")\"\nt4o1 ::= \"repaircost.get(\" (\"vehicle\") \")\"\nt4o2 ::= \"nutrition.get(\" (\"?\") \")\"\nt4o3 ::= \"help.picking(\" (\"image\" | \"-\") \", \" (\"?\") \")\"\nt4o4 ::= \"city.tools(\" (\"-\") \", \" (\"request\") \")\"\nt4o5 ::= \"clinichours.get(\" (\"place\") \", \" (\"date\") \")\"\nt4o6 ::= \"storebugs.find(\" (\"?\") \", \" (\"request\") \")\"\nt4o7 ::= \"garage.check(\" (\"place\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6 | t4o7",
+   "target": "garage.check(place)"
+  },
+  {
+   "kind": "other_mentioned",
+   "ops": [
+    {
+     "id": "fridge.find",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ]
+     ],
+     "output": "IngredientList",
+     "desc": "list the food seen in a photo of a kitchen or fridge"
+    },
+    {
+     "id": "booking",
+     "inputs": [
+      [
+       "Contact",
+       false
+      ],
+      [
+       "Date",
+       true
+      ]
+     ],
+     "output": "BookingSlip",
+     "desc": "reserve an appointment"
+    },
+    {
+     "id": "soils.run",
+     "inputs": [
+      [
+       "Request",
+       true
+      ],
+      [
+       "Site",
+       false
+      ]
+     ],
+     "output": "SoilInfo",
+     "desc": "soil condition and feeding crops"
+    },
+    {
+     "id": "supply",
+     "inputs": [
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "WaterInfo",
+     "desc": "getting water and using it on crops"
+    },
+    {
+     "id": "pests",
+     "inputs": [
+      [
+       "Request",
+       true
+      ],
+      [
+       "Site",
+       true
+      ]
+     ],
+     "output": "PestInfo",
+     "desc": "pest attacks and their control"
+    },
+    {
+     "id": "care.bookloan",
+     "inputs": [
+      [
+       "Book",
+       true
+      ],
+      [
+       "Contact",
+       false
+      ],
+      [
+       "BookRecord",
+       false
+      ]
+     ],
+     "output": "LoanSlip",
+     "desc": "put a book on hold"
+    },
+    {
+     "id": "visits",
+     "inputs": [
+      [
+       "Date",
+       true
+      ],
+      [
+       "Site",
+       true
+      ]
+     ],
+     "output": "VisitTimes",
+     "desc": "doctor appointments that are open"
+    },
+    {
+     "id": "agronomy",
+     "inputs": [
+      [
+       "Produce",
+       false
+      ],
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "CropsInfo",
+     "desc": "growing steps from seed to harvest"
+    },
+    {
+     "id": "plantdisease",
+     "inputs": [
+      [
+       "Request",
+       true
+      ],
+      [
+       "Site",
+       false
+      ]
+     ],
+     "output": "DiseaseInfo",
+     "desc": "fungal, bacterial and viral crop illness"
+    }
+   ],
+   "slots": [
+    {
+     "name": "date",
+     "type": "Date",
+     "value": null
+    },
+    {
+     "name": "site",
+     "type": "Site",
+     "value": null
+    },
+    {
+     "name": "produce2",
+     "type": "Produce",
+     "value": "tea"
+    },
+    {
+     "name": "request",
+     "type": "Request",
+     "value": null
+    },
+    {
+     "name": "produce1",
+     "type": "Produce",
+     "value": "okra"
+    },
+    {
+     "name": "dish",
+     "type": "Dish",
+     "value": null
+    }
+   ],
+   "message": "I already sold the okra. What is the right interval between irrigations for tea on sandy land? I am waiting for your reply.",
+   "system": "Write the plan for a user's message, using only these operations:\n- fridge.find(Picture) -> IngredientList: list the food seen in a photo of a kitchen or fridge\n- booking(Contact?, Date) -> BookingSlip: reserve an appointment\n- soils.run(Request, Site?) -> SoilInfo: soil condition and feeding crops\n- supply(Request) -> WaterInfo: getting water and using it on crops\n- pests(Request, Site) -> PestInfo: pest attacks and their control\n- care.bookloan(Book, Contact?, BookRecord?) -> LoanSlip: put a book on hold\n- visits(Date, Site) -> VisitTimes: doctor appointments that are open\n- agronomy(Produce?, Request) -> CropsInfo: growing steps from seed to harvest\n- plantdisease(Request, Site?) -> DiseaseInfo: fungal, bacterial and viral crop illness\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: date:Date, site:Site, produce2:Produce \"tea\", request:Request, produce1:Produce \"okra\", dish:Dish\nMESSAGE:\nI already sold the okra. What is the right interval between irrigations for tea on sandy land? I am waiting for your reply.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"fridge.find(\" (\"?\") \")\"\nt1o1 ::= \"booking(\" (\"-\") \", \" (\"date\") \")\"\nt1o2 ::= \"soils.run(\" (\"request\") \", \" (\"site\" | \"-\") \")\"\nt1o3 ::= \"supply(\" (\"request\") \")\"\nt1o4 ::= \"pests(\" (\"request\") \", \" (\"site\") \")\"\nt1o5 ::= \"care.bookloan(\" (\"?\") \", \" (\"-\") \", \" (\"-\") \")\"\nt1o6 ::= \"visits(\" (\"date\") \", \" (\"site\") \")\"\nt1o7 ::= \"agronomy(\" (\"produce2\" | \"produce1\" | \"-\") \", \" (\"request\") \")\"\nt1o8 ::= \"plantdisease(\" (\"request\") \", \" (\"site\" | \"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6 | t1o7 | t1o8\nt2o0 ::= \"fridge.find(\" (\"?\") \")\"\nt2o1 ::= \"booking(\" (\"-\") \", \" (\"date\") \")\"\nt2o2 ::= \"soils.run(\" (\"request\") \", \" (\"site\" | \"-\") \")\"\nt2o3 ::= \"supply(\" (\"request\") \")\"\nt2o4 ::= \"pests(\" (\"request\") \", \" (\"site\") \")\"\nt2o5 ::= \"care.bookloan(\" (\"?\") \", \" (\"-\") \", \" (\"-\") \")\"\nt2o6 ::= \"visits(\" (\"date\") \", \" (\"site\") \")\"\nt2o7 ::= \"agronomy(\" (\"produce2\" | \"produce1\" | \"-\") \", \" (\"request\") \")\"\nt2o8 ::= \"plantdisease(\" (\"request\") \", \" (\"site\" | \"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6 | t2o7 | t2o8\nt3o0 ::= \"fridge.find(\" (\"?\") \")\"\nt3o1 ::= \"booking(\" (\"-\") \", \" (\"date\") \")\"\nt3o2 ::= \"soils.run(\" (\"request\") \", \" (\"site\" | \"-\") \")\"\nt3o3 ::= \"supply(\" (\"request\") \")\"\nt3o4 ::= \"pests(\" (\"request\") \", \" (\"site\") \")\"\nt3o5 ::= \"care.bookloan(\" (\"?\") \", \" (\"-\") \", \" (\"-\") \")\"\nt3o6 ::= \"visits(\" (\"date\") \", \" (\"site\") \")\"\nt3o7 ::= \"agronomy(\" (\"produce2\" | \"produce1\" | \"-\") \", \" (\"request\") \")\"\nt3o8 ::= \"plantdisease(\" (\"request\") \", \" (\"site\" | \"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6 | t3o7 | t3o8\nt4o0 ::= \"fridge.find(\" (\"?\") \")\"\nt4o1 ::= \"booking(\" (\"-\") \", \" (\"date\") \")\"\nt4o2 ::= \"soils.run(\" (\"request\") \", \" (\"site\" | \"-\") \")\"\nt4o3 ::= \"supply(\" (\"request\") \")\"\nt4o4 ::= \"pests(\" (\"request\") \", \" (\"site\") \")\"\nt4o5 ::= \"care.bookloan(\" (\"?\") \", \" (\"-\") \", \" (\"-\") \")\"\nt4o6 ::= \"visits(\" (\"date\") \", \" (\"site\") \")\"\nt4o7 ::= \"agronomy(\" (\"produce2\" | \"produce1\" | \"-\") \", \" (\"request\") \")\"\nt4o8 ::= \"plantdisease(\" (\"request\") \", \" (\"site\" | \"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6 | t4o7 | t4o8",
+   "target": "supply(request)"
+  },
+  {
+   "kind": "other_mentioned",
+   "ops": [
+    {
+     "id": "help.selling",
+     "inputs": [
+      [
+       "Plant",
+       true
+      ],
+      [
+       "Town",
+       false
+      ]
+     ],
+     "output": "PriceReport",
+     "desc": "current and past prices, buyers and exports"
+    },
+    {
+     "id": "nozzle.get",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ],
+      [
+       "Text",
+       false
+      ]
+     ],
+     "output": "SprayerHelp",
+     "desc": "spray tanks, pressure and nozzles"
+    },
+    {
+     "id": "fertility",
+     "inputs": [
+      [
+       "Text",
+       true
+      ]
+     ],
+     "output": "NutrientsInfo",
+     "desc": "fertilizer, manure and nutrient shortages"
+    },
+    {
+     "id": "care.sowing",
+     "inputs": [
+      [
+       "Plant",
+       true
+      ],
+      [
+       "Date",
+       false
+      ],
+      [
+       "Forecast",
+       false
+      ],
+      [
+       "SeedChoice",
+       true
+      ]
+     ],
+     "output": "PlantingGuide",
+     "desc": "land preparation, transplanting and training plants"
+    },
+    {
+     "id": "workers",
+     "inputs": [
+      [
+       "Town",
+       true
+      ],
+      [
+       "Date",
+       false
+      ]
+     ],
+     "output": "WorkerList",
+     "desc": "hiring people for field work"
+    },
+    {
+     "id": "carservice.advise",
+     "inputs": [
+      [
+       "Town",
+       true
+      ],
+      [
+       "Date",
+       false
+      ]
+     ],
+     "output": "GarageList",
+     "desc": "find a repair shop in a town"
+    },
+    {
+     "id": "crawlers",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ],
+      [
+       "Plant",
+       false
+      ]
+     ],
+     "output": "InsectFinding",
+     "desc": "insect attacks on plants, insecticides and traps"
+    },
+    {
+     "id": "maintenance.get",
+     "inputs": [
+      [
+       "Machine",
+       true
+      ],
+      [
+       "Date",
+       true
+      ]
+     ],
+     "output": "ServicePlan",
+     "desc": "keeping a vehicle in good order"
+    },
+    {
+     "id": "farm.blightspray",
+     "inputs": [
+      [
+       "Plant",
+       true
+      ],
+      [
+       "DiseaseFinding",
+       false
+      ]
+     ],
+     "output": "FungicideAdvice",
+     "desc": "which fungicide to use, how much and how often"
+    }
+   ],
+   "slots": [
+    {
+     "name": "text",
+     "type": "Text",
+     "value": null
+    },
+    {
+     "name": "town2",
+     "type": "Town",
+     "value": "Colombo"
+    },
+    {
+     "name": "town1",
+     "type": "Town",
+     "value": "Anuradhapura"
+    },
+    {
+     "name": "date",
+     "type": "Date",
+     "value": "on Friday"
+    }
+   ],
+   "message": "I grew up in Anuradhapura. Which workshop in Colombo is open on Friday Please tell me.",
+   "system": "Write the plan for a user's message, using only these operations:\n- help.selling(Plant, Town?) -> PriceReport: current and past prices, buyers and exports\n- nozzle.get(Picture, Text?) -> SprayerHelp: spray tanks, pressure and nozzles\n- fertility(Text) -> NutrientsInfo: fertilizer, manure and nutrient shortages\n- care.sowing(Plant, Date?, Forecast?, SeedChoice) -> PlantingGuide: land preparation, transplanting and training plants\n- workers(Town, Date?) -> WorkerList: hiring people for field work\n- carservice.advise(Town, Date?) -> GarageList: find a repair shop in a town\n- crawlers(Picture, Plant?) -> InsectFinding: insect attacks on plants, insecticides and traps\n- maintenance.get(Machine, Date) -> ServicePlan: keeping a vehicle in good order\n- farm.blightspray(Plant, DiseaseFinding?) -> FungicideAdvice: which fungicide to use, how much and how often\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: text:Text, town2:Town \"Colombo\", town1:Town \"Anuradhapura\", date:Date \"on Friday\"\nMESSAGE:\nI grew up in Anuradhapura. Which workshop in Colombo is open on Friday Please tell me.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"help.selling(\" (\"?\") \", \" (\"town2\" | \"town1\" | \"-\") \")\"\nt1o1 ::= \"nozzle.get(\" (\"?\") \", \" (\"text\" | \"-\") \")\"\nt1o2 ::= \"fertility(\" (\"text\") \")\"\nt1o3 ::= \"care.sowing(\" (\"?\") \", \" (\"date\" | \"-\") \", \" (\"-\") \", \" (\"?\") \")\"\nt1o4 ::= \"workers(\" (\"town2\" | \"town1\") \", \" (\"date\" | \"-\") \")\"\nt1o5 ::= \"carservice.advise(\" (\"town2\" | \"town1\") \", \" (\"date\" | \"-\") \")\"\nt1o6 ::= \"crawlers(\" (\"?\") \", \" (\"-\") \")\"\nt1o7 ::= \"maintenance.get(\" (\"?\") \", \" (\"date\") \")\"\nt1o8 ::= \"farm.blightspray(\" (\"?\") \", \" (\"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6 | t1o7 | t1o8\nt2o0 ::= \"help.selling(\" (\"?\") \", \" (\"town2\" | \"town1\" | \"-\") \")\"\nt2o1 ::= \"nozzle.get(\" (\"?\") \", \" (\"text\" | \"-\") \")\"\nt2o2 ::= \"fertility(\" (\"text\") \")\"\nt2o3 ::= \"care.sowing(\" (\"?\") \", \" (\"date\" | \"-\") \", \" (\"-\") \", \" (\"?\") \")\"\nt2o4 ::= \"workers(\" (\"town2\" | \"town1\") \", \" (\"date\" | \"-\") \")\"\nt2o5 ::= \"carservice.advise(\" (\"town2\" | \"town1\") \", \" (\"date\" | \"-\") \")\"\nt2o6 ::= \"crawlers(\" (\"?\") \", \" (\"-\") \")\"\nt2o7 ::= \"maintenance.get(\" (\"?\") \", \" (\"date\") \")\"\nt2o8 ::= \"farm.blightspray(\" (\"?\") \", \" (\"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6 | t2o7 | t2o8\nt3o0 ::= \"help.selling(\" (\"?\") \", \" (\"town2\" | \"town1\" | \"-\") \")\"\nt3o1 ::= \"nozzle.get(\" (\"?\") \", \" (\"text\" | \"-\") \")\"\nt3o2 ::= \"fertility(\" (\"text\") \")\"\nt3o3 ::= \"care.sowing(\" (\"?\") \", \" (\"date\" | \"-\") \", \" (\"-\") \", \" (\"?\") \")\"\nt3o4 ::= \"workers(\" (\"town2\" | \"town1\") \", \" (\"date\" | \"-\") \")\"\nt3o5 ::= \"carservice.advise(\" (\"town2\" | \"town1\") \", \" (\"date\" | \"-\") \")\"\nt3o6 ::= \"crawlers(\" (\"?\") \", \" (\"-\") \")\"\nt3o7 ::= \"maintenance.get(\" (\"?\") \", \" (\"date\") \")\"\nt3o8 ::= \"farm.blightspray(\" (\"?\") \", \" (\"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6 | t3o7 | t3o8\nt4o0 ::= \"help.selling(\" (\"?\") \", \" (\"town2\" | \"town1\" | \"-\") \")\"\nt4o1 ::= \"nozzle.get(\" (\"?\") \", \" (\"text\" | \"-\") \")\"\nt4o2 ::= \"fertility(\" (\"text\") \")\"\nt4o3 ::= \"care.sowing(\" (\"?\") \", \" (\"date\" | \"-\") \", \" (\"-\") \", \" (\"?\") \")\"\nt4o4 ::= \"workers(\" (\"town2\" | \"town1\") \", \" (\"date\" | \"-\") \")\"\nt4o5 ::= \"carservice.advise(\" (\"town2\" | \"town1\") \", \" (\"date\" | \"-\") \")\"\nt4o6 ::= \"crawlers(\" (\"?\") \", \" (\"-\") \")\"\nt4o7 ::= \"maintenance.get(\" (\"?\") \", \" (\"date\") \")\"\nt4o8 ::= \"farm.blightspray(\" (\"?\") \", \" (\"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6 | t4o7 | t4o8",
+   "target": "carservice.advise(town2, date)"
+  },
+  {
+   "kind": "partly_unlisted",
+   "ops": [
+    {
+     "id": "desk.wages",
+     "inputs": [
+      [
+       "Place",
+       true
+      ],
+      [
+       "Day",
+       false
+      ]
+     ],
+     "output": "WorkerList",
+     "desc": "hiring people for field work"
+    },
+    {
+     "id": "desk.sprayer",
+     "inputs": [
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "SprayerHelp",
+     "desc": "using and repairing a sprayer"
+    },
+    {
+     "id": "docread.check",
+     "inputs": [
+      [
+       "Photo",
+       true
+      ]
+     ],
+     "output": "DocSummary",
+     "desc": "summarise a scanned page"
+    },
+    {
+     "id": "care.maintenance",
+     "inputs": [
+      [
+       "Vehicle",
+       true
+      ]
+     ],
+     "output": "ServicePlan",
+     "desc": "when a vehicle needs its next service"
+    },
+    {
+     "id": "marketing",
+     "inputs": [
+      [
+       "Request",
+       true
+      ],
+      [
+       "Place",
+       true
+      ]
+     ],
+     "output": "TradeInfo",
+     "desc": "prices, buyers and transport to market"
+    },
+    {
+     "id": "desk.carservice",
+     "inputs": [
+      [
+       "Place",
+       false
+      ],
+      [
+       "Day",
+       true
+      ]
+     ],
+     "output": "GarageList",
+     "desc": "find a repair shop in a town"
+    }
+   ],
+   "slots": [
+    {
+     "name": "dish",
+     "type": "Dish",
+     "value": null
+    },
+    {
+     "name": "request",
+     "type": "Request",
+     "value": null
+    },
+    {
+     "name": "place",
+     "type": "Place",
+     "value": null
+    },
+    {
+     "name": "day",
+     "type": "Day",
+     "value": "on Friday"
+    }
+   ],
+   "message": "Are there any repair shops open on Friday and also how do I stop a nosebleed? I am waiting for your reply.",
+   "system": "Write the plan for a user's message, using only these operations:\n- desk.wages(Place, Day?) -> WorkerList: hiring people for field work\n- desk.sprayer(Request) -> SprayerHelp: using and repairing a sprayer\n- docread.check(Photo) -> DocSummary: summarise a scanned page\n- care.maintenance(Vehicle) -> ServicePlan: when a vehicle needs its next service\n- marketing(Request, Place) -> TradeInfo: prices, buyers and transport to market\n- desk.carservice(Place?, Day) -> GarageList: find a repair shop in a town\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: dish:Dish, request:Request, place:Place, day:Day \"on Friday\"\nMESSAGE:\nAre there any repair shops open on Friday and also how do I stop a nosebleed? I am waiting for your reply.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"desk.wages(\" (\"place\") \", \" (\"day\" | \"-\") \")\"\nt1o1 ::= \"desk.sprayer(\" (\"request\") \")\"\nt1o2 ::= \"docread.check(\" (\"?\") \")\"\nt1o3 ::= \"care.maintenance(\" (\"?\") \")\"\nt1o4 ::= \"marketing(\" (\"request\") \", \" (\"place\") \")\"\nt1o5 ::= \"desk.carservice(\" (\"place\" | \"-\") \", \" (\"day\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5\nt2o0 ::= \"desk.wages(\" (\"place\") \", \" (\"day\" | \"-\") \")\"\nt2o1 ::= \"desk.sprayer(\" (\"request\") \")\"\nt2o2 ::= \"docread.check(\" (\"?\") \")\"\nt2o3 ::= \"care.maintenance(\" (\"?\") \")\"\nt2o4 ::= \"marketing(\" (\"request\") \", \" (\"place\") \")\"\nt2o5 ::= \"desk.carservice(\" (\"place\" | \"-\") \", \" (\"day\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5\nt3o0 ::= \"desk.wages(\" (\"place\") \", \" (\"day\" | \"-\") \")\"\nt3o1 ::= \"desk.sprayer(\" (\"request\") \")\"\nt3o2 ::= \"docread.check(\" (\"?\") \")\"\nt3o3 ::= \"care.maintenance(\" (\"?\") \")\"\nt3o4 ::= \"marketing(\" (\"request\") \", \" (\"place\") \")\"\nt3o5 ::= \"desk.carservice(\" (\"place\" | \"-\") \", \" (\"day\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5\nt4o0 ::= \"desk.wages(\" (\"place\") \", \" (\"day\" | \"-\") \")\"\nt4o1 ::= \"desk.sprayer(\" (\"request\") \")\"\nt4o2 ::= \"docread.check(\" (\"?\") \")\"\nt4o3 ::= \"care.maintenance(\" (\"?\") \")\"\nt4o4 ::= \"marketing(\" (\"request\") \", \" (\"place\") \")\"\nt4o5 ::= \"desk.carservice(\" (\"place\" | \"-\") \", \" (\"day\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5",
+   "target": "desk.carservice(place, day)"
+  },
+  {
+   "kind": "partly_unlisted",
+   "ops": [
+    {
+     "id": "cropcare",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "CropsInfo",
+     "desc": "choosing, sowing and picking crops"
+    },
+    {
+     "id": "supply.advise",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Location",
+       false
+      ]
+     ],
+     "output": "WaterInfo",
+     "desc": "getting water and using it on crops"
+    },
+    {
+     "id": "farm.scan",
+     "inputs": [
+      [
+       "Image",
+       true
+      ]
+     ],
+     "output": "DocSummary",
+     "desc": "summarise a scanned page"
+    },
+    {
+     "id": "farm.checkout",
+     "inputs": [
+      [
+       "Title",
+       true
+      ],
+      [
+       "Person",
+       true
+      ]
+     ],
+     "output": "LoanSlip",
+     "desc": "put a book on hold"
+    },
+    {
+     "id": "fines",
+     "inputs": [
+      [
+       "Person",
+       true
+      ]
+     ],
+     "output": "FeeNotice",
+     "desc": "money owed for late books"
+    },
+    {
+     "id": "shelf",
+     "inputs": [
+      [
+       "Title",
+       true
+      ]
+     ],
+     "output": "BookRecord",
+     "desc": "which shelf a title is on"
+    }
+   ],
+   "slots": [
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "image",
+     "type": "Image",
+     "value": null
+    },
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": null
+    },
+    {
+     "name": "title",
+     "type": "Title",
+     "value": "Animal Farm"
+    }
+   ],
+   "message": "so do you have Animal Farm in the library? What can I make for dinner with eggs and rice?",
+   "system": "Write the plan for a user's message, using only these operations:\n- cropcare(Question, Crop?) -> CropsInfo: choosing, sowing and picking crops\n- supply.advise(Question, Location?) -> WaterInfo: getting water and using it on crops\n- farm.scan(Image) -> DocSummary: summarise a scanned page\n- farm.checkout(Title, Person) -> LoanSlip: put a book on hold\n- fines(Person) -> FeeNotice: money owed for late books\n- shelf(Title) -> BookRecord: which shelf a title is on\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: question:Question, image:Image, crop:Crop, title:Title \"Animal Farm\"\nMESSAGE:\nso do you have Animal Farm in the library? What can I make for dinner with eggs and rice?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"cropcare(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt1o1 ::= \"supply.advise(\" (\"question\") \", \" (\"-\") \")\"\nt1o2 ::= \"farm.scan(\" (\"image\") \")\"\nt1o3 ::= \"farm.checkout(\" (\"title\") \", \" (\"?\") \")\"\nt1o4 ::= \"fines(\" (\"?\") \")\"\nt1o5 ::= \"shelf(\" (\"title\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5\nt2o0 ::= \"cropcare(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt2o1 ::= \"supply.advise(\" (\"question\") \", \" (\"-\") \")\"\nt2o2 ::= \"farm.scan(\" (\"image\") \")\"\nt2o3 ::= \"farm.checkout(\" (\"title\") \", \" (\"?\") \")\"\nt2o4 ::= \"fines(\" (\"?\") \")\"\nt2o5 ::= \"shelf(\" (\"title\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5\nt3o0 ::= \"cropcare(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt3o1 ::= \"supply.advise(\" (\"question\") \", \" (\"-\") \")\"\nt3o2 ::= \"farm.scan(\" (\"image\") \")\"\nt3o3 ::= \"farm.checkout(\" (\"title\") \", \" (\"?\") \")\"\nt3o4 ::= \"fines(\" (\"?\") \")\"\nt3o5 ::= \"shelf(\" (\"title\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5\nt4o0 ::= \"cropcare(\" (\"question\") \", \" (\"crop\" | \"-\") \")\"\nt4o1 ::= \"supply.advise(\" (\"question\") \", \" (\"-\") \")\"\nt4o2 ::= \"farm.scan(\" (\"image\") \")\"\nt4o3 ::= \"farm.checkout(\" (\"title\") \", \" (\"?\") \")\"\nt4o4 ::= \"fines(\" (\"?\") \")\"\nt4o5 ::= \"shelf(\" (\"title\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5",
+   "target": "shelf(title)"
+  },
+  {
+   "kind": "same_twice",
+   "ops": [
+    {
+     "id": "disease",
+     "inputs": [
+      [
+       "Text",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "DiseaseInfo",
+     "desc": "fungal, bacterial and viral crop illness"
+    },
+    {
+     "id": "care.snails",
+     "inputs": [
+      [
+       "Text",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "RodentAdvice",
+     "desc": "controlling rodents and slugs"
+    },
+    {
+     "id": "goats.run",
+     "inputs": [
+      [
+       "Image",
+       true
+      ],
+      [
+       "Text",
+       true
+      ]
+     ],
+     "output": "AnimalAdvice",
+     "desc": "milk, calves and sick cattle"
+    }
+   ],
+   "slots": [
+    {
+     "name": "image",
+     "type": "Image",
+     "value": null
+    },
+    {
+     "name": "crop1",
+     "type": "Crop",
+     "value": "maize"
+    },
+    {
+     "name": "text",
+     "type": "Text",
+     "value": null
+    },
+    {
+     "name": "crop2",
+     "type": "Crop",
+     "value": "ginger"
+    },
+    {
+     "name": "place",
+     "type": "Place",
+     "value": null
+    }
+   ],
+   "message": "Are there maize diseases that spread through irrigation water, and how do I block them? I also want to know this for ginger.",
+   "system": "Write the plan for a user's message, using only these operations:\n- disease(Text, Crop?) -> DiseaseInfo: fungal, bacterial and viral crop illness\n- care.snails(Text, Crop?) -> RodentAdvice: controlling rodents and slugs\n- goats.run(Image, Text) -> AnimalAdvice: milk, calves and sick cattle\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: image:Image, crop1:Crop \"maize\", text:Text, crop2:Crop \"ginger\", place:Place\nMESSAGE:\nAre there maize diseases that spread through irrigation water, and how do I block them? I also want to know this for ginger.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"disease(\" (\"text\") \", \" (\"crop1\" | \"crop2\" | \"-\") \")\"\nt1o1 ::= \"care.snails(\" (\"text\") \", \" (\"crop1\" | \"crop2\" | \"-\") \")\"\nt1o2 ::= \"goats.run(\" (\"image\") \", \" (\"text\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2\nt2o0 ::= \"disease(\" (\"text\") \", \" (\"crop1\" | \"crop2\" | \"-\") \")\"\nt2o1 ::= \"care.snails(\" (\"text\") \", \" (\"crop1\" | \"crop2\" | \"-\") \")\"\nt2o2 ::= \"goats.run(\" (\"image\") \", \" (\"text\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2\nt3o0 ::= \"disease(\" (\"text\") \", \" (\"crop1\" | \"crop2\" | \"-\") \")\"\nt3o1 ::= \"care.snails(\" (\"text\") \", \" (\"crop1\" | \"crop2\" | \"-\") \")\"\nt3o2 ::= \"goats.run(\" (\"image\") \", \" (\"text\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2\nt4o0 ::= \"disease(\" (\"text\") \", \" (\"crop1\" | \"crop2\" | \"-\") \")\"\nt4o1 ::= \"care.snails(\" (\"text\") \", \" (\"crop1\" | \"crop2\" | \"-\") \")\"\nt4o2 ::= \"goats.run(\" (\"image\") \", \" (\"text\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2",
+   "target": "disease(text, crop1); disease(text, crop2)"
+  },
+  {
+   "kind": "same_twice",
+   "ops": [
+    {
+     "id": "chemicals",
+     "inputs": [
+      [
+       "Image",
+       false
+      ],
+      [
+       "Text",
+       true
+      ]
+     ],
+     "output": "SafetySheet",
+     "desc": "pesticide labels, empty bottles and waiting times"
+    },
+    {
+     "id": "city.blightspray",
+     "inputs": [
+      [
+       "Crop",
+       true
+      ]
+     ],
+     "output": "FungicideAdvice",
+     "desc": "which fungicide to use, how much and how often"
+    },
+    {
+     "id": "desk.infestation",
+     "inputs": [
+      [
+       "Text",
+       true
+      ],
+      [
+       "Crop",
+       true
+      ]
+     ],
+     "output": "PestInfo",
+     "desc": "pest attacks and their control"
+    },
+    {
+     "id": "blight",
+     "inputs": [
+      [
+       "Image",
+       true
+      ],
+      [
+       "Text",
+       false
+      ]
+     ],
+     "output": "DiseaseFinding",
+     "desc": "working out which disease a plant has"
+    },
+    {
+     "id": "farm.dashlight",
+     "inputs": [
+      [
+       "Image",
+       true
+      ]
+     ],
+     "output": "FaultReport",
+     "desc": "find a vehicle fault from a photo"
+    },
+    {
+     "id": "landmarks.advise",
+     "inputs": [
+      [
+       "Location",
+       true
+      ]
+     ],
+     "output": "SightList",
+     "desc": "what visitors can look at"
+    },
+    {
+     "id": "fungi",
+     "inputs": [
+      [
+       "Text",
+       true
+      ]
+     ],
+     "output": "MushroomAdvice",
+     "desc": "producing edible mushrooms"
+    }
+   ],
+   "slots": [
+    {
+     "name": "text",
+     "type": "Text",
+     "value": null
+    },
+    {
+     "name": "crop1",
+     "type": "Crop",
+     "value": "chilli"
+    },
+    {
+     "name": "crop2",
+     "type": "Crop",
+     "value": "capsicum"
+    },
+    {
+     "name": "image",
+     "type": "Image",
+     "value": null
+    },
+    {
+     "name": "location",
+     "type": "Location",
+     "value": null
+    }
+   ],
+   "message": "can i mix two fungicides in one tank for chilli and capsicum blight",
+   "system": "Write the plan for a user's message, using only these operations:\n- chemicals(Image?, Text) -> SafetySheet: pesticide labels, empty bottles and waiting times\n- city.blightspray(Crop) -> FungicideAdvice: which fungicide to use, how much and how often\n- desk.infestation(Text, Crop) -> PestInfo: pest attacks and their control\n- blight(Image, Text?) -> DiseaseFinding: working out which disease a plant has\n- farm.dashlight(Image) -> FaultReport: find a vehicle fault from a photo\n- landmarks.advise(Location) -> SightList: what visitors can look at\n- fungi(Text) -> MushroomAdvice: producing edible mushrooms\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: text:Text, crop1:Crop \"chilli\", crop2:Crop \"capsicum\", image:Image, location:Location\nMESSAGE:\ncan i mix two fungicides in one tank for chilli and capsicum blight\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"chemicals(\" (\"image\" | \"-\") \", \" (\"text\") \")\"\nt1o1 ::= \"city.blightspray(\" (\"crop1\" | \"crop2\") \")\"\nt1o2 ::= \"desk.infestation(\" (\"text\") \", \" (\"crop1\" | \"crop2\") \")\"\nt1o3 ::= \"blight(\" (\"image\") \", \" (\"text\" | \"-\") \")\"\nt1o4 ::= \"farm.dashlight(\" (\"image\") \")\"\nt1o5 ::= \"landmarks.advise(\" (\"location\") \")\"\nt1o6 ::= \"fungi(\" (\"text\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6\nt2o0 ::= \"chemicals(\" (\"image\" | \"-\") \", \" (\"text\") \")\"\nt2o1 ::= \"city.blightspray(\" (\"crop1\" | \"crop2\") \")\"\nt2o2 ::= \"desk.infestation(\" (\"text\") \", \" (\"crop1\" | \"crop2\") \")\"\nt2o3 ::= \"blight(\" (\"image\") \", \" (\"text\" | \"-\") \")\"\nt2o4 ::= \"farm.dashlight(\" (\"image\") \")\"\nt2o5 ::= \"landmarks.advise(\" (\"location\") \")\"\nt2o6 ::= \"fungi(\" (\"text\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6\nt3o0 ::= \"chemicals(\" (\"image\" | \"-\") \", \" (\"text\") \")\"\nt3o1 ::= \"city.blightspray(\" (\"crop1\" | \"crop2\") \")\"\nt3o2 ::= \"desk.infestation(\" (\"text\") \", \" (\"crop1\" | \"crop2\") \")\"\nt3o3 ::= \"blight(\" (\"image\") \", \" (\"text\" | \"-\") \")\"\nt3o4 ::= \"farm.dashlight(\" (\"image\") \")\"\nt3o5 ::= \"landmarks.advise(\" (\"location\") \")\"\nt3o6 ::= \"fungi(\" (\"text\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6\nt4o0 ::= \"chemicals(\" (\"image\" | \"-\") \", \" (\"text\") \")\"\nt4o1 ::= \"city.blightspray(\" (\"crop1\" | \"crop2\") \")\"\nt4o2 ::= \"desk.infestation(\" (\"text\") \", \" (\"crop1\" | \"crop2\") \")\"\nt4o3 ::= \"blight(\" (\"image\") \", \" (\"text\" | \"-\") \")\"\nt4o4 ::= \"farm.dashlight(\" (\"image\") \")\"\nt4o5 ::= \"landmarks.advise(\" (\"location\") \")\"\nt4o6 ::= \"fungi(\" (\"text\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6",
+   "target": "city.blightspray(crop1); city.blightspray(crop2)"
+  },
+  {
+   "kind": "two",
+   "ops": [
+    {
+     "id": "romeo",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Person",
+       false
+      ]
+     ],
+     "output": "DietPlan",
+     "desc": "foods to choose and avoid"
+    },
+    {
+     "id": "zulu",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ],
+      [
+       "Plant",
+       true
+      ]
+     ],
+     "output": "NutrientFinding",
+     "desc": "leaf signs that a plant lacks a nutrient"
+    },
+    {
+     "id": "lima",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Town",
+       false
+      ]
+     ],
+     "output": "LandcheckInfo",
+     "desc": "checking and improving soil"
+    },
+    {
+     "id": "kilo",
+     "inputs": [
+      [
+       "Question",
+       true
+      ],
+      [
+       "Town",
+       false
+      ]
+     ],
+     "output": "MachineHelp",
+     "desc": "tractors, harvesters and other farm machines"
+    },
+    {
+     "id": "india",
+     "inputs": [
+      [
+       "Person",
+       false
+      ],
+      [
+       "Date",
+       true
+      ]
+     ],
+     "output": "BookingSlip",
+     "desc": "put a patient's name down for a time"
+    }
+   ],
+   "slots": [
+    {
+     "name": "town",
+     "type": "Town",
+     "value": null
+    },
+    {
+     "name": "question",
+     "type": "Question",
+     "value": null
+    },
+    {
+     "name": "item",
+     "type": "Item",
+     "value": null
+    }
+   ],
+   "message": "is a power weeder useful for cowpea rows and also where can i get my soil tested before planting radish?",
+   "system": "Write the plan for a user's message, using only these operations:\n- romeo(Question, Person?) -> DietPlan: foods to choose and avoid\n- zulu(Picture, Plant) -> NutrientFinding: leaf signs that a plant lacks a nutrient\n- lima(Question, Town?) -> LandcheckInfo: checking and improving soil\n- kilo(Question, Town?) -> MachineHelp: tractors, harvesters and other farm machines\n- india(Person?, Date) -> BookingSlip: put a patient's name down for a time\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: town:Town, question:Question, item:Item\nMESSAGE:\nis a power weeder useful for cowpea rows and also where can i get my soil tested before planting radish?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"romeo(\" (\"question\") \", \" (\"-\") \")\"\nt1o1 ::= \"zulu(\" (\"?\") \", \" (\"?\") \")\"\nt1o2 ::= \"lima(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt1o3 ::= \"kilo(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt1o4 ::= \"india(\" (\"-\") \", \" (\"?\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4\nt2o0 ::= \"romeo(\" (\"question\") \", \" (\"-\") \")\"\nt2o1 ::= \"zulu(\" (\"?\") \", \" (\"?\") \")\"\nt2o2 ::= \"lima(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt2o3 ::= \"kilo(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt2o4 ::= \"india(\" (\"-\") \", \" (\"?\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4\nt3o0 ::= \"romeo(\" (\"question\") \", \" (\"-\") \")\"\nt3o1 ::= \"zulu(\" (\"?\") \", \" (\"?\") \")\"\nt3o2 ::= \"lima(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt3o3 ::= \"kilo(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt3o4 ::= \"india(\" (\"-\") \", \" (\"?\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4\nt4o0 ::= \"romeo(\" (\"question\") \", \" (\"-\") \")\"\nt4o1 ::= \"zulu(\" (\"?\") \", \" (\"?\") \")\"\nt4o2 ::= \"lima(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt4o3 ::= \"kilo(\" (\"question\") \", \" (\"town\" | \"-\") \")\"\nt4o4 ::= \"india(\" (\"-\") \", \" (\"?\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4",
+   "target": "kilo(question, town); lima(question, town)"
+  },
+  {
+   "kind": "two",
+   "ops": [
+    {
+     "id": "city.kitchen",
+     "inputs": [
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "KitchenHelp",
+     "desc": "cooking at home"
+    },
+    {
+     "id": "landcheck",
+     "inputs": [
+      [
+       "Request",
+       true
+      ],
+      [
+       "Place",
+       false
+      ]
+     ],
+     "output": "LandcheckInfo",
+     "desc": "checking and improving soil"
+    },
+    {
+     "id": "clinic.run",
+     "inputs": [
+      [
+       "Request",
+       true
+      ]
+     ],
+     "output": "HealthInfo",
+     "desc": "people's health and medicine"
+    },
+    {
+     "id": "farm.packing",
+     "inputs": [
+      [
+       "Day",
+       false
+      ],
+      [
+       "Place",
+       true
+      ],
+      [
+       "Forecast",
+       false
+      ]
+     ],
+     "output": "PackingList",
+     "desc": "making a list for the suitcase"
+    },
+    {
+     "id": "carservice.get",
+     "inputs": [
+      [
+       "Place",
+       true
+      ]
+     ],
+     "output": "GarageList",
+     "desc": "where to take a broken vehicle"
+    },
+    {
+     "id": "manure",
+     "inputs": [
+      [
+       "Request",
+       true
+      ],
+      [
+       "Crop",
+       false
+      ]
+     ],
+     "output": "CompostGuide",
+     "desc": "cow dung, green manure and compost"
+    },
+    {
+     "id": "papers.advise",
+     "inputs": [
+      [
+       "Picture",
+       true
+      ]
+     ],
+     "output": "DocSummary",
+     "desc": "what a letter or notice says"
+    },
+    {
+     "id": "dishsteps.run",
+     "inputs": [
+      [
+       "Dish",
+       true
+      ]
+     ],
+     "output": "Recipe",
+     "desc": "how to cook a named dish"
+    },
+    {
+     "id": "overdue",
+     "inputs": [
+      [
+       "Contact",
+       true
+      ],
+      [
+       "Book",
+       false
+      ]
+     ],
+     "output": "FeeNotice",
+     "desc": "money owed for late books"
+    },
+    {
+     "id": "funding",
+     "inputs": [
+      [
+       "Request",
+       true
+      ],
+      [
+       "Crop",
+       true
+      ]
+     ],
+     "output": "SupportInfo",
+     "desc": "money help for farmers"
+    }
+   ],
+   "slots": [
+    {
+     "name": "picture",
+     "type": "Picture",
+     "value": null
+    },
+    {
+     "name": "request",
+     "type": "Request",
+     "value": null
+    },
+    {
+     "name": "place",
+     "type": "Place",
+     "value": null
+    },
+    {
+     "name": "contact",
+     "type": "Contact",
+     "value": "Selvi"
+    },
+    {
+     "name": "day",
+     "type": "Day",
+     "value": null
+    }
+   ],
+   "message": "Two things. How do I keep rice from sticking to the pot? Why was Selvi charged last month?",
+   "system": "Write the plan for a user's message, using only these operations:\n- city.kitchen(Request) -> KitchenHelp: cooking at home\n- landcheck(Request, Place?) -> LandcheckInfo: checking and improving soil\n- clinic.run(Request) -> HealthInfo: people's health and medicine\n- farm.packing(Day?, Place, Forecast?) -> PackingList: making a list for the suitcase\n- carservice.get(Place) -> GarageList: where to take a broken vehicle\n- manure(Request, Crop?) -> CompostGuide: cow dung, green manure and compost\n- papers.advise(Picture) -> DocSummary: what a letter or notice says\n- dishsteps.run(Dish) -> Recipe: how to cook a named dish\n- overdue(Contact, Book?) -> FeeNotice: money owed for late books\n- funding(Request, Crop) -> SupportInfo: money help for farmers\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: picture:Picture, request:Request, place:Place, contact:Contact \"Selvi\", day:Day\nMESSAGE:\nTwo things. How do I keep rice from sticking to the pot? Why was Selvi charged last month?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"city.kitchen(\" (\"request\") \")\"\nt1o1 ::= \"landcheck(\" (\"request\") \", \" (\"place\" | \"-\") \")\"\nt1o2 ::= \"clinic.run(\" (\"request\") \")\"\nt1o3 ::= \"farm.packing(\" (\"day\" | \"-\") \", \" (\"place\") \", \" (\"-\") \")\"\nt1o4 ::= \"carservice.get(\" (\"place\") \")\"\nt1o5 ::= \"manure(\" (\"request\") \", \" (\"-\") \")\"\nt1o6 ::= \"papers.advise(\" (\"picture\") \")\"\nt1o7 ::= \"dishsteps.run(\" (\"?\") \")\"\nt1o8 ::= \"overdue(\" (\"contact\") \", \" (\"-\") \")\"\nt1o9 ::= \"funding(\" (\"request\") \", \" (\"?\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5 | t1o6 | t1o7 | t1o8 | t1o9\nt2o0 ::= \"city.kitchen(\" (\"request\") \")\"\nt2o1 ::= \"landcheck(\" (\"request\") \", \" (\"place\" | \"-\") \")\"\nt2o2 ::= \"clinic.run(\" (\"request\") \")\"\nt2o3 ::= \"farm.packing(\" (\"day\" | \"-\") \", \" (\"place\") \", \" (\"-\") \")\"\nt2o4 ::= \"carservice.get(\" (\"place\") \")\"\nt2o5 ::= \"manure(\" (\"request\") \", \" (\"-\") \")\"\nt2o6 ::= \"papers.advise(\" (\"picture\") \")\"\nt2o7 ::= \"dishsteps.run(\" (\"?\") \")\"\nt2o8 ::= \"overdue(\" (\"contact\") \", \" (\"-\") \")\"\nt2o9 ::= \"funding(\" (\"request\") \", \" (\"?\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5 | t2o6 | t2o7 | t2o8 | t2o9\nt3o0 ::= \"city.kitchen(\" (\"request\") \")\"\nt3o1 ::= \"landcheck(\" (\"request\") \", \" (\"place\" | \"-\") \")\"\nt3o2 ::= \"clinic.run(\" (\"request\") \")\"\nt3o3 ::= \"farm.packing(\" (\"day\" | \"-\") \", \" (\"place\") \", \" (\"-\") \")\"\nt3o4 ::= \"carservice.get(\" (\"place\") \")\"\nt3o5 ::= \"manure(\" (\"request\") \", \" (\"-\") \")\"\nt3o6 ::= \"papers.advise(\" (\"picture\") \")\"\nt3o7 ::= \"dishsteps.run(\" (\"?\") \")\"\nt3o8 ::= \"overdue(\" (\"contact\") \", \" (\"-\") \")\"\nt3o9 ::= \"funding(\" (\"request\") \", \" (\"?\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5 | t3o6 | t3o7 | t3o8 | t3o9\nt4o0 ::= \"city.kitchen(\" (\"request\") \")\"\nt4o1 ::= \"landcheck(\" (\"request\") \", \" (\"place\" | \"-\") \")\"\nt4o2 ::= \"clinic.run(\" (\"request\") \")\"\nt4o3 ::= \"farm.packing(\" (\"day\" | \"-\") \", \" (\"place\") \", \" (\"-\") \")\"\nt4o4 ::= \"carservice.get(\" (\"place\") \")\"\nt4o5 ::= \"manure(\" (\"request\") \", \" (\"-\") \")\"\nt4o6 ::= \"papers.advise(\" (\"picture\") \")\"\nt4o7 ::= \"dishsteps.run(\" (\"?\") \")\"\nt4o8 ::= \"overdue(\" (\"contact\") \", \" (\"-\") \")\"\nt4o9 ::= \"funding(\" (\"request\") \", \" (\"?\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5 | t4o6 | t4o7 | t4o8 | t4o9",
+   "target": "city.kitchen(request); overdue(contact, -)"
+  },
+  {
+   "kind": "two_unlinked",
+   "ops": [
+    {
+     "id": "forecast",
+     "inputs": [
+      [
+       "Place",
+       true
+      ],
+      [
+       "When",
+       true
+      ]
+     ],
+     "output": "Forecast",
+     "desc": "short-term weather predictions for a place"
+    },
+    {
+     "id": "gardening.find",
+     "inputs": [
+      [
+       "Text",
+       true
+      ]
+     ],
+     "output": "GardenTips",
+     "desc": "decorative gardens and indoor plants"
+    },
+    {
+     "id": "labreport",
+     "inputs": [
+      [
+       "Photo",
+       true
+      ]
+     ],
+     "output": "LabResult",
+     "desc": "what a laboratory result says"
+    },
+    {
+     "id": "watering.run",
+     "inputs": [
+      [
+       "Forecast",
+       false
+      ],
+      [
+       "Crop",
+       true
+      ],
+      [
+       "Place",
+       false
+      ]
+     ],
+     "output": "WateringPlan",
+     "desc": "watering, drip lines and sprinklers"
+    },
+    {
+     "id": "postharvest.check",
+     "inputs": [
+      [
+       "Crop",
+       true
+      ]
+     ],
+     "output": "StorageGuide",
+     "desc": "grading, packing and storing fresh produce"
+    },
+    {
+     "id": "treatment",
+     "inputs": [
+      [
+       "Crop",
+       true
+      ],
+      [
+       "Text",
+       false
+      ]
+     ],
+     "output": "SprayAdvice",
+     "desc": "choosing a chemical against an insect"
+    }
+   ],
+   "slots": [
+    {
+     "name": "when",
+     "type": "When",
+     "value": "the day after tomorrow"
+    },
+    {
+     "name": "crop",
+     "type": "Crop",
+     "value": "brinjal"
+    },
+    {
+     "name": "testResult",
+     "type": "TestResult",
+     "value": null
+    },
+    {
+     "name": "text",
+     "type": "Text",
+     "value": null
+    },
+    {
+     "name": "place",
+     "type": "Place",
+     "value": null
+    }
+   ],
+   "message": "Dear Sir, Is it gonna be cloudy or sunny the day after tomorrow, and how many times a week should I water my brinjal?",
+   "system": "Write the plan for a user's message, using only these operations:\n- forecast(Place, When) -> Forecast: short-term weather predictions for a place\n- gardening.find(Text) -> GardenTips: decorative gardens and indoor plants\n- labreport(Photo) -> LabResult: what a laboratory result says\n- watering.run(Forecast?, Crop, Place?) -> WateringPlan: watering, drip lines and sprinklers\n- postharvest.check(Crop) -> StorageGuide: grading, packing and storing fresh produce\n- treatment(Crop, Text?) -> SprayAdvice: choosing a chemical against an insect\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: when:When \"the day after tomorrow\", crop:Crop \"brinjal\", testResult:TestResult, text:Text, place:Place\nMESSAGE:\nDear Sir, Is it gonna be cloudy or sunny the day after tomorrow, and how many times a week should I water my brinjal?\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"forecast(\" (\"place\") \", \" (\"when\") \")\"\nt1o1 ::= \"gardening.find(\" (\"text\") \")\"\nt1o2 ::= \"labreport(\" (\"?\") \")\"\nt1o3 ::= \"watering.run(\" (\"-\") \", \" (\"crop\") \", \" (\"place\" | \"-\") \")\"\nt1o4 ::= \"postharvest.check(\" (\"crop\") \")\"\nt1o5 ::= \"treatment(\" (\"crop\") \", \" (\"text\" | \"-\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4 | t1o5\nt2o0 ::= \"forecast(\" (\"place\") \", \" (\"when\") \")\"\nt2o1 ::= \"gardening.find(\" (\"text\") \")\"\nt2o2 ::= \"labreport(\" (\"?\") \")\"\nt2o3 ::= \"watering.run(\" (\"@1\" | \"-\") \", \" (\"crop\") \", \" (\"place\" | \"-\") \")\"\nt2o4 ::= \"postharvest.check(\" (\"crop\") \")\"\nt2o5 ::= \"treatment(\" (\"crop\") \", \" (\"text\" | \"-\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4 | t2o5\nt3o0 ::= \"forecast(\" (\"place\") \", \" (\"when\") \")\"\nt3o1 ::= \"gardening.find(\" (\"text\") \")\"\nt3o2 ::= \"labreport(\" (\"?\") \")\"\nt3o3 ::= \"watering.run(\" (\"@1\" | \"@2\" | \"-\") \", \" (\"crop\") \", \" (\"place\" | \"-\") \")\"\nt3o4 ::= \"postharvest.check(\" (\"crop\") \")\"\nt3o5 ::= \"treatment(\" (\"crop\") \", \" (\"text\" | \"-\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4 | t3o5\nt4o0 ::= \"forecast(\" (\"place\") \", \" (\"when\") \")\"\nt4o1 ::= \"gardening.find(\" (\"text\") \")\"\nt4o2 ::= \"labreport(\" (\"?\") \")\"\nt4o3 ::= \"watering.run(\" (\"@1\" | \"@2\" | \"@3\" | \"-\") \", \" (\"crop\") \", \" (\"place\" | \"-\") \")\"\nt4o4 ::= \"postharvest.check(\" (\"crop\") \")\"\nt4o5 ::= \"treatment(\" (\"crop\") \", \" (\"text\" | \"-\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4 | t4o5",
+   "target": "forecast(place, when); watering.run(-, crop, place)"
+  },
+  {
+   "kind": "two_unlinked",
+   "ops": [
+    {
+     "id": "shelf",
+     "inputs": [
+      [
+       "Title",
+       true
+      ]
+     ],
+     "output": "BookRecord",
+     "desc": "which shelf a title is on"
+    },
+    {
+     "id": "hives.get",
+     "inputs": [
+      [
+       "Text",
+       true
+      ]
+     ],
+     "output": "HiveAdvice",
+     "desc": "hives and bee boxes"
+    },
+    {
+     "id": "meeting",
+     "inputs": [
+      [
+       "Person",
+       true
+      ],
+      [
+       "Date",
+       false
+      ]
+     ],
+     "output": "MeetingInvite",
+     "desc": "plan a call with someone"
+    },
+    {
+     "id": "message",
+     "inputs": [
+      [
+       "Person",
+       true
+      ],
+      [
+       "Text",
+       true
+      ],
+      [
+       "FungicideAdvice",
+       false
+      ],
+      [
+       "FeeNotice",
+       false
+      ]
+     ],
+     "output": "DraftMessage",
+     "desc": "draft an email"
+    },
+    {
+     "id": "fines",
+     "inputs": [
+      [
+       "Title",
+       false
+      ],
+      [
+       "Person",
+       true
+      ]
+     ],
+     "output": "FeeNotice",
+     "desc": "overdue charges"
+    }
+   ],
+   "slots": [
+    {
+     "name": "text",
+     "type": "Text",
+     "value": null
+    },
+    {
+     "name": "person1",
+     "type": "Person",
+     "value": "Tharindu"
+    },
+    {
+     "name": "person2",
+     "type": "Person",
+     "value": "Mr Perera"
+    },
+    {
+     "name": "date",
+     "type": "Date",
+     "value": null
+    }
+   ],
+   "message": "Does Tharindu have any overdue charges and also tell Mr Perera the gate is locked.",
+   "system": "Write the plan for a user's message, using only these operations:\n- shelf(Title) -> BookRecord: which shelf a title is on\n- hives.get(Text) -> HiveAdvice: hives and bee boxes\n- meeting(Person, Date?) -> MeetingInvite: plan a call with someone\n- message(Person, Text, FungicideAdvice?, FeeNotice?) -> DraftMessage: draft an email\n- fines(Title?, Person) -> FeeNotice: overdue charges\nReply with the operations the message needs, separated by \"; \". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.",
+   "user": "INPUTS: text:Text, person1:Person \"Tharindu\", person2:Person \"Mr Perera\", date:Date\nMESSAGE:\nDoes Tharindu have any overdue charges and also tell Mr Perera the gate is locked.\nPLAN:",
+   "grammar": "root ::= \"none\" | t1 (\"; \" t2 (\"; \" t3 (\"; \" t4)?)?)?\nt1o0 ::= \"shelf(\" (\"?\") \")\"\nt1o1 ::= \"hives.get(\" (\"text\") \")\"\nt1o2 ::= \"meeting(\" (\"person1\" | \"person2\") \", \" (\"date\" | \"-\") \")\"\nt1o3 ::= \"message(\" (\"person1\" | \"person2\") \", \" (\"text\") \", \" (\"-\") \", \" (\"-\") \")\"\nt1o4 ::= \"fines(\" (\"-\") \", \" (\"person1\" | \"person2\") \")\"\nt1 ::= t1o0 | t1o1 | t1o2 | t1o3 | t1o4\nt2o0 ::= \"shelf(\" (\"?\") \")\"\nt2o1 ::= \"hives.get(\" (\"text\") \")\"\nt2o2 ::= \"meeting(\" (\"person1\" | \"person2\") \", \" (\"date\" | \"-\") \")\"\nt2o3 ::= \"message(\" (\"person1\" | \"person2\") \", \" (\"text\") \", \" (\"-\") \", \" (\"@1\" | \"-\") \")\"\nt2o4 ::= \"fines(\" (\"-\") \", \" (\"person1\" | \"person2\") \")\"\nt2 ::= t2o0 | t2o1 | t2o2 | t2o3 | t2o4\nt3o0 ::= \"shelf(\" (\"?\") \")\"\nt3o1 ::= \"hives.get(\" (\"text\") \")\"\nt3o2 ::= \"meeting(\" (\"person1\" | \"person2\") \", \" (\"date\" | \"-\") \")\"\nt3o3 ::= \"message(\" (\"person1\" | \"person2\") \", \" (\"text\") \", \" (\"-\") \", \" (\"@1\" | \"@2\" | \"-\") \")\"\nt3o4 ::= \"fines(\" (\"-\") \", \" (\"person1\" | \"person2\") \")\"\nt3 ::= t3o0 | t3o1 | t3o2 | t3o3 | t3o4\nt4o0 ::= \"shelf(\" (\"?\") \")\"\nt4o1 ::= \"hives.get(\" (\"text\") \")\"\nt4o2 ::= \"meeting(\" (\"person1\" | \"person2\") \", \" (\"date\" | \"-\") \")\"\nt4o3 ::= \"message(\" (\"person1\" | \"person2\") \", \" (\"text\") \", \" (\"-\") \", \" (\"@1\" | \"@2\" | \"@3\" | \"-\") \")\"\nt4o4 ::= \"fines(\" (\"-\") \", \" (\"person1\" | \"person2\") \")\"\nt4 ::= t4o0 | t4o1 | t4o2 | t4o3 | t4o4",
+   "target": "fines(-, person1); message(person2, text, -, -)"
+  }
+ ]
+}

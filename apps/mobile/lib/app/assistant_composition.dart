@@ -80,6 +80,11 @@ KvPolicyMode? resolveDebugKvMode(String name, {required bool debug}) {
 /// native runtime applies that adapter: without it the prompt performs badly.
 const _trainedPlanner = bool.fromEnvironment('CROPTIMUM_TRAINED_PLANNER');
 
+/// Selects the prompt of the adapter that writes whole plans, with
+/// `--dart-define=CROPTIMUM_WHOLE_PLAN_PLANNER=true`. The same warning holds,
+/// and it needs its own adapter: the two formats are different.
+const _wholePlanPlanner = bool.fromEnvironment('CROPTIMUM_WHOLE_PLAN_PLANNER');
+
 final class _DebugKvEventSink implements KvEventSink {
   @override
   void add(KvEvent event) => debugPrint('KvEvent ${event.toJsonLine()}');
@@ -94,6 +99,9 @@ Future<AssistantTurnService> createAssistantService({
   AndroidPestServices pestServices = const AndroidPestServices(),
   DateTime Function()? clock,
 }) async {
+  if (_trainedPlanner && _wholePlanPlanner) {
+    throw StateError('Choose one trained Planner, not both.');
+  }
   final trainedPrompt = _trainedPlanner
       ? TrainedPlannerPrompt(trainedPlannerChoices(declaredOperations))
       : null;
@@ -145,6 +153,9 @@ Future<AssistantTurnService> createAssistantService({
       ),
     ),
     trainedPrompt: trainedPrompt,
+    wholePlanPrompt: _wholePlanPlanner
+        ? WholePlanPrompt(declaredOperations)
+        : null,
     clock: clock,
   );
 }

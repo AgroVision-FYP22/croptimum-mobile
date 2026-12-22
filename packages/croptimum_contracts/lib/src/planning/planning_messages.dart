@@ -7,11 +7,16 @@ class PlanningInput {
     required this.name,
     required this.type,
     required this.present,
+    this.sourceText,
   });
 
   final String name;
   final ValueType type;
   final bool present;
+
+  /// The farmer's own words the value was read from. Null when it came from
+  /// elsewhere, such as a saved field, or when the words are not known.
+  final String? sourceText;
 }
 
 class PlanningRequest {

@@ -35,6 +35,8 @@ final _trainedPrompt = TrainedPlannerPrompt(
   trainedPlannerChoices(declaredOperations),
 );
 
+final _wholePlanPrompt = WholePlanPrompt(declaredOperations);
+
 /// Everything but a photo: the dataset has no photos.
 const _slots = {
   'question': questionValueType,
@@ -47,10 +49,16 @@ const _slots = {
 Future<void> main(List<String> arguments) async {
   if (arguments.length < 3 ||
       !const {'tune', 'check'}.contains(arguments[1]) ||
-      !const {'topic', 'trained', 'graph', 'keywords'}.contains(arguments[2])) {
+      !const {
+        'topic',
+        'trained',
+        'plan',
+        'graph',
+        'keywords',
+      }.contains(arguments[2])) {
     stderr.writeln(
       'dart run evaluation/slm/planner_eval/kit_routing.dart '
-      'KIT_JSONL tune|check topic|trained|graph|keywords [ENDPOINT]',
+      'KIT_JSONL tune|check topic|trained|plan|graph|keywords [ENDPOINT]',
     );
     exitCode = 2;
     return;
@@ -186,6 +194,13 @@ Future<List<String>> _operations(
           for (final choice in choices)
             for (final operation in choice.operations)
               '${operation.id.value} (not planned)',
+        ]),
+      ),
+      'plan' => WholePlanSlmPlanner(
+        inference: inference,
+        prompt: _wholePlanPrompt,
+        onUnserved: (operations) => leftOut.addAll([
+          for (final spec in operations) '${spec.id.value} (not planned)',
         ]),
       ),
       _ => TopicSlmPlanner(inference: inference, topics: plannerTopics),

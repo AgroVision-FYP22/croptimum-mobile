@@ -50,8 +50,22 @@ class TurnInputs {
         name: slot.key,
         type: slot.value,
         present: values.containsKey(slot.key),
+        sourceText: slot.key == turnSlotLocation ? _placeWords : null,
       ),
   ];
+
+  /// The named district as the farmer wrote it. Null when the place was not
+  /// named, or was written in another script than its identifier.
+  String? get _placeWords {
+    final id = location?.placeName;
+    final question = values[turnSlotQuestion]?.value;
+    if (id == null || question is! String) return null;
+    final name = id.split(RegExp(r'[\s_-]+')).map(RegExp.escape);
+    return RegExp(
+      '\\b${name.join(r'[\s_-]+')}\\b',
+      caseSensitive: false,
+    ).firstMatch(question)?[0];
+  }
 
   bool has(String slot) => values.containsKey(slot);
 

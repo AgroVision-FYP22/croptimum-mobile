@@ -34,7 +34,7 @@ The list follows what the app declares, not what is ready. A missing pack, the m
 
 The adapter was trained on lists of at most 10 lines. After adding an agent, measure the accuracy again. The prompt still says "topics", because the adapter was trained on that word.
 
-**Code decides everything else:** inputs, dependencies, which operations this turn allows, and clarification. A later adapter is planned to propose input bindings too.
+**Code decides everything else:** inputs, dependencies, which operations this turn allows, and clarification. [ADR 0012](0012-whole-plan-planner.md) prepares a later adapter that proposes input bindings and dependencies too.
 
 - The whole message is sent once. Both operations go into one plan, also when one agent has both.
 - The list of choices is the same in every turn, so the prompt before the message can be cached. A choice without an operation, or whose operation this turn does not allow, is named to the farmer in the answer's notice, and an otherwise complete answer is shown as partial. The planner reports such choices through a callback, so `PlannerProposal` is unchanged. The notice is not stored with the turn, which the durable store records as completed.

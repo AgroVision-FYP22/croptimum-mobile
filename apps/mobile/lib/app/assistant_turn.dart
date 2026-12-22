@@ -145,7 +145,12 @@ class AssistantTurnService {
     this.planningTimeout = const Duration(seconds: 30),
     this.onRunnerError,
     this.trainedPrompt,
-  }) : _clock = clock ?? DateTime.now;
+    this.wholePlanPrompt,
+  }) : assert(
+         trainedPrompt == null || wholePlanPrompt == null,
+         'One adapter, one prompt.',
+       ),
+       _clock = clock ?? DateTime.now;
 
   final List<AgentRegistration> registrations;
   final WorkflowStateStore store;
@@ -166,6 +171,9 @@ class AssistantTurnService {
   /// When given, plans with the prompt of the Planner's LoRA adapter. Pass it
   /// only when [inference] applies that adapter to Planner calls.
   final TrainedPlannerPrompt? trainedPrompt;
+
+  /// The same for the adapter that writes whole plans. Give at most one.
+  final WholePlanPrompt? wholePlanPrompt;
   final DateTime Function() _clock;
 
   late final RequestIdentityGenerator _ids =
@@ -368,6 +376,11 @@ class AssistantTurnService {
     );
   }
 
+  /// The name the 'not covered' notice knows an operation by. One without a
+  /// Planner label goes by its agent.
+  static String _subject(OperationSpec spec) =>
+      spec.plannerLabel?.name ?? spec.id.value.split('.').first;
+
   /// One local planning call when a model is available, then the keyword
   /// plan if the model is absent, fails or is rejected by validation.
   ///
@@ -395,13 +408,24 @@ class AssistantTurnService {
     var declined = false;
     var notCovered = const <String>[];
     final trained = trainedPrompt;
-    // A photo without words leaves the trained Planner nothing to read.
-    final readable = trained == null || request.question.trim().isNotEmpty;
+    final wholePlan = wholePlanPrompt;
+    final usesAdapter = trained != null || wholePlan != null;
+    // A photo without words leaves a trained Planner nothing to read.
+    final readable = !usesAdapter || request.question.trim().isNotEmpty;
     if (readable &&
         model != null &&
         (await localModel?.isInstalled() ?? true)) {
       final onMetrics = traceTurnTiming ? logPlannerTiming : null;
-      final Planner planner = trained != null
+      final Planner planner = wholePlan != null
+          ? WholePlanSlmPlanner(
+              inference: model,
+              prompt: wholePlan,
+              onUnserved: (operations) =>
+                  notCovered = {for (final spec in operations) _subject(spec)}
+                      .toList(),
+              onMetrics: onMetrics,
+            )
+          : trained != null
           ? TrainedOperationSlmPlanner(
               inference: model,
               prompt: trained,
@@ -452,8 +476,7 @@ class AssistantTurnService {
           );
         }
         declined =
-            trained != null &&
-            error.code == PlannerFailureCode.unsupportedRequest;
+            usesAdapter && error.code == PlannerFailureCode.unsupportedRequest;
         // Any other planner failure falls through to the keyword plan.
       }
     }

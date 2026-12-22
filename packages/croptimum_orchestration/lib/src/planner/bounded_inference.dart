@@ -38,3 +38,12 @@ Future<String> _inferOnce(
     ),
   };
 }
+
+/// The characters Python's `str.split()` treats as white space, which the
+/// adapters' training code used. Dart's `\s` is a slightly different set.
+final _whitespace = RegExp(
+  r'[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+',
+);
+
+String _collapse(String message) =>
+    message.split(_whitespace).where((word) => word.isNotEmpty).join(' ');

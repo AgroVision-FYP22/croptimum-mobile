@@ -48,6 +48,7 @@ void main() {
     PestVisionResult? vision,
     Duration turnTimeout = const Duration(minutes: 2),
     bool trained = false,
+    bool wholePlan = false,
     bool soil = false,
     AgentRegistration? extra,
   }) async {
@@ -89,6 +90,9 @@ void main() {
           ? TrainedPlannerPrompt(
               trainedPlannerChoices([...declaredOperations, ...?extra?.specs]),
             )
+          : null,
+      wholePlanPrompt: wholePlan
+          ? WholePlanPrompt([...declaredOperations, ...?extra?.specs])
           : null,
       onRunnerError: (op, error, stack) => errors.add(error),
     );
@@ -193,20 +197,155 @@ void main() {
     });
   });
 
-  group('planning with the trained adapter\'s format', () {
-    // Not `scriptedModel`: it counts a character as a token, so two operation
-    // names would not fit the Planner's limit.
-    SlmInference replying(String choices, [List<SlmRequest>? planning]) =>
-        _Replying((request) {
-          if (request.role == SlmRole.planner) planning?.add(request);
-          return switch (request.role) {
-            SlmRole.planner => choices,
-            SlmRole.synthesizer =>
-              (jsonDecode(request.input) as Map)['checkedFindings'] as String,
-            SlmRole.judge => 'PASS',
-          };
-        });
+  // Not `scriptedModel`: it counts a character as a token, so two operation
+  // names would not fit the Planner's limit.
+  SlmInference replying(String choices, [List<SlmRequest>? planning]) =>
+      _Replying((request) {
+        if (request.role == SlmRole.planner) planning?.add(request);
+        return switch (request.role) {
+          SlmRole.planner => choices,
+          SlmRole.synthesizer =>
+            (jsonDecode(request.input) as Map)['checkedFindings'] as String,
+          SlmRole.judge => 'PASS',
+        };
+      });
 
+  group('planning whole plans', () {
+    test('the prompt is the one the adapter was trained on', () {
+      // Its app rows use this list word for word. After changing an operation,
+      // measure the adapter again; the format itself is tested in
+      // croptimum_orchestration.
+      expect(
+        WholePlanPrompt(declaredOperations).instructions,
+        'Write the plan for a user\'s message, using only these operations:\n'
+        '- weather.forecast(Location, Date) -> Forecast: Forecast rain and temperature for a place and a day.\n'
+        '- pest.identify(Photo, Question?) -> PestFinding: Identify a pest from a photo.\n'
+        '- pest.lookup(PestName, Question?) -> PestFinding: Look up guidance for a named pest.\n'
+        '- soil.fertilizer(Crop, Location?, Area?, FertilizerConditions?) -> SoilFinding: Department of Agriculture fertilizer amounts for a crop.\n'
+        '- soil.profile(Location, Crop?) -> SoilFinding: Soil and agro-ecological zone of a place from the soil map.\n'
+        '- soil.test(Crop, SoilTest) -> SoilFinding: Read a farmer\'s soil pH test against a crop\'s range and lime.\n'
+        '- soil.guidance(Question, Crop?) -> SoilFinding: Answer a general soil question from the offline soil guides.\n'
+        'Reply with the operations the message needs, separated by "; ". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.',
+      );
+    });
+
+    test('the model sees the filled inputs, and its plan runs', () async {
+      final planning = <SlmRequest>[];
+      final r = await rig(
+        model: replying('weather.forecast(location, date)', planning),
+        wholePlan: true,
+      );
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'Will it rain in Kandy tomorrow?'),
+      );
+      expect(answer.status, AssistantStatus.answered, reason: _why(answer));
+      expect(answer.planSource, PlanSource.languageModel);
+      expect(answer.tasks.single.operation, 'weather.forecast');
+      expect(
+        planning.single.input,
+        'INPUTS: question:Question, location:Location "Kandy", date:Date\n'
+        'MESSAGE:\nWill it rain in Kandy tomorrow?\nPLAN:',
+      );
+    });
+
+    test('a result reaches the operation the model connected it to', () async {
+      final runs = <TaskInvocation>[];
+      final extra = _waterRegistration(
+        also: const [
+          InputPortSpec(
+            name: 'forecast',
+            type: forecastValueType,
+            required: false,
+          ),
+        ],
+        onRun: runs.add,
+      );
+      for (final (output, type) in [
+        (
+          'weather.forecast(location, date); water.plan(question, @1)',
+          forecastValueType,
+        ),
+        ('weather.forecast(location, date); water.plan(question, -)', null),
+      ]) {
+        runs.clear();
+        final r = await rig(
+          model: replying(output),
+          phone: FakePhone(kandy),
+          wholePlan: true,
+          extra: extra,
+        );
+        final answer = await r.service.ask(
+          const AssistantRequest(question: 'rain tomorrow, and watering'),
+        );
+        expect(answer.planSource, PlanSource.languageModel);
+        expect(
+          [for (final task in answer.tasks) task.operation],
+          ['weather.forecast', 'water.plan'],
+        );
+        expect(runs.first.inputs['forecast']?.type, type, reason: output);
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+
+    test('a missing input is asked for', () async {
+      for (final (output, slot) in [
+        ('pest.identify(?, question)', 'photo'),
+        ('soil.fertilizer(?, -, -, -)', 'crop'),
+      ]) {
+        final r = await rig(
+          model: replying(output),
+          wholePlan: true,
+          soil: true,
+        );
+        final answer = await r.service.ask(
+          const AssistantRequest(question: 'help me'),
+        );
+        expect(answer.status, AssistantStatus.needsInput, reason: output);
+        expect(answer.missingSlot, slot, reason: output);
+        expect(answer.planSource, PlanSource.languageModel, reason: output);
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+
+    test('an agent that is not installed is named, not dropped', () async {
+      final r = await rig(
+        model: replying(
+          'weather.forecast(location, date); soil.guidance(question, -)',
+        ),
+        phone: FakePhone(kandy),
+        wholePlan: true,
+      );
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'Rain tomorrow? And compost?'),
+      );
+      expect(answer.status, AssistantStatus.partial, reason: _why(answer));
+      expect(answer.notice, contains('compost and soil care'));
+    });
+
+    test('none is final, and a broken plan falls back to keywords', () async {
+      for (final (output, source, tasks) in [
+        ('none', PlanSource.languageModel, 0),
+        ('weather.forecast(@1, date)', PlanSource.keywords, 1),
+      ]) {
+        final r = await rig(
+          model: replying(output),
+          phone: FakePhone(kandy),
+          wholePlan: true,
+        );
+        final answer = await r.service.ask(
+          const AssistantRequest(question: 'rain tomorrow'),
+        );
+        expect(answer.planSource, source, reason: output);
+        expect(answer.tasks, hasLength(tasks), reason: output);
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+  });
+
+  group('planning with the trained adapter\'s format', () {
     test('one call plans the served operation and names the other', () async {
       final planning = <SlmRequest>[];
       final r = await rig(
@@ -791,7 +930,10 @@ class _SoilMap implements SoilMap {
 
 /// An agent only this test knows. Its runner fails, which is enough to show
 /// that its operation was planned and dispatched.
-AgentRegistration _waterRegistration() {
+AgentRegistration _waterRegistration({
+  List<InputPortSpec> also = const [],
+  void Function(TaskInvocation request)? onRun,
+}) {
   const operation = OperationId('water.plan');
   final roster = AgentRoster(
     displayName: 'Water',
@@ -803,12 +945,13 @@ AgentRegistration _waterRegistration() {
       OperationSpec(
         id: operation,
         summary: 'Say when to water a crop.',
-        inputs: const [
-          InputPortSpec(
+        inputs: [
+          const InputPortSpec(
             name: 'question',
             type: questionValueType,
             required: true,
           ),
+          ...also,
         ],
         outputType: const ValueType('WaterFinding'),
         contractVersion: 1,
@@ -830,13 +973,18 @@ AgentRegistration _waterRegistration() {
       ),
     ],
     estimate: soilEstimate,
-    runner: _FailingRunner(),
+    runner: _FailingRunner(onRun),
     roster: {for (final language in rosterLanguages) language: roster},
   );
 }
 
 class _FailingRunner implements TaskRunner {
+  _FailingRunner(this.onRun);
+  final void Function(TaskInvocation request)? onRun;
+
   @override
-  Future<TaskOutcome> run(TaskInvocation request) =>
-      throw StateError('no water data');
+  Future<TaskOutcome> run(TaskInvocation request) {
+    onRun?.call(request);
+    throw StateError('no water data');
+  }
 }
