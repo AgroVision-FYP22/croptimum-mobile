@@ -79,7 +79,7 @@ void main() {
 
   group('planning with the language model', () {
     test(
-      'sees every registered operation and the slots, and its plan runs',
+      'sees every topic and the question, and the plan built from it runs',
       () async {
         final seen = <String>[];
         final roles = <SlmRole>[];
@@ -91,7 +91,7 @@ void main() {
           }
           if (request.role == SlmRole.judge) return 'PASS';
           seen.add('${request.instructions}\n${request.input}');
-          return weatherPlan;
+          return 'weather';
         });
         final r = await rig(model: model, phone: FakePhone(kandy));
 
@@ -104,16 +104,10 @@ void main() {
         expect(seen, hasLength(1), reason: 'one planning call');
         expect(roles, [SlmRole.planner, SlmRole.synthesizer, SlmRole.judge]);
         final prompt = seen.single;
-        for (final operation in [
-          'weather.forecast',
-          'pest.identify',
-          'pest.lookup',
-        ]) {
-          expect(prompt, contains(operation));
+        for (final topic in plannerTopics) {
+          expect(prompt, contains('- ${topic.name}: '));
         }
-        expect(prompt, contains('"name":"location"'));
-        expect(prompt, contains('"present":true'));
-        expect(prompt, contains('"name":"photo"'));
+        expect(prompt, endsWith('"Will it rain tomorrow?"'));
         expect(answer.tasks.single.operation, 'weather.forecast');
         expect(answer.text, contains('Forecast rain for $tomorrow: 3.2 mm.'));
       },
@@ -122,8 +116,8 @@ void main() {
     test('rejected output falls back to the keyword plan', () async {
       final outputs = [
         'not json at all',
-        // An operation that is not registered.
-        '{"v":1,"action":"dispatch","tasks":[{"id":"t1","op":"soil.assess","inputs":{},"optional":false}]}',
+        // A topic the app cannot serve.
+        'price',
       ];
       for (final output in outputs) {
         final r = await rig(
@@ -148,9 +142,9 @@ void main() {
       }
     });
 
-    test('a model that asks for the date makes the app ask', () async {
+    test('a date the app cannot read makes the app ask', () async {
       final r = await rig(
-        model: scriptedModel((_) => '{"v":1,"action":"clarify","slot":"date"}'),
+        model: scriptedModel((_) => 'weather'),
         phone: FakePhone(kandy),
       );
 
@@ -167,7 +161,7 @@ void main() {
 
     test('a plan that uses an empty slot is turned into a question', () async {
       final r = await rig(
-        model: scriptedModel((_) => weatherPlan),
+        model: scriptedModel((_) => 'weather'),
         phone: FakePhone(null),
       );
 

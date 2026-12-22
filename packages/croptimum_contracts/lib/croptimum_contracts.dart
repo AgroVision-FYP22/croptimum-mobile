@@ -31,6 +31,7 @@ export 'src/execution/user_execution_settings.dart';
 export 'src/inference/slm_inference.dart';
 export 'src/json/decode_exception.dart';
 export 'src/json/json_reader.dart';
+export 'src/planning/planner_topic.dart';
 export 'src/planning/planning_messages.dart';
 export 'src/ports/disease_knowledge.dart';
 export 'src/ports/leaf_image_analyzer.dart';

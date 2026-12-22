@@ -1,3 +1,4 @@
+#include <cstring>
 #include <jni.h>
 #include <llama.h>
 
@@ -186,26 +187,44 @@ extern "C" JNIEXPORT void JNICALL JNI_SLM(Load)(JNIEnv *env, jobject, jlong hand
 }
 
 extern "C" JNIEXPORT jintArray JNICALL JNI_SLM(Prepare)(
-    JNIEnv *env, jobject, jlong handle, jbyteArray instructions, jbyteArray input) {
+    JNIEnv *env, jobject, jlong handle, jbyteArray instructions, jobjectArray examples,
+    jbyteArray input) {
     try {
         auto &e = engine(handle);
         e.check();
-        const auto system = chat_content(env, instructions);
-        const auto user = chat_content(env, input);
+        // Alternating user and assistant contents between the system message
+        // and the input.
+        std::vector<std::string> contents{chat_content(env, instructions)};
+        const int example_parts = env->GetArrayLength(examples);
+        if (example_parts % 2 != 0) throw std::runtime_error("Incomplete prompt example");
+        for (int i = 0; i < example_parts; ++i) {
+            auto part = static_cast<jbyteArray>(env->GetObjectArrayElement(examples, i));
+            contents.push_back(chat_content(env, part));
+            env->DeleteLocalRef(part);
+        }
+        contents.push_back(chat_content(env, input));
+        std::vector<llama_chat_message> chat{{"system", contents[0].c_str()}};
+        for (size_t i = 1; i < contents.size(); ++i) {
+            chat.push_back({i % 2 == 1 ? "user" : "assistant", contents[i].c_str()});
+        }
         const auto *tmpl = llama_model_chat_template(e.model.get(), nullptr);
         if (!tmpl) throw std::runtime_error("Model has no embedded chat template");
-        const llama_chat_message chat[]{{"system", system.c_str()}, {"user", user.c_str()}};
-        const int length = llama_chat_apply_template(tmpl, chat, 2, true, nullptr, 0);
+        const int length = llama_chat_apply_template(tmpl, chat.data(), chat.size(), true, nullptr, 0);
         if (length <= 0) throw std::runtime_error("Cannot render the model chat template");
         std::string rendered(length + 1, '\0');
-        if (llama_chat_apply_template(tmpl, chat, 2, true, rendered.data(), rendered.size()) != length) {
+        if (llama_chat_apply_template(tmpl, chat.data(), chat.size(), true, rendered.data(), rendered.size()) != length) {
             throw std::runtime_error("Chat template returned an inconsistent size");
         }
+        rendered.resize(length);
+        // The helper ignores template options. Qwen3 answers directly only
+        // after the empty reasoning block its template adds for
+        // enable_thinking=false; without it, constrained output is unreliable.
+        if (std::strstr(tmpl, "enable_thinking")) rendered += "<think>\n\n</think>\n\n";
         const auto *vocab = llama_model_get_vocab(e.model.get());
-        const int needed = llama_tokenize(vocab, rendered.data(), length, nullptr, 0, false, true);
+        const int needed = llama_tokenize(vocab, rendered.data(), rendered.size(), nullptr, 0, false, true);
         if (needed >= 0) throw std::runtime_error("Cannot tokenize the local prompt");
         std::vector<llama_token> ids(-needed);
-        const int count = llama_tokenize(vocab, rendered.data(), length, ids.data(), ids.size(), false, true);
+        const int count = llama_tokenize(vocab, rendered.data(), rendered.size(), ids.data(), ids.size(), false, true);
         if (count <= 0) throw std::runtime_error("Cannot tokenize the local prompt");
         ids.resize(count);
         // The GGUF template begins with bos_token. The ChatML helper emits

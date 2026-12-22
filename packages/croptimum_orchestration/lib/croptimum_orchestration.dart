@@ -38,6 +38,7 @@ export 'src/placement/sensitive_data.dart';
 export 'src/placement/task_graph_view.dart';
 export 'src/placement/task_placement_coordinator.dart';
 export 'src/plan_validation/plan_validator.dart';
+export 'src/planner/operation_proposal.dart';
 export 'src/planner/planner.dart';
 export 'src/workflow_executor/workflow_executor.dart';
 export 'src/placement/task_placement_policy.dart';

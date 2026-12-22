@@ -24,7 +24,7 @@ The monitor's `ResourceSnapshot` is distinct from `PlacementSnapshot` (the Mode 
 | `execution/` | `ExecutionMode`, `ModePreference`, `ExecutionSite`, `UserExecutionSettings`, `SharingPolicy`, `ModeDecision`, `Clock`, `SystemClock`, `Deadline`, `CancellationSource`, `CancellationToken` |
 | `resources/` | `PlacementSnapshot` (the placement and mode-resolver input), `ThermalLevel`, `LinkState` |
 | `device/` | `ResourceMonitor`, `ResourceSnapshot`, `ResourceReading`, `ResourceSample`, `ResourceChange`, `ResourceSignal`, `ThermalStatus` |
-| `inference/` | `SlmInference`, `SlmRequest`, `SlmResult`, `SlmRole`, `SlmMetrics`, `SlmCancellation` |
+| `inference/` | `SlmInference`, `SlmRequest`, `SlmExample`, `SlmResult`, `SlmRole`, `SlmMetrics`, `SlmCancellation` |
 | `workflow/` | `JudgeDecision` |
 | `domain/` | `Crop` |
 | `domain/disease/` | `DiseasePayload`, `GuidancePayload`, `Candidate`, `DiseaseGate`, `NeedsInput`, `GuidanceSection`, `LookupAspect`, `diseasePayloadDecoders` |
@@ -34,7 +34,7 @@ The monitor's `ResourceSnapshot` is distinct from `PlacementSnapshot` (the Mode 
 | `ports/` | `LeafImageAnalyzer`, `DiseaseKnowledge` and their value types, `PortException`, `PortErrorCode` |
 | `workflow/` (workflow layer) | `WorkflowSnapshot`, `TaskRecordSnapshot`, state-store requests and responses, `WorkflowEvent`, `JudgeDecision` |
 | `tasks/` (workflow layer) | `TaskInvocation`, `TaskOutcome`, `TaskCorrelation`, `ConsumedInputVersion`, `TaskFailure`, `TaskState`, `TaskPlacementDecision` |
-| `planning/` | `PlanProposal`, `ValidatedPlan`, `PlanValidationIssue` |
+| `planning/` | `PlannerTopic`, `TopicOperation`, `PlanProposal`, `ValidatedPlan`, `PlanValidationIssue` |
 | `agents/` (workflow layer) | `OperationSpec`, `OperationCatalog`, `ValueType` |
 | `execution/` (workflow layer) | `ResolvedTurn`, `ModeResolutionResult` (`ModeResolved`, `ModeNeedsConsent`, `ModeInfeasible`), `ExecutionPermissions`, `TurnCoordinator` |
 

@@ -18,5 +18,10 @@ workspace:
   - packages/croptimum_cloud_bridge
 
 dev_dependencies:
+  croptimum_agents: ^0.1.0
+  croptimum_contracts: ^0.1.0
   croptimum_local_ai: ^0.1.0
+  croptimum_orchestration: ^0.1.0
+  crypto: ^3.0.8
   lints: ^6.1.0
+  test: ^1.32.0

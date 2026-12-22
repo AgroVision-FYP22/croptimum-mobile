@@ -277,7 +277,8 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       plannerOutputStreaming = false;
       plannerOutputComplete =
           error is PlannerException &&
-          error.code == PlannerFailureCode.invalidResponse;
+          (error.code == PlannerFailureCode.invalidResponse ||
+              error.code == PlannerFailureCode.unsupportedRequest);
       if (_memoryExceeded) return;
       if (_planningCancellation?.isCompleted ?? false) {
         phase = SimulatorPhase.cancelled;
@@ -647,6 +648,10 @@ final class OrchestratorSimulatorController extends ChangeNotifier {
       PlannerFailureCode.invalidResponse => (
         message: 'The Planner returned an unreadable plan.',
         detail: 'The proposal did not match the required plan format, so validation and task execution did not start.',
+      ),
+      PlannerFailureCode.unsupportedRequest => (
+        message: 'No available operation covers this request.',
+        detail: 'The Planner declined the request, so no specialist tasks ran.',
       ),
       PlannerFailureCode.inferenceFailed => _describeInferenceFailure(
         error.inferenceFailureReason,

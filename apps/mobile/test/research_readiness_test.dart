@@ -112,7 +112,7 @@ void main() {
       return (jsonDecode(request.input) as Map)['checkedFindings'] as String;
     }
     if (request.role == SlmRole.judge) return 'PASS';
-    return weatherPlan;
+    return 'weather';
   }
 
   test('all three roles run and the pinned evidence is used', () async {

@@ -26,6 +26,7 @@ export 'src/pest/pest_renderer.dart';
 export 'src/pest/pest_task_runner.dart';
 export 'src/registration/agent_registration.dart';
 export 'src/registration/default_registrations.dart';
+export 'src/registration/planner_topics.dart';
 export 'src/registration/registration_helpers.dart';
 export 'src/soil/soil_finding.dart';
 export 'src/soil/soil_payload_view.dart';

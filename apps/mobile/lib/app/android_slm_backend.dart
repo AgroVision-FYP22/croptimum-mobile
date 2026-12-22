@@ -32,25 +32,35 @@ final class AndroidSlmBackend implements SlmBackend {
     SlmRequest request,
     SlmCancellation cancellation,
   ) async {
-    final tokens = await _invoke<Int32List>('prepare', cancellation, {
-      'instructions': utf8.encode(request.instructions),
-      'input': utf8.encode(request.input),
-    });
+    final examples = [
+      for (final example in request.examples) ...[
+        utf8.encode(example.input),
+        utf8.encode(example.output),
+      ],
+    ];
+    Future<Int32List> render(String instructions, String input) async =>
+        (await _invoke<Int32List>('prepare', cancellation, {
+          'instructions': utf8.encode(instructions),
+          if (examples.isNotEmpty) 'examples': examples,
+          'input': utf8.encode(input),
+        }))!;
+    final tokens = await render(request.instructions, request.input);
     final fixed = request.fixedInstructionPrefix;
     if (fixed == null ||
         fixed.isEmpty ||
         !request.instructions.startsWith(fixed)) {
-      return SlmPreparedPrompt(tokens!);
+      return SlmPreparedPrompt(tokens);
     }
-    Future<Int32List> boundary(String suffix) async =>
-        (await _invoke<Int32List>('prepare', cancellation, {
-          'instructions': utf8.encode('$fixed$suffix'),
-          'input': utf8.encode('""'),
-        }))!;
+    // With examples and wholly fixed instructions, everything before the input
+    // is fixed. Otherwise the fixed part ends inside the instructions.
+    final throughExamples =
+        examples.isNotEmpty && fixed == request.instructions;
+    Future<Int32List> boundary(String mark) =>
+        throughExamples ? render(fixed, mark) : render('$fixed$mark', '""');
     final first = await boundary('A');
     final second = await boundary('Z');
     var common = 0;
-    while (common < tokens!.length - 1 &&
+    while (common < tokens.length - 1 &&
         common < first.length &&
         common < second.length &&
         tokens[common] == first[common] &&

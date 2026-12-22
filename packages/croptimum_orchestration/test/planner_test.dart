@@ -48,6 +48,24 @@ void main() {
       expect(proposal.tasks, isEmpty);
     });
 
+    test('reports a declined request apart from an unreadable response', () {
+      Matcher failsWith(PlannerFailureCode code) => throwsA(
+        isA<PlannerException>().having((error) => error.code, 'code', code),
+      );
+      expect(
+        () => decoder.decode('{"v":1,"action":"unsupported"}'),
+        failsWith(PlannerFailureCode.unsupportedRequest),
+      );
+      expect(
+        () => decoder.decode('{"v":1,"action":"unsupported","slot":"date"}'),
+        failsWith(PlannerFailureCode.invalidResponse),
+      );
+      expect(
+        () => decoder.decode('{"v":1,"action":"other"}'),
+        failsWith(PlannerFailureCode.invalidResponse),
+      );
+    });
+
     test('rejects duplicate JSON keys rather than accepting last value', () {
       expect(
         () => decoder.decode('{"v":1,"v":1,"action":"clarify","slot":"date"}'),

@@ -8,6 +8,7 @@ final class SlmRequest {
     required this.instructions,
     required this.input,
     required this.maxOutputTokens,
+    this.examples = const [],
     this.outputConstraint,
     this.outputGrammar,
     this.fixedInstructionPrefix,
@@ -19,6 +20,10 @@ final class SlmRequest {
   final SlmRole role;
   final String instructions;
   final String input;
+
+  /// User-free answered inputs, sent as earlier chat turns between
+  /// [instructions] and [input].
+  final List<SlmExample> examples;
   final int maxOutputTokens;
   final String? outputConstraint;
 
@@ -34,6 +39,13 @@ final class SlmRequest {
   /// Receives streamed text for diagnostics and presentation. The completed
   /// output must still be decoded and validated before use.
   final void Function(String text)? onOutput;
+}
+
+final class SlmExample {
+  const SlmExample({required this.input, required this.output});
+
+  final String input;
+  final String output;
 }
 
 /// A one-shot signal. Adapters also check [isCancelled] before starting work.

@@ -383,6 +383,7 @@ class _Fixture {
         instructions:
             '$changedPrefix${real.instructions.substring(real.fixedInstructionPrefix!.length)}',
         fixedInstructionPrefix: changedPrefix,
+        examples: real.examples,
         input: real.input,
         maxOutputTokens: real.maxOutputTokens,
         outputConstraint: real.outputConstraint,
@@ -483,6 +484,7 @@ class _Fixture {
         role: real.role,
         instructions: real.instructions,
         fixedInstructionPrefix: real.fixedInstructionPrefix,
+        examples: real.examples,
         input: List.filled(4000, 'rain').join(' '),
         maxOutputTokens: real.maxOutputTokens,
         outputConstraint: real.outputConstraint,

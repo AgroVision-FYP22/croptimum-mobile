@@ -1,6 +1,6 @@
 # Adding an agent
 
-An agent joins the workflow through **one registration**. Everything else (the Planner's list of operations, plan validation, placement, routing, storage, the wording of the answer and the Judge's checks) is derived from it. If your agent is in `defaultRegistrations()`, it is everywhere. If it is not, it is nowhere.
+An agent joins the workflow through **one registration**, plus a topic so the Planner's model can choose it. Everything else (the Planner's list of operations, plan validation, placement, routing, storage, the wording of the answer and the Judge's checks) is derived from it. If your agent is in `defaultRegistrations()`, it is everywhere. If it is not, it is nowhere.
 
 Two agents are done this way and are the examples to copy: **weather** (`packages/croptimum_agents/lib/src/weather/`) and **pest** (`.../pest/`). Pest is the more useful one: the existing agent was left alone and an adapter converts its results.
 
@@ -54,4 +54,5 @@ It lives in `packages/croptimum_agents/test/support/conformance.dart`. It checks
 - **Evidence IDs repeat across tasks** (`E1` is in every result). The Judge finds evidence through the claim's task.
 - **Sinhala and Tamil wording is a draft** until a native speaker reviews it. Mark new text for review.
 - **Pesticide and dosage text is not allowed yet.** No template may produce it until the Judge has rules for it. The one exception is chemical fertilizer amounts copied verbatim from Department of Agriculture tables, under the four rules of [ADR 0007](../decisions/0007-offline-soil-agent.md).
+- **Add the agent's operations to `plannerTopics`** (`planner_topics.dart`), or the model can never choose them. Give the topic a short description and an example, then re-run the Planner evaluation, because one new topic can change the others.
 - **The keyword fallback matches roster keywords** when the Planner cannot be used, so choose keywords a farmer would write.

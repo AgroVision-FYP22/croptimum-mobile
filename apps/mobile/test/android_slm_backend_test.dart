@@ -103,6 +103,34 @@ void main() {
     },
   );
 
+  test('sends examples as turns and caches through them', () async {
+    const withExamples = SlmRequest(
+      role: SlmRole.planner,
+      instructions: 'Rules.',
+      fixedInstructionPrefix: 'Rules.',
+      examples: [SlmExample(input: 'Is it windy?', output: 'weather')],
+      input: 'Hello',
+      maxOutputTokens: 8,
+    );
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(
+        [
+          for (final part in call.arguments['examples'] as List)
+            utf8.decode(part as Uint8List),
+        ],
+        ['Is it windy?', 'weather'],
+      );
+      expect(
+        utf8.decode(call.arguments['instructions'] as Uint8List),
+        'Rules.',
+      );
+      final input = utf8.decode(call.arguments['input'] as Uint8List);
+      return Int32List.fromList([1, 2, 3, 4, input.codeUnitAt(0), 9]);
+    });
+    final prompt = await backend.prepare(withExamples, SlmCancellation());
+    expect(prompt.fixedPrefixTokens, [1, 2, 3, 4]);
+  });
+
   test(
     'does not cache a prefix that does not match the instructions',
     () async {

@@ -363,8 +363,9 @@ class AssistantTurnService {
     if (model != null && (await localModel?.isInstalled() ?? true)) {
       try {
         final proposal =
-            await LocalSlmPlanner(
+            await TopicSlmPlanner(
               inference: model,
+              topics: plannerTopics,
               onMetrics: traceTurnTiming ? logPlannerTiming : null,
             ).propose(
               PlanningRequest(

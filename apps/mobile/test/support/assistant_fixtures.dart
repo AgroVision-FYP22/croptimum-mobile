@@ -28,22 +28,6 @@ final today = dateOffset(0);
 final tomorrow = dateOffset(1);
 final dayAfter = dateOffset(2);
 
-final weatherPlan = jsonEncode({
-  'v': 1,
-  'action': 'dispatch',
-  'tasks': [
-    {
-      'id': 't1',
-      'op': 'weather.forecast',
-      'inputs': {
-        'location': {'from': 'turn', 'id': 'location', 'type': 'Location'},
-        'date': {'from': 'turn', 'id': 'date', 'type': 'Date'},
-      },
-      'optional': false,
-    },
-  ],
-});
-
 SlmInference scriptedModel(String Function(SlmRequest) respond) => LocalSlmHost(
   ScriptedSlmBackend(
     respond: (request, _) {

@@ -10,6 +10,8 @@ import 'agent_registration.dart';
 
 /// Every agent the app offers. **This is the only list an agent is added to.**
 ///
+/// (The Planner's model also needs a topic for it, in `plannerTopics`.)
+///
 /// The Planner's catalog, plan validation, placement, routing, storage, wording
 /// and the Judge's checks all derive from it. The order is the order operations
 /// are offered to the Planner.

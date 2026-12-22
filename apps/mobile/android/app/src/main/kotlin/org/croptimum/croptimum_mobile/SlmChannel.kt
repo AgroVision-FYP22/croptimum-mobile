@@ -218,6 +218,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
             "prepare" -> nativePrepare(
                 handle,
                 requireNotNull(call.argument<ByteArray>("instructions")),
+                call.argument<List<ByteArray>>("examples").orEmpty().toTypedArray(),
                 requireNotNull(call.argument<ByteArray>("input")),
             )
             "generate" -> {
@@ -495,7 +496,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     private external fun nativeCreate(): Long
     private external fun nativeSetCancelled(handle: Long, value: Boolean)
     private external fun nativeLoad(handle: Long, path: ByteArray, context: Int, sequences: Int)
-    private external fun nativePrepare(handle: Long, instructions: ByteArray, input: ByteArray): IntArray
+    private external fun nativePrepare(handle: Long, instructions: ByteArray, examples: Array<ByteArray>, input: ByteArray): IntArray
     private external fun nativeSaveFixedPrefix(handle: Long, tokens: IntArray, path: ByteArray, sequence: Int): Long
     private external fun nativeRestoreFixedPrefix(handle: Long, tokens: IntArray, path: ByteArray, sequence: Int): Long
     private external fun nativeProbeGenerate(handle: Long, tokens: IntArray, prefix: Int, restored: Boolean, limit: Int): IntArray

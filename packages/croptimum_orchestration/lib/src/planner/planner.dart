@@ -4,14 +4,21 @@ import 'dart:convert';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'constants.dart';
+import 'operation_proposal.dart';
 import 'output_grammar.dart';
 import 'prompts.dart';
+
+part 'bounded_inference.dart';
+part 'topic_planner.dart';
 
 abstract interface class Planner {
   Future<PlannerProposal> propose(PlanningRequest request);
 }
 
 /// Makes one bounded local inference call and decodes its untrusted proposal.
+///
+/// The model writes the whole task graph. The Assistant uses [TopicSlmPlanner];
+/// this one serves the simulator and the cache experiments built on its prompt.
 class LocalSlmPlanner implements Planner {
   /// [onOutput] receives streamed text for diagnostics or presentation.
   /// It does not replace decoding the completed proposal or Plan Validator.
@@ -37,51 +44,25 @@ class LocalSlmPlanner implements Planner {
 
   @override
   Future<PlannerProposal> propose(PlanningRequest request) async {
-    final remaining = request.deadline.difference(DateTime.now());
-    if (remaining <= Duration.zero) {
-      throw const PlannerException(PlannerFailureCode.deadlineExceeded);
-    }
     final prompt = _promptBuilder.build(request);
-    final cancellation = SlmCancellation();
-    unawaited(request.cancellation.then((_) => cancellation.cancel()));
-    final modelRequest = SlmRequest(
-      role: SlmRole.planner,
-      instructions: prompt.instructions,
-      fixedInstructionPrefix: PlannerPromptBuilder.fixedInstructions,
-      input: prompt.input,
-      maxOutputTokens: maxOutputTokens,
-      outputConstraint: 'json',
-      outputGrammar: plannerOutputGrammar(request),
-      timeout: remaining,
-      cancellation: cancellation,
-      onOutput: onOutput,
+    final output = await _inferOnce(
+      inference,
+      request,
+      (timeout, cancellation) => SlmRequest(
+        role: SlmRole.planner,
+        instructions: prompt.instructions,
+        fixedInstructionPrefix: PlannerPromptBuilder.fixedInstructions,
+        input: prompt.input,
+        maxOutputTokens: maxOutputTokens,
+        outputConstraint: 'json',
+        outputGrammar: plannerOutputGrammar(request),
+        timeout: timeout,
+        cancellation: cancellation,
+        onOutput: onOutput,
+      ),
+      onMetrics,
     );
-    final result =
-        await Future.any<SlmResult>([
-          inference.infer(modelRequest),
-          request.cancellation.then<SlmResult>(
-            (_) => throw const PlannerException(PlannerFailureCode.cancelled),
-          ),
-        ]).timeout(
-          remaining,
-          onTimeout: () =>
-              throw const PlannerException(PlannerFailureCode.deadlineExceeded),
-        );
-    onMetrics?.call(result.metrics);
-    return switch (result) {
-      SlmSuccess(:final output) => _decoder.decode(
-        output,
-        maxBytes: maxResponseBytes,
-      ),
-      SlmFailure(reason: SlmFailureReason.cancelled) =>
-        throw const PlannerException(PlannerFailureCode.cancelled),
-      SlmFailure(reason: SlmFailureReason.timedOut) =>
-        throw const PlannerException(PlannerFailureCode.deadlineExceeded),
-      SlmFailure(:final reason) => throw PlannerException(
-        PlannerFailureCode.inferenceFailed,
-        inferenceFailureReason: reason,
-      ),
-    };
+    return _decoder.decode(output, maxBytes: maxResponseBytes);
   }
 }
 
@@ -90,6 +71,10 @@ enum PlannerFailureCode {
   deadlineExceeded,
   inferenceFailed,
   invalidResponse,
+
+  /// The model answered, in the agreed format, that no listed operation
+  /// addresses the request. There is no plan, but the output was valid.
+  unsupportedRequest,
 }
 
 class PlannerException implements Exception {
@@ -127,6 +112,10 @@ class PlannerProposalDecoder {
           action: PlannerAction.clarify,
           clarificationSlot: _string(root['slot'], r'$.slot'),
         );
+      }
+      if (action == unsupportedPlannerAction) {
+        _requireKeys(root, const {'v', 'action'}, r'$');
+        throw const PlannerException(PlannerFailureCode.unsupportedRequest);
       }
       if (action != 'dispatch') {
         throw const FormatException('Unknown Planner action');

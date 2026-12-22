@@ -16,7 +16,6 @@ import 'package:croptimum_mobile/milestone_a/frozen_inputs.dart';
 import 'package:croptimum_mobile/milestone_a/role_trace.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/assistant_fixtures.dart';
 
 /// The Milestone A bookkeeping, run against a scripted model: which roles ran,
 /// whether planning fell back, the gate, and the outcome. The real-model run
@@ -117,7 +116,7 @@ void main() {
     String? path,
     int? reused,
   }) => switch (request.role) {
-    SlmRole.planner => generation(weatherPlan, path: path, reused: reused),
+    SlmRole.planner => generation('weather', path: path, reused: reused),
     SlmRole.synthesizer => generation(
       (jsonDecode(request.input) as Map)['checkedFindings'] as String,
       path: path,
