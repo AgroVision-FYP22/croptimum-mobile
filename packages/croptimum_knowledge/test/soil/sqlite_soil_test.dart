@@ -49,6 +49,16 @@ void main() {
       expect(await knowledge.resolveCrop('   '), isEmpty);
     });
 
+    test('lists every crop name with its crop, in name order', () async {
+      expect(await knowledge.cropNames(), [
+        (name: 'ladies fingers', cropId: 'okra'),
+        (name: 'okra', cropId: 'okra'),
+        (name: 'paddy', cropId: 'paddy'),
+        (name: 'rice', cropId: 'paddy'),
+        (name: 'tomato', cropId: 'okra'),
+      ]);
+    });
+
     test('a crop without a stated range has none', () async {
       expect((await knowledge.resolveCrop('rice')).single.phRange, isNull);
     });

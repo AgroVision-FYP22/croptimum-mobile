@@ -45,6 +45,9 @@ const slotTypes = <String, ValueType>{
   'date': dateValueType,
   'crop': ValueType('Crop'),
   'photo': photoValueType,
+  'area': areaValueType,
+  'fertilizer_conditions': fertilizerConditionsValueType,
+  'soil_test': soilTestValueType,
 };
 
 const needVocabulary = {

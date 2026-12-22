@@ -2,6 +2,7 @@ import 'package:croptimum_agents/croptimum_agents.dart'
     show photoValueType, questionValueType;
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
+import 'input_reading.dart';
 import 'turn_date_reader.dart';
 import 'turn_location.dart';
 
@@ -11,6 +12,9 @@ const turnSlotLocation = 'location';
 const turnSlotDate = 'date';
 const turnSlotCrop = 'crop';
 const turnSlotPhoto = 'photo';
+const turnSlotArea = 'area';
+const turnSlotConditions = 'fertilizer_conditions';
+const turnSlotSoilTest = 'soil_test';
 
 // `cropValueType` comes from croptimum_contracts, shared with the soil agent.
 
@@ -28,8 +32,10 @@ class TurnInputs {
     this.location,
     this.dateProblem,
     this.locationProblem,
+    Map<String, InputReading<Object>> readings = const {},
   }) : values = Map.unmodifiable(values),
-       versions = Map.unmodifiable(versions);
+       versions = Map.unmodifiable(versions),
+       readings = Map.unmodifiable(readings);
 
   /// The filled slots, by name.
   final Map<String, TypedValue> values;
@@ -42,6 +48,13 @@ class TurnInputs {
   final LocationFound? location;
   final DateProblem? dateProblem;
   final LocationProblem? locationProblem;
+
+  /// What the message readers found, by slot: the words each value came from,
+  /// and why a value was refused. A slot with nothing to read is left out.
+  ///
+  /// These are for logs and tests. They are not turn notes: every turn note is
+  /// stated in the answer, and a refused area does not belong in a forecast.
+  final Map<String, InputReading<Object>> readings;
 
   /// What the Planner is shown: every slot, and whether it is filled.
   List<PlanningInput> get planningInputs => [
@@ -82,5 +95,8 @@ class TurnInputs {
     turnSlotDate: dateValueType,
     turnSlotCrop: cropValueType,
     turnSlotPhoto: photoValueType,
+    turnSlotArea: areaValueType,
+    turnSlotConditions: fertilizerConditionsValueType,
+    turnSlotSoilTest: soilTestValueType,
   };
 }

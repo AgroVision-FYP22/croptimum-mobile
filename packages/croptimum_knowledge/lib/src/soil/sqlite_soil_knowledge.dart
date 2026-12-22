@@ -103,6 +103,19 @@ final class SqliteSoilKnowledge implements SoilKnowledge {
   }
 
   @override
+  Future<List<SoilCropName>> cropNames() async {
+    _db.ensureOpen();
+    return List.unmodifiable(
+      _db.select(
+        'SELECT alias_norm, crop_id FROM crop_alias '
+        'ORDER BY alias_norm, crop_id',
+        const [],
+        (row) => (name: row.text('alias_norm'), cropId: row.text('crop_id')),
+      ),
+    );
+  }
+
+  @override
   Future<List<FertilizerSchedule>> schedules(String cropId) async {
     _db.ensureOpen();
     final rows = _db.select(

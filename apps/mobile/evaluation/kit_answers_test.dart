@@ -78,6 +78,7 @@ void main() {
           dates: TurnDateReader(),
           locations: TurnLocationResolver(phone: _PhoneIn(district)),
           profiles: _profile ? _Field(crop) : null,
+          soil: opened.packs!.knowledge,
         ),
         inference: inference,
       );
@@ -98,6 +99,19 @@ void main() {
           'answer': answer.text,
           'notice': answer.notice,
           'detail': answer.detail,
+          'read': {
+            for (final entry in answer.inputs.readings.entries)
+              entry.key: {
+                'value': switch (entry.value.value) {
+                  final FieldArea area => area.toCanonical(),
+                  final FertilizerConditions facts => facts.toCanonical(),
+                  final SoilTestValues test => test.toCanonical(),
+                  final other => other,
+                },
+                'spans': [for (final span in entry.value.spans) span.text],
+                'notes': [for (final note in entry.value.notes) note.name],
+              },
+          },
           'tasks': [
             for (final task in answer.tasks)
               {

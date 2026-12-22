@@ -34,6 +34,16 @@ PlannerProposal? fallbackProposal({
     }
   }
 
+  // Few messages hold a soil test, and a keyword such as "urea" does not ask
+  // about one, so its operation is planned only when a test was read.
+  if (!inputs.has(turnSlotSoilTest)) {
+    for (final spec in catalog.operations) {
+      if (spec.inputs.any((p) => p.required && p.type == soilTestValueType)) {
+        wanted.remove(spec.id);
+      }
+    }
+  }
+
   return proposeOperations(
     catalog: catalog,
     inputs: inputs.planningInputs,

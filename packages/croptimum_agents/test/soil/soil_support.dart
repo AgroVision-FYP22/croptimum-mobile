@@ -288,6 +288,12 @@ class FakeSoilKnowledge implements SoilKnowledge {
       _answer(crops[name.trim().toLowerCase()] ?? const []);
 
   @override
+  Future<List<SoilCropName>> cropNames() => _answer([
+    for (final entry in crops.entries)
+      for (final crop in entry.value) (name: entry.key, cropId: crop.cropId),
+  ]);
+
+  @override
   Future<List<FertilizerSchedule>> schedules(String cropId) =>
       _answer(scheduleTable[cropId] ?? const []);
 

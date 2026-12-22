@@ -1,6 +1,7 @@
 # Proposal: a deterministic question parser for planning
 
-**Status:** design proposal, **not built**. The soil agent branch was scoped to "agent + packs only", so nothing here is implemented. Building it needs your go-ahead and an ADR, because it changes the turn inputs and the agent registration contract.
+**Status:** Stage A (the readers, section 5) is built, with the differences listed in [ADR 0010](../../decisions/0010-message-reader.md). Stage B (operation triggers, section 6) is **not built**. The rest of this document is the proposal as written.
+**Original status:** design proposal, not built. The soil agent branch was scoped to "agent + packs only", so nothing here is implemented. Building it needs your go-ahead and an ADR, because it changes the turn inputs and the agent registration contract.
 **Date:** 22 December 2026. **Scope:** English questions only (the local run is English only for now).
 
 ---

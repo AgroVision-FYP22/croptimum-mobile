@@ -2,6 +2,11 @@ import 'package:croptimum_agents/croptimum_agents.dart'
     show photoValueType, questionValueType;
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
+import 'area_reader.dart';
+import 'conditions_reader.dart';
+import 'crop_reader.dart';
+import 'input_reading.dart';
+import 'soil_test_reader.dart';
 import 'turn_date_reader.dart';
 import 'turn_inputs.dart';
 import 'turn_location.dart';
@@ -13,11 +18,17 @@ class TurnInputBuilder {
     required this.dates,
     required this.locations,
     this.profiles,
+    this.soil,
   });
 
   final TurnDateReader dates;
   final TurnLocationResolver locations;
   final FieldProfileSource? profiles;
+
+  /// Where the crop names come from. Without it no crop is read from the
+  /// message.
+  final SoilKnowledge? soil;
+  CropReader? _cropReader;
 
   /// [pickedDate] is `YYYY-MM-DD` from a date picker. [photoReference] is the
   /// stable reference of a photo already stored, never raw bytes.
@@ -69,9 +80,32 @@ class TurnInputBuilder {
         dateProblem = problem;
     }
 
-    final crop = profile?.crop?.trim();
-    if (crop != null && crop.isNotEmpty) {
-      values[turnSlotCrop] = TypedValue(type: cropValueType, value: crop);
+    final named = await _readCrop(text);
+    final readings = <String, InputReading<Object>>{
+      turnSlotCrop: named,
+      turnSlotArea: readArea(text),
+      turnSlotConditions: readConditions(
+        text,
+        cropIsNotRice: named.value != null && !_isRice(named.value!),
+      ),
+      turnSlotSoilTest: readSoilTest(text),
+    }..removeWhere((_, r) => r.value == null && r.notes.isEmpty);
+    for (final MapEntry(key: slot, value: reading) in readings.entries) {
+      final value = reading.value;
+      if (value == null) continue;
+      values[slot] = TypedValue(
+        type: TurnInputs.slotTypes[slot]!,
+        value: value,
+      );
+    }
+
+    // The saved crop is used only when the message says nothing about one. An
+    // unclear crop is asked for, not replaced by a crop it may contradict.
+    final saved = profile?.crop?.trim();
+    if (!readings.containsKey(turnSlotCrop) &&
+        saved != null &&
+        saved.isNotEmpty) {
+      values[turnSlotCrop] = TypedValue(type: cropValueType, value: saved);
     }
 
     final photo = photoReference?.trim();
@@ -94,7 +128,24 @@ class TurnInputBuilder {
       location: location,
       dateProblem: dateProblem,
       locationProblem: locationProblem,
+      readings: readings,
     );
+  }
+
+  static bool _isRice(String crop) => const {'paddy', 'rice'}.contains(crop);
+
+  /// The crop the message names. The names are read from the pack once.
+  Future<InputReading<String>> _readCrop(String text) async {
+    final source = soil;
+    if (source == null || text.isEmpty) return InputReading.none();
+    try {
+      final reader = _cropReader ??= CropReader(await source.cropNames());
+      return reader.read(text);
+    } on PortException {
+      // A question about the weather must still be answered. The soil agent
+      // reads the same pack and reports the failure itself.
+      return InputReading.none({ReaderNote.cropNamesUnavailable});
+    }
   }
 
   ConsumedInputVersion _version(String key, String digest) =>
@@ -103,9 +154,13 @@ class TurnInputBuilder {
   /// A digest of the value, so a changed input is told from an unchanged one.
   String _digestOf(TypedValue value) {
     final inner = value.value;
-    final text = inner is GeoLocation
-        ? '${inner.latitude},${inner.longitude}'
-        : '$inner';
-    return canonicalDigest({'type': value.type.value, 'value': text});
+    final Object canonical = switch (inner) {
+      GeoLocation() => '${inner.latitude},${inner.longitude}',
+      FieldArea() => inner.toCanonical(),
+      FertilizerConditions() => inner.toCanonical(),
+      SoilTestValues() => inner.toCanonical(),
+      _ => '$inner',
+    };
+    return canonicalDigest({'type': value.type.value, 'value': canonical});
   }
 }
