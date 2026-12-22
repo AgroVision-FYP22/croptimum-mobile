@@ -21,6 +21,17 @@ class InputPortSpec {
   final String privacyClass;
 }
 
+/// How an operation reads in the list a Planner's model chooses from.
+///
+/// It is separate from [OperationSpec.summary], because a small model is
+/// sensitive to this wording. [name] is one lower-case word, unique in the app.
+final class PlannerLabel {
+  const PlannerLabel({required this.name, required this.description});
+
+  final String name;
+  final String description;
+}
+
 /// Logical operation contract presented to the Planner and Validator.
 class OperationSpec {
   OperationSpec({
@@ -30,6 +41,7 @@ class OperationSpec {
     required this.outputType,
     required this.contractVersion,
     Set<String> locales = const {},
+    this.plannerLabel,
   }) : inputs = List.unmodifiable(inputs),
        locales = Set.unmodifiable(locales) {
     if (id.value.isEmpty) throw ArgumentError.value(id, 'id');
@@ -52,6 +64,9 @@ class OperationSpec {
   final ValueType outputType;
   final int contractVersion;
   final Set<String> locales;
+
+  /// Null when the model cannot choose this operation.
+  final PlannerLabel? plannerLabel;
 }
 
 /// One implementation of an operation registered at a particular site.

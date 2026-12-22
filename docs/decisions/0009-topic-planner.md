@@ -24,9 +24,15 @@ On the phone, `llama_chat_apply_template` ignores Qwen3's `enable_thinking` opti
 
 ### Trained mode, off by default
 
-`TrainedOperationSlmPlanner` sends the exact prompt and grammar of a LoRA adapter that was trained separately: no examples, the 10 choices of `trainedPlannerChoices` (no `other`), and an answer of `none`, one name, or two joined by "and". Build with `--dart-define=CROPTIMUM_TRAINED_PLANNER=true` to use it. Without the adapter this prompt performs badly, so it must stay off until the phone applies the adapter.
+`TrainedOperationSlmPlanner` sends the exact prompt and grammar of a LoRA adapter that was trained separately: no examples, a list of choices (10 today, no `other`), and an answer of `none`, one name, or two joined by "and". Build with `--dart-define=CROPTIMUM_TRAINED_PLANNER=true` to use it. Without the adapter this prompt performs badly, so it must stay off until the phone applies the adapter.
 
-**The model decides the operations, two at most.** Seven choices keep the name and wording they were trained with. The trained `soil` line is replaced, in place, by four choices, one for each soil operation; the adapter was not retrained for them. Each choice is one operation or a subject the app has none for, and no cue words are used. The prompt still says "topics", because the adapter was trained on that word.
+**The model decides the operations, two at most.** Seven choices keep the name and wording they were trained with. The trained `soil` line is replaced, in place, by four choices, one for each soil operation; the adapter was not retrained for them. Each choice is one operation or a subject the app has none for, and no cue words are used.
+
+**The list comes from the agents.** An operation's planner name and description are the `plannerLabel` of its `OperationSpec`, in the agent's own registration file. `trainedPlannerChoices` lists every operation the app declares (`declaredOperations`), in registration order, plus a short list of subjects no agent serves yet. An operation declared with the name of such a subject takes over its line, in the same position. With the mode on, the app builds the text once at startup, and a repeated or badly formed name stops the assistant from starting.
+
+The list follows what the app declares, not what is ready. A missing pack, the mode, connectivity and permissions do not change it, so the cached prefix stays valid and the farmer is told that a part of the question cannot be answered.
+
+The adapter was trained on lists of at most 10 lines. After adding an agent, measure the accuracy again. The prompt still says "topics", because the adapter was trained on that word.
 
 **Code decides everything else:** inputs, dependencies, which operations this turn allows, and clarification. A later adapter is planned to propose input bindings too.
 
@@ -34,7 +40,7 @@ On the phone, `llama_chat_apply_template` ignores Qwen3's `enable_thinking` opti
 - The list of choices is the same in every turn, so the prompt before the message can be cached. A choice without an operation, or whose operation this turn does not allow, is named to the farmer in the answer's notice, and an otherwise complete answer is shown as partial. The planner reports such choices through a callback, so `PlannerProposal` is unchanged. The notice is not stored with the turn, which the durable store records as completed.
 - An operation whose required input is empty, such as a photo or a crop, makes the app ask for it. `soil.test` cannot do that yet: the turn has no slot for a soil test, and a clarification must name a known slot. It is reported as not covered until the slot exists.
 - `none`, or only choices without an available operation, is final: the keyword rules do not overrule it. An attached photo is still identified, and a photo without words skips the model. A missing model, failure, timeout or invalid output still uses the keyword plan.
-- Changing the prompt, or a name, description or the order, needs a new measurement and possibly a new adapter.
+- Changing the prompt, or a label or the registration order, needs a new measurement and possibly a new adapter.
 
 **Not implemented:** nothing in the native runtime loads an adapter. That code must apply the adapter to Planner calls only, because Synthesis and the Judge share the model, and must count the adapter as part of the checkpoint identity, because a cached prefix computed without it is wrong with it.
 

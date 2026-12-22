@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
+import 'package:croptimum_orchestration/croptimum_orchestration.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -93,6 +94,9 @@ Future<AssistantTurnService> createAssistantService({
   AndroidPestServices pestServices = const AndroidPestServices(),
   DateTime Function()? clock,
 }) async {
+  final trainedPrompt = _trainedPlanner
+      ? TrainedPlannerPrompt(trainedPlannerChoices(declaredOperations))
+      : null;
   final directory = await getApplicationDocumentsDirectory();
   final soil = await openSoilPacks(directory.path);
   if (soil.outcome == SoilPacksOutcome.unusable) {
@@ -140,7 +144,7 @@ Future<AssistantTurnService> createAssistantService({
         defaultValue: 60,
       ),
     ),
-    trainedPlanner: _trainedPlanner,
+    trainedPrompt: trainedPrompt,
     clock: clock,
   );
 }

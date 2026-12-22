@@ -35,7 +35,7 @@ The monitor's `ResourceSnapshot` is distinct from `PlacementSnapshot` (the Mode 
 | `workflow/` (workflow layer) | `WorkflowSnapshot`, `TaskRecordSnapshot`, state-store requests and responses, `WorkflowEvent`, `JudgeDecision` |
 | `tasks/` (workflow layer) | `TaskInvocation`, `TaskOutcome`, `TaskCorrelation`, `ConsumedInputVersion`, `TaskFailure`, `TaskState`, `TaskPlacementDecision` |
 | `planning/` | `PlannerTopic`, `TopicOperation`, `PlanProposal`, `ValidatedPlan`, `PlanValidationIssue` |
-| `agents/` (workflow layer) | `OperationSpec`, `OperationCatalog`, `ValueType` |
+| `agents/` (workflow layer) | `OperationSpec`, `PlannerLabel`, `OperationCatalog`, `ValueType` |
 | `execution/` (workflow layer) | `ResolvedTurn`, `ModeResolutionResult` (`ModeResolved`, `ModeNeedsConsent`, `ModeInfeasible`), `ExecutionPermissions`, `TurnCoordinator` |
 
 The Registry creates a mode-filtered `OperationCatalog` bound to a turn and catalog version. The Planner and Validator use the same catalog snapshot. It lists logical operations, while `ImplementationDescriptor` records concrete implementations. Placement rechecks live availability and resources before dispatch. A valid plan is for a mobile-coordinated Mobile or Hybrid turn; Cloud-owned turns go through the cloud coordinator.

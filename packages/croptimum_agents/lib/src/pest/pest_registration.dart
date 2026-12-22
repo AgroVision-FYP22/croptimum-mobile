@@ -24,6 +24,12 @@ final pestIdentifySpec = OperationSpec(
   ],
   outputType: pestFindingValueType,
   contractVersion: 1,
+  plannerLabel: const PlannerLabel(
+    name: 'pest',
+    description:
+        'insects, worms, mites, snails and rats that damage plants or '
+        'stored crops',
+  ),
 );
 
 final pestLookupSpec = OperationSpec(
@@ -36,6 +42,13 @@ final pestLookupSpec = OperationSpec(
   outputType: pestFindingValueType,
   contractVersion: 1,
 );
+
+/// Every operation of the pest agent. No turn input carries a pest name yet, so
+/// `pest.lookup` has no Planner label.
+final pestSpecs = List<OperationSpec>.unmodifiable([
+  pestIdentifySpec,
+  pestLookupSpec,
+]);
 
 const _locales = {'en-LK', 'si-LK', 'ta-LK'};
 
@@ -92,7 +105,7 @@ AgentRegistration pestRegistration({
   required PestAgent agent,
   DateTime Function()? clock,
 }) => AgentRegistration(
-  specs: [pestIdentifySpec, pestLookupSpec],
+  specs: pestSpecs,
   descriptors: [pestIdentifyDescriptor(), pestLookupDescriptor()],
   estimate: pestEstimate,
   runner: PestTaskRunner(agent: agent, clock: clock),

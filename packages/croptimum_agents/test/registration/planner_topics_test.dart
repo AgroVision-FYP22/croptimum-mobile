@@ -1,5 +1,9 @@
 import 'package:croptimum_agents/croptimum_agents.dart';
+import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:test/test.dart';
+
+import '../soil/soil_support.dart';
+import '../support/weather_support.dart';
 
 void main() {
   test('every operation has a topic, or a known reason not to', () {
@@ -45,7 +49,7 @@ void main() {
     // A changed word, name or position needs a new measurement or adapter.
     expect(
       [
-        for (final choice in trainedPlannerChoices)
+        for (final choice in trainedPlannerChoices(declaredOperations))
           (
             '${choice.name}: ${choice.description}',
             choice.operations.map((operation) => operation.id.value).join(),
@@ -87,5 +91,81 @@ void main() {
         ('growing: watering, varieties, planting, harvesting and storage', ''),
       ],
     );
+  });
+
+  group('the trained choices', () {
+    OperationSpec labelled(String id, String name, [String text = 'x']) =>
+        OperationSpec(
+          id: OperationId(id),
+          summary: id,
+          inputs: const [],
+          outputType: const ValueType('Thing'),
+          contractVersion: 1,
+          plannerLabel: PlannerLabel(name: name, description: text),
+        );
+    List<String> names(Iterable<OperationSpec> declared) => [
+      for (final choice in trainedPlannerChoices(declared)) choice.name,
+    ];
+
+    test('list a new operation after the others, before the last subjects', () {
+      expect(names([...declaredOperations, labelled('water.plan', 'water')]), [
+        'weather',
+        'pest',
+        'disease',
+        'soilfertilizer',
+        'soilprofile',
+        'soiltest',
+        'soilguidance',
+        'water',
+        'price',
+        'support',
+        'growing',
+      ]);
+    });
+
+    test('let an operation replace the subject of its name, in place', () {
+      final before = names(declaredOperations);
+      final declared = [
+        ...declaredOperations,
+        labelled('disease.identify', 'disease', 'leaf photos'),
+        labelled('market.price', 'price'),
+      ];
+      expect(names(declared), before);
+      final disease = trainedPlannerChoices(declared)[2];
+      expect(disease.description, 'leaf photos');
+      expect(disease.operations.single.id.value, 'disease.identify');
+    });
+
+    test('keep a repeated name, so that the prompt rejects it', () {
+      expect(names([labelled('a.b', 'disease'), labelled('c.d', 'disease')]), [
+        'disease',
+        'disease',
+        'price',
+        'support',
+        'growing',
+      ]);
+    });
+
+    test('need one lower-case word and a description', () {
+      for (final (name, text) in [
+        ('Two words', 'x'),
+        ('', 'x'),
+        ('fine', ' '),
+      ]) {
+        expect(
+          () => trainedPlannerChoices([labelled('a.b', name, text)]),
+          throwsArgumentError,
+        );
+      }
+    });
+
+    test('cover every operation an installed agent registers', () {
+      final registered = defaultRegistrations(
+        weather: workerFor(FakeHttp()),
+        soilKnowledge: FakeSoilKnowledge(),
+        soilMap: FakeSoilMap(),
+      ).expand((registration) => registration.specs);
+      expect(declaredOperations, containsAll(registered));
+    });
   });
 }

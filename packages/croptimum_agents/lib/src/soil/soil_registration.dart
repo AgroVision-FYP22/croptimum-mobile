@@ -48,6 +48,10 @@ final soilFertilizerSpec = OperationSpec(
   ],
   outputType: soilFindingValueType,
   contractVersion: 1,
+  plannerLabel: const PlannerLabel(
+    name: 'soilfertilizer',
+    description: 'which fertilizer to use, how much, and when to apply it',
+  ),
 );
 
 final soilProfileSpec = OperationSpec(
@@ -56,6 +60,10 @@ final soilProfileSpec = OperationSpec(
   inputs: const [_location, _optionalCrop],
   outputType: soilFindingValueType,
   contractVersion: 1,
+  plannerLabel: const PlannerLabel(
+    name: 'soilprofile',
+    description: 'the soil type of a place or area',
+  ),
 );
 
 final soilTestSpec = OperationSpec(
@@ -67,6 +75,10 @@ final soilTestSpec = OperationSpec(
   ],
   outputType: soilFindingValueType,
   contractVersion: 1,
+  plannerLabel: const PlannerLabel(
+    name: 'soiltest',
+    description: 'how to take a soil test and what its results mean',
+  ),
 );
 
 final soilGuidanceSpec = OperationSpec(
@@ -78,7 +90,19 @@ final soilGuidanceSpec = OperationSpec(
   ],
   outputType: soilFindingValueType,
   contractVersion: 1,
+  plannerLabel: const PlannerLabel(
+    name: 'soilguidance',
+    description: 'compost, soil care, acidity and signs of missing nutrients',
+  ),
 );
+
+/// Every operation of the soil agent.
+final soilSpecs = List<OperationSpec>.unmodifiable([
+  soilFertilizerSpec,
+  soilProfileSpec,
+  soilTestSpec,
+  soilGuidanceSpec,
+]);
 
 const _locales = {'en-LK', 'si-LK', 'ta-LK'};
 
@@ -136,7 +160,7 @@ AgentRegistration soilRegistration({
   required SoilMap map,
   DateTime Function()? clock,
 }) => AgentRegistration(
-  specs: [soilFertilizerSpec, soilProfileSpec, soilTestSpec, soilGuidanceSpec],
+  specs: soilSpecs,
   descriptors: soilDescriptors(),
   estimate: soilEstimate,
   runner: SoilTaskRunner(knowledge: knowledge, map: map, clock: clock),

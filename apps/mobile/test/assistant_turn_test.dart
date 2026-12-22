@@ -12,6 +12,7 @@ import 'package:croptimum_mobile/app/turn_inputs/geolocator_phone_location.dart'
 import 'package:croptimum_mobile/app/turn_inputs/turn_date_reader.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_input_builder.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_location.dart';
+import 'package:croptimum_orchestration/croptimum_orchestration.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/assistant_fixtures.dart';
@@ -48,21 +49,28 @@ void main() {
     Duration turnTimeout = const Duration(minutes: 2),
     bool trained = false,
     bool soil = false,
+    AgentRegistration? extra,
   }) async {
     final fakeHttp = http ?? FakeWeatherHttp();
     final now = DateTime.now;
-    final registrations = defaultRegistrations(
-      weather: WeatherForecastWorker(
-        forecastSource: OpenMeteoForecastSource(get: fakeHttp.get, clock: now),
-        clock: now,
+    final registrations = [
+      ...defaultRegistrations(
+        weather: WeatherForecastWorker(
+          forecastSource: OpenMeteoForecastSource(
+            get: fakeHttp.get,
+            clock: now,
+          ),
+          clock: now,
+        ),
+        pest: PestAgent(
+          FakeVision(vision ?? confidentVision),
+          FakeKnowledge(cutwormEvidence),
+        ),
+        soilKnowledge: soil ? _SoilGuide() : null,
+        soilMap: soil ? _SoilMap() : null,
       ),
-      pest: PestAgent(
-        FakeVision(vision ?? confidentVision),
-        FakeKnowledge(cutwormEvidence),
-      ),
-      soilKnowledge: soil ? _SoilGuide() : null,
-      soilMap: soil ? _SoilMap() : null,
-    );
+      ?extra,
+    ];
     store = await openWorkflowStore(path: path, registrations: registrations);
     final errors = <Object>[];
     final service = AssistantTurnService(
@@ -77,7 +85,11 @@ void main() {
       retryDelay: Duration.zero,
       pollInterval: const Duration(milliseconds: 20),
       turnTimeout: turnTimeout,
-      trainedPlanner: trained,
+      trainedPrompt: trained
+          ? TrainedPlannerPrompt(
+              trainedPlannerChoices([...declaredOperations, ...?extra?.specs]),
+            )
+          : null,
       onRunnerError: (op, error, stack) => errors.add(error),
     );
     return _Rig(service, fakeHttp, errors);
@@ -353,12 +365,51 @@ void main() {
       }
     });
 
+    test('a missing pack does not change the prompt', () async {
+      final planning = <SlmRequest>[];
+      for (final soil in [true, false]) {
+        final r = await rig(
+          model: replying('none', planning),
+          trained: true,
+          soil: soil,
+        );
+        await r.service.ask(const AssistantRequest(question: 'hello'));
+        await store.close();
+        File(path).deleteSync();
+      }
+      expect(planning, hasLength(2));
+      expect(planning[0].instructions, contains('- soilfertilizer: '));
+      expect(planning[1].instructions, planning[0].instructions);
+      expect(planning[1].outputGrammar, planning[0].outputGrammar);
+    });
+
+    test('a newly registered agent is offered and planned', () async {
+      final planning = <SlmRequest>[];
+      final r = await rig(
+        model: replying('water', planning),
+        trained: true,
+        extra: _waterRegistration(),
+      );
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'When do I water my beans?'),
+      );
+      expect(
+        planning.single.instructions,
+        contains('\n- water: when to water a crop\n'),
+      );
+      expect(planning.single.outputGrammar, contains('| "water" ('));
+      expect(answer.planSource, PlanSource.languageModel);
+      expect(answer.tasks.single.operation, 'water.plan');
+      expect(r.errors, hasLength(1), reason: 'its runner was called');
+    });
+
     test('every trained choice has a name in every language', () {
       for (final locale in ['en-LK', 'si-LK', 'ta-LK']) {
-        for (final choice in trainedPlannerChoices) {
+        for (final choice in trainedPlannerChoices(declaredOperations)) {
           expect(
             AssistantText.notCovered([choice.name], locale),
-            isNot(contains('{')),
+            // Without a label the Planner name itself is shown.
+            isNot(anyOf(contains('{'), endsWith(': ${choice.name}.'))),
           );
         }
       }
@@ -736,4 +787,56 @@ class _SoilMap implements SoilMap {
     source: _soilSource,
     zoneSource: _soilSource,
   );
+}
+
+/// An agent only this test knows. Its runner fails, which is enough to show
+/// that its operation was planned and dispatched.
+AgentRegistration _waterRegistration() {
+  const operation = OperationId('water.plan');
+  final roster = AgentRoster(
+    displayName: 'Water',
+    description: 'When to water',
+    keywords: ['irrigate'],
+  );
+  return AgentRegistration(
+    specs: [
+      OperationSpec(
+        id: operation,
+        summary: 'Say when to water a crop.',
+        inputs: const [
+          InputPortSpec(
+            name: 'question',
+            type: questionValueType,
+            required: true,
+          ),
+        ],
+        outputType: const ValueType('WaterFinding'),
+        contractVersion: 1,
+        plannerLabel: const PlannerLabel(
+          name: 'water',
+          description: 'when to water a crop',
+        ),
+      ),
+    ],
+    descriptors: [
+      ImplementationDescriptor(
+        implementationId: 'water.plan.local',
+        operationId: operation,
+        site: ExecutionSite.local,
+        contractVersion: 1,
+        implementationVersion: '1',
+        supportedLocales: const {'en-LK'},
+        privacyClasses: const {'public'},
+      ),
+    ],
+    estimate: soilEstimate,
+    runner: _FailingRunner(),
+    roster: {for (final language in rosterLanguages) language: roster},
+  );
+}
+
+class _FailingRunner implements TaskRunner {
+  @override
+  Future<TaskOutcome> run(TaskInvocation request) =>
+      throw StateError('no water data');
 }

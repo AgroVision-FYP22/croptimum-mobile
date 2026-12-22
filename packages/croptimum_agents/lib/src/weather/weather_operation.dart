@@ -20,7 +20,16 @@ final weatherForecastSpec = OperationSpec(
   ],
   outputType: forecastValueType,
   contractVersion: weatherContractVersion,
+  plannerLabel: const PlannerLabel(
+    name: 'weather',
+    description:
+        'rain, heat, wind, seasons, and what to do on the farm given the '
+        'weather',
+  ),
 );
+
+/// Every operation of the weather agent.
+final weatherSpecs = List<OperationSpec>.unmodifiable([weatherForecastSpec]);
 
 /// The implementation Placement chooses among. It runs on the phone and needs
 /// the network for its forecast source, so it carries the `location` privacy

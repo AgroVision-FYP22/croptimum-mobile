@@ -296,7 +296,7 @@ void main() {
       try {
         plan = await TrainedOperationSlmPlanner(
           inference: _Inference(SlmSuccess(output, _metrics)),
-          choices: _choices,
+          prompt: TrainedPlannerPrompt(_choices),
           onUnserved: (choices) =>
               unserved.addAll([for (final choice in choices) choice.name]),
         ).propose(_request(question));
@@ -310,7 +310,7 @@ void main() {
       final inference = _Inference(const SlmSuccess('weather', _metrics));
       await TrainedOperationSlmPlanner(
         inference: inference,
-        choices: [_topics[0], _topics[1], _topics[4]],
+        prompt: TrainedPlannerPrompt([_topics[0], _topics[1], _topics[4]]),
       ).propose(
         _request('  Will it\n rain?\t"Say"\u00a0urea\u3000\x1cnow \ufeffx '),
       );
@@ -421,18 +421,14 @@ void main() {
       }
     });
 
-    test('no choice may be called none or have two operations', () {
-      for (final choice in [
-        PlannerTopic(name: 'none', description: 'x', examples: const []),
-        _topics[2],
+    test('a prompt needs unique names, not none, one operation each', () {
+      for (final choices in [
+        [PlannerTopic(name: 'none', description: 'x', examples: const [])],
+        [_topics[2]],
+        [_topics[0], _topics[0]],
+        <PlannerTopic>[],
       ]) {
-        expect(
-          () => TrainedOperationSlmPlanner(
-            inference: _Inference(const SlmSuccess('', _metrics)),
-            choices: [choice],
-          ),
-          throwsArgumentError,
-        );
+        expect(() => TrainedPlannerPrompt(choices), throwsArgumentError);
       }
     });
   });

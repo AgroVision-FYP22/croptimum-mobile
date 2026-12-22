@@ -12,7 +12,7 @@ import 'weather_operation.dart';
 AgentRegistration weatherRegistration({
   required WeatherForecastWorker worker,
 }) => AgentRegistration(
-  specs: [weatherForecastSpec],
+  specs: weatherSpecs,
   descriptors: [weatherForecastDescriptor()],
   estimate: weatherEstimate,
   runner: worker,

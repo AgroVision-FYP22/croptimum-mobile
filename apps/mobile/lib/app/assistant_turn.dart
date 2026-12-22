@@ -144,7 +144,7 @@ class AssistantTurnService {
     this.turnTimeout = const Duration(minutes: 2),
     this.planningTimeout = const Duration(seconds: 30),
     this.onRunnerError,
-    this.trainedPlanner = false,
+    this.trainedPrompt,
   }) : _clock = clock ?? DateTime.now;
 
   final List<AgentRegistration> registrations;
@@ -163,9 +163,9 @@ class AssistantTurnService {
   final Duration planningTimeout;
   final void Function(OperationId, Object, StackTrace)? onRunnerError;
 
-  /// Uses the prompt of the Planner's LoRA adapter. Turn it on only when
-  /// [inference] applies that adapter to Planner calls.
-  final bool trainedPlanner;
+  /// When given, plans with the prompt of the Planner's LoRA adapter. Pass it
+  /// only when [inference] applies that adapter to Planner calls.
+  final TrainedPlannerPrompt? trainedPrompt;
   final DateTime Function() _clock;
 
   late final RequestIdentityGenerator _ids =
@@ -394,16 +394,17 @@ class AssistantTurnService {
     final model = inference;
     var declined = false;
     var notCovered = const <String>[];
+    final trained = trainedPrompt;
     // A photo without words leaves the trained Planner nothing to read.
-    final readable = !trainedPlanner || request.question.trim().isNotEmpty;
+    final readable = trained == null || request.question.trim().isNotEmpty;
     if (readable &&
         model != null &&
         (await localModel?.isInstalled() ?? true)) {
       final onMetrics = traceTurnTiming ? logPlannerTiming : null;
-      final Planner planner = trainedPlanner
+      final Planner planner = trained != null
           ? TrainedOperationSlmPlanner(
               inference: model,
-              choices: trainedPlannerChoices,
+              prompt: trained,
               onUnserved: (choices) =>
                   notCovered = [for (final choice in choices) choice.name],
               onMetrics: onMetrics,
@@ -451,7 +452,7 @@ class AssistantTurnService {
           );
         }
         declined =
-            trainedPlanner &&
+            trained != null &&
             error.code == PlannerFailureCode.unsupportedRequest;
         // Any other planner failure falls through to the keyword plan.
       }

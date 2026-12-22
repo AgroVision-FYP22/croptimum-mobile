@@ -40,12 +40,15 @@ class AssistantText {
   static String notUnderstood(String locale) =>
       _render(languageOf(locale).language, 'not_understood');
 
-  /// Says which parts of the question this turn cannot answer.
+  /// Says which parts of the question this turn cannot answer. A choice without
+  /// a `topic_` label here is shown by its Planner name.
   static String notCovered(Iterable<String> topics, String locale) {
     final language = languageOf(locale).language;
     return _render(language, 'not_covered').replaceAll(
       '{topics}',
-      topics.map((topic) => _messages[language]!['topic_$topic']!).join('; '),
+      topics
+          .map((name) => _messages[language]!['topic_$name'] ?? name)
+          .join('; '),
     );
   }
 

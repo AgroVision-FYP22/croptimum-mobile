@@ -1,59 +1,58 @@
 part of 'planner.dart';
 
-/// Asks the model for zero, one or two operations, in the exact format the
-/// Planner's LoRA adapter was trained on. Code binds their inputs, adds
-/// dependencies and asks for what is missing.
+const _none = 'none';
+const _and = ' and ';
+
+/// The part of the trained Planner's request that is the same for every
+/// message. Build it once, when the app starts.
 ///
 /// Each of [choices] stands for one operation, or for a subject the app has no
 /// operation for. The prompt calls them "topics" because the adapter was
 /// trained on that word.
 ///
-/// Use it only with that adapter: the bare model answers this prompt badly.
-/// The prompt, grammar and parsing copy the adapter's training code character
-/// for character. Changing any of them means training again.
-class TrainedOperationSlmPlanner implements Planner {
-  TrainedOperationSlmPlanner({
-    required this.inference,
-    required List<PlannerTopic> choices,
-    this.onUnserved,
-    this.onMetrics,
-  }) : choices = List.unmodifiable(choices) {
-    final names = {for (final choice in choices) choice.name};
-    if (choices.isEmpty ||
-        names.length != choices.length ||
-        names.contains(_none) ||
-        choices.any((choice) => choice.operations.length > 1)) {
-      throw ArgumentError(
-        'Planner choices must be present and unique, with one operation each.',
-      );
+/// The wording and grammar copy the adapter's training code character for
+/// character. Changing them means training again.
+class TrainedPlannerPrompt {
+  /// Throws [ArgumentError] if [choices] is empty, repeats a name, uses `none`,
+  /// or gives a choice more than one operation.
+  TrainedPlannerPrompt(List<PlannerTopic> choices)
+    : choices = List.unmodifiable(choices),
+      instructions = [
+        "Pick the topics a farmer's message asks about, using only this list:",
+        for (final choice in choices) '- ${choice.name}: ${choice.description}',
+        'Reply with the topic name. If the message has separate questions '
+            'about two topics, reply with both names joined by "and". If no '
+            'topic in the list fits, reply none. Reply with nothing else.',
+      ].join('\n'),
+      grammar = [
+        'root ::= ${jsonEncode(_none)}',
+        for (final choice in choices) _alternative(choice, choices),
+      ].join(' | ') {
+    final names = <String>{_none};
+    for (final choice in choices) {
+      if (!names.add(choice.name)) {
+        throw ArgumentError.value(
+          choice.name,
+          'choices',
+          'a Planner name must be unique and not "$_none"',
+        );
+      }
+      if (choice.operations.length > 1) {
+        throw ArgumentError.value(
+          choice.name,
+          'choices',
+          'a Planner choice stands for one operation',
+        );
+      }
     }
+    if (choices.isEmpty) throw ArgumentError('The Planner needs a choice.');
   }
 
-  static const _none = 'none';
-  static const _and = ' and ';
-
-  final SlmInference inference;
   final List<PlannerTopic> choices;
+  final String instructions;
+  final String grammar;
 
-  /// Receives the choices the model named that the plan does not cover, when
-  /// there are any. It is called before [propose] returns or declines.
-  final void Function(List<PlannerTopic> choices)? onUnserved;
-  final void Function(SlmMetrics metrics)? onMetrics;
-
-  late final String _instructions = [
-    "Pick the topics a farmer's message asks about, using only this list:",
-    for (final choice in choices) '- ${choice.name}: ${choice.description}',
-    'Reply with the topic name. If the message has separate questions about '
-        'two topics, reply with both names joined by "and". If no topic in '
-        'the list fits, reply none. Reply with nothing else.',
-  ].join('\n');
-
-  late final String _grammar = [
-    'root ::= ${jsonEncode(_none)}',
-    for (final choice in choices) _alternative(choice),
-  ].join(' | ');
-
-  String _alternative(PlannerTopic first) {
+  static String _alternative(PlannerTopic first, List<PlannerTopic> choices) {
     final second = [
       for (final choice in choices)
         if (choice != first) jsonEncode('$_and${choice.name}'),
@@ -61,6 +60,28 @@ class TrainedOperationSlmPlanner implements Planner {
     final name = jsonEncode(first.name);
     return second.isEmpty ? name : '$name (${second.join(' | ')})?';
   }
+}
+
+/// Asks the model for zero, one or two operations, in the exact format the
+/// Planner's LoRA adapter was trained on. Code binds their inputs, adds
+/// dependencies and asks for what is missing.
+///
+/// Use it only with that adapter: the bare model answers this prompt badly.
+class TrainedOperationSlmPlanner implements Planner {
+  TrainedOperationSlmPlanner({
+    required this.inference,
+    required this.prompt,
+    this.onUnserved,
+    this.onMetrics,
+  });
+
+  final SlmInference inference;
+  final TrainedPlannerPrompt prompt;
+
+  /// Receives the choices the model named that the plan does not cover, when
+  /// there are any. It is called before [propose] returns or declines.
+  final void Function(List<PlannerTopic> choices)? onUnserved;
+  final void Function(SlmMetrics metrics)? onMetrics;
 
   /// Throws [PlannerFailureCode.unsupportedRequest] when the model validly
   /// answers `none`, or names only choices without an available operation.
@@ -71,11 +92,11 @@ class TrainedOperationSlmPlanner implements Planner {
       request,
       (timeout, cancellation) => SlmRequest(
         role: SlmRole.planner,
-        instructions: _instructions,
-        fixedInstructionPrefix: _instructions,
+        instructions: prompt.instructions,
+        fixedInstructionPrefix: prompt.instructions,
         input: 'MESSAGE:\n${_collapse(request.question)}\nTopics:',
         maxOutputTokens: trainedPlannerMaxOutputTokens,
-        outputGrammar: _grammar,
+        outputGrammar: prompt.grammar,
         timeout: timeout,
         cancellation: cancellation,
       ),
@@ -111,7 +132,7 @@ class TrainedOperationSlmPlanner implements Planner {
     final names = text.split(_and);
     final chosen = [
       for (final name in names)
-        ?choices.where((choice) => choice.name == name).firstOrNull,
+        ?prompt.choices.where((choice) => choice.name == name).firstOrNull,
     ];
     if (names.length > 2 ||
         chosen.length != names.length ||

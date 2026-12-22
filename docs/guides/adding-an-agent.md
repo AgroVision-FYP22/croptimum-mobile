@@ -1,6 +1,6 @@
 # Adding an agent
 
-An agent joins the workflow through **one registration**, plus a topic so the Planner's model can choose it. Everything else (the Planner's list of operations, plan validation, placement, routing, storage, the wording of the answer and the Judge's checks) is derived from it. If your agent is in `defaultRegistrations()`, it is everywhere. If it is not, it is nowhere.
+An agent joins the workflow through **one registration**. Today's default Planner mode also needs a topic so its model can choose the agent; the trained mode reads the registration. Everything else (the Planner's list of operations, plan validation, placement, routing, storage, the wording of the answer and the Judge's checks) is derived from it. If your agent is in `defaultRegistrations()`, it is everywhere. If it is not, it is nowhere.
 
 Two agents are done this way and are the examples to copy: **weather** (`packages/croptimum_agents/lib/src/weather/`) and **pest** (`.../pest/`). Pest is the more useful one: the existing agent was left alone and an adapter converts its results.
 
@@ -19,7 +19,7 @@ Two agents are done this way and are the examples to copy: **weather** (`package
 
 ## Steps
 
-1. **Define the operation.** An `OperationSpec` with named, typed input ports. Mark a port optional only if the agent works without it. Give a port a `privacyClass` (`location`, `photo`) when its value is sensitive. Operation IDs are `agent.operation` and must be unique across all agents.
+1. **Define the operation.** An `OperationSpec` with named, typed input ports. Mark a port optional only if the agent works without it. Give a port a `privacyClass` (`location`, `photo`) when its value is sensitive. Operation IDs are `agent.operation` and must be unique across all agents. Give the operation a `plannerLabel` if the trained Planner may choose it: one lower-case word, unique in the app, and a short description in a farmer's words.
 2. **Write the runner.** Implement `TaskRunner`. Rules that the kit checks:
    - **Never throw for a bad request.** Return a failed result with a `TaskFailureCode`. Retryable codes are for problems that may go away (`unavailable`, `timeout`, `network`, `rateLimited`).
    - **Echo the request's correlation and reads.**
@@ -31,7 +31,7 @@ Two agents are done this way and are the examples to copy: **weather** (`package
 4. **Add a codec.** The durable store refuses a result type that has no codec, before anything changes. A codec's `encode` should give a form the canonical digest accepts.
 5. **Add wording.** Write a `FindingRenderer` that returns fragments, and add the messages to **all three** catalogs in `lib/src/synthesis/catalog_*.dart`. A fact cites evidence and binds its numbers (`BoundValue`); a source needs a caveat line that states its age or limits; anything missing is a limitation line.
 6. **Add a Judge view.** A `PayloadView` that returns the exact whole-number value of each field a claim binds, and its unit.
-7. **Register it.** Write `yourRegistration(...)` and add it to `defaultRegistrations()`. That is the only list.
+7. **Register it.** Write `yourRegistration(...)` and a constant list of its specs, and add both as one entry in `_agents` in `default_registrations.dart`. That is the only list. The specs are declared even when the agent's data is not installed; the registration is null until it is.
 8. **Run the kit.**
 
 ## The conformance kit
@@ -54,5 +54,6 @@ It lives in `packages/croptimum_agents/test/support/conformance.dart`. It checks
 - **Evidence IDs repeat across tasks** (`E1` is in every result). The Judge finds evidence through the claim's task.
 - **Sinhala and Tamil wording is a draft** until a native speaker reviews it. Mark new text for review.
 - **Pesticide and dosage text is not allowed yet.** No template may produce it until the Judge has rules for it. The one exception is chemical fertilizer amounts copied verbatim from Department of Agriculture tables, under the four rules of [ADR 0007](../decisions/0007-offline-soil-agent.md).
-- **Add the agent's operations to `plannerTopics`** (`planner_topics.dart`), or the model can never choose them. Give the topic a short description and an example, then re-run the Planner evaluation, because one new topic can change the others. `trainedPlannerChoices` lists the operations for the trained adapter; adding one there changes its prompt, so measure it with the adapter.
+- **Add the agent's operations to `plannerTopics`** (`planner_topics.dart`), or the model can never choose them. Give the topic a short description and an example, then re-run the Planner evaluation, because one new topic can change the others. This is only for the default mode.
+- **A `plannerLabel` changes the trained Planner's prompt.** The current adapter was trained on lists of at most 10 lines, and the app already has 10, so check its accuracy with `kit_routing.dart` after adding one. To take over a subject no agent serves yet (`disease`, `price`, `support`, `growing`), use that word as the name: the operation replaces the line in place. Add a `topic_<name>` label in three languages to `assistant_text.dart`, or the farmer sees the bare name when the agent is unavailable.
 - **The keyword fallback matches roster keywords** when the Planner cannot be used, so choose keywords a farmer would write.

@@ -31,6 +31,10 @@ final _catalog = [
   soilGuidanceSpec,
 ];
 
+final _trainedPrompt = TrainedPlannerPrompt(
+  trainedPlannerChoices(declaredOperations),
+);
+
 /// Everything but a photo: the dataset has no photos.
 const _slots = {
   'question': questionValueType,
@@ -177,7 +181,7 @@ Future<List<String>> _operations(
       'graph' => LocalSlmPlanner(inference: inference),
       'trained' => TrainedOperationSlmPlanner(
         inference: inference,
-        choices: trainedPlannerChoices,
+        prompt: _trainedPrompt,
         onUnserved: (choices) => leftOut.addAll([
           for (final choice in choices)
             for (final operation in choice.operations)

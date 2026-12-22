@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import '../pest/pest_finding.dart';
@@ -91,55 +93,69 @@ final plannerTopics = List<PlannerTopic>.unmodifiable([
   ),
 ]);
 
-/// What the Planner's LoRA adapter may choose, for `TrainedOperationSlmPlanner`:
-/// one operation each, or a subject the app has no operation for.
+/// Subjects farmers ask about that no agent serves yet, for the trained
+/// Planner. Choosing one declines, and the farmer is told the subject.
 ///
-/// The names, descriptions and order are those the adapter was trained or
-/// measured with, and the list is the same in every turn. An operation the turn
-/// cannot run stays in it; code leaves that out of the plan.
-final trainedPlannerChoices = List<PlannerTopic>.unmodifiable([
-  for (final (name, operation, description) in const [
-    (
-      'weather',
-      weatherForecastOperation,
-      'rain, heat, wind, seasons, and what to do on the farm given the '
-          'weather',
-    ),
-    (
-      'pest',
-      pestIdentifyOperation,
-      'insects, worms, mites, snails and rats that damage plants or '
-          'stored crops',
-    ),
-    (
-      'disease',
-      null,
-      'spots, rot, wilting, mould or virus on plants, and fungicide',
-    ),
-    (
-      'soilfertilizer',
-      soilFertilizerOperation,
-      'which fertilizer to use, how much, and when to apply it',
-    ),
-    ('soilprofile', soilProfileOperation, 'the soil type of a place or area'),
-    (
-      'soiltest',
-      soilTestOperation,
-      'how to take a soil test and what its results mean',
-    ),
-    (
-      'soilguidance',
-      soilGuidanceOperation,
-      'compost, soil care, acidity and signs of missing nutrients',
-    ),
-    ('price', null, 'market prices and selling'),
-    ('support', null, 'subsidies, loans, insurance and government offices'),
-    ('growing', null, 'watering, varieties, planting, harvesting and storage'),
-  ])
-    PlannerTopic(
-      name: name,
-      description: description,
-      examples: const [],
-      operations: [if (operation != null) TopicOperation(operation)],
-    ),
-]);
+/// [position] is the line's index in the list; without one, the line goes to
+/// the end. When an agent declares an operation with the same name, that
+/// operation takes the line's place.
+const _subjectsNoAgentServesYet =
+    <({String name, String description, int? position})>[
+      (
+        name: 'disease',
+        description:
+            'spots, rot, wilting, mould or virus on plants, and fungicide',
+        position: 2,
+      ),
+      (name: 'price', description: 'market prices and selling', position: null),
+      (
+        name: 'support',
+        description: 'subsidies, loans, insurance and government offices',
+        position: null,
+      ),
+      (
+        name: 'growing',
+        description: 'watering, varieties, planting, harvesting and storage',
+        position: null,
+      ),
+    ];
+
+/// The list the trained Planner's model chooses from: each of the [declared]
+/// operations that has a planner label, in that order, and the subjects no
+/// agent serves yet.
+///
+/// Pass every operation the app declares, not only those that can run now. The
+/// list is then the same in every turn and at every launch.
+List<PlannerTopic> trainedPlannerChoices(Iterable<OperationSpec> declared) {
+  final operations = [
+    for (final spec in declared)
+      if (spec.plannerLabel case final label?)
+        PlannerTopic(
+          name: label.name,
+          description: label.description,
+          examples: const [],
+          operations: [TopicOperation(spec.id)],
+        ),
+  ];
+  final subjects = {for (final s in _subjectsNoAgentServesYet) s.name};
+  final choices = [
+    for (final choice in operations)
+      if (!subjects.contains(choice.name)) choice,
+  ];
+  for (final subject in _subjectsNoAgentServesYet) {
+    final served = operations.where((choice) => choice.name == subject.name);
+    choices.insertAll(
+      min(subject.position ?? choices.length, choices.length),
+      served.isNotEmpty
+          ? served
+          : [
+              PlannerTopic(
+                name: subject.name,
+                description: subject.description,
+                examples: const [],
+              ),
+            ],
+    );
+  }
+  return choices;
+}
