@@ -53,5 +53,5 @@ It lives in `packages/croptimum_agents/test/support/conformance.dart`. It checks
 - **A partial result does not unblock a task that needs it.** Only a complete result lets a consumer run. Use partial for "useful, but something is missing".
 - **Evidence IDs repeat across tasks** (`E1` is in every result). The Judge finds evidence through the claim's task.
 - **Sinhala and Tamil wording is a draft** until a native speaker reviews it. Mark new text for review.
-- **Pesticide and dosage text is not allowed yet.** No template may produce it until the Judge has rules for it.
+- **Pesticide and dosage text is not allowed yet.** No template may produce it until the Judge has rules for it. The one exception is chemical fertilizer amounts copied verbatim from Department of Agriculture tables, under the four rules of [ADR 0007](../decisions/0007-offline-soil-agent.md).
 - **The keyword fallback matches roster keywords** when the Planner cannot be used, so choose keywords a farmer would write.

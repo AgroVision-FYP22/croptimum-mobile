@@ -668,6 +668,23 @@ void main() {
       );
     });
 
+    test(
+      'does not start a worker when placement outlasts the turn deadline',
+      () async {
+        placement.delay = const Duration(milliseconds: 400);
+        final report = await executor.start(
+          StartTurnRequest(
+            plan: plan,
+            deadline: DateTime.now().add(const Duration(milliseconds: 250)),
+            locale: 'en-LK',
+            initialSnapshotSequence: 0,
+          ),
+        );
+        expect(runner.attempts, isEmpty);
+        expect(report.dispatchedTaskIds, isEmpty);
+      },
+    );
+
     test('treats a runtime Exception from placement as transient', () async {
       placement.errorForTask['weather'] = const FormatException('transient');
       final report = await executor.start(

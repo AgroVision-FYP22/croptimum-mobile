@@ -1,0 +1,864 @@
+{
+  "_comment": "Says what each DOA fertilizer table means. It holds no amounts: the build copies every amount from the table cells. Paths are relative to the knowledge_base folder.",
+  "crops": {
+    "paddy": {
+      "name": "Paddy",
+      "aliases": [
+        "paddy",
+        "rice",
+        "vee",
+        "rice paddy"
+      ]
+    },
+    "potato": {
+      "name": "Potato",
+      "aliases": [
+        "potato",
+        "potatoes",
+        "ala"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/potato_fertilizer_recommendation.md",
+        "suitable range 5.5–6.6"
+      ]
+    },
+    "tomato": {
+      "name": "Tomato",
+      "aliases": [
+        "tomato",
+        "tomatoes",
+        "thakkali"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/tomato_fertilizer_recommendation.md",
+        "Soil pH: 5.5–7.5"
+      ]
+    },
+    "brinjal": {
+      "name": "Brinjal",
+      "aliases": [
+        "brinjal",
+        "brinjals",
+        "eggplant",
+        "aubergine",
+        "wambatu",
+        "vambatu"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/brinjal_fertilizer_recommendation.md",
+        "Soil pH: 5.5–5.8"
+      ]
+    },
+    "cabbage": {
+      "name": "Cabbage",
+      "aliases": [
+        "cabbage",
+        "cabbages",
+        "gova"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/cabbage_fertilizer_recommendation.md",
+        "best range 6–6.5"
+      ]
+    },
+    "okra": {
+      "name": "Okra",
+      "aliases": [
+        "okra",
+        "ladies fingers",
+        "lady's finger",
+        "ladies finger",
+        "bandakka"
+      ]
+    },
+    "bean": {
+      "name": "Bean",
+      "aliases": [
+        "bean",
+        "beans",
+        "green beans",
+        "pole bean",
+        "bush bean",
+        "french bean",
+        "bonchi"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/bean_fertilizer_recommendation.md",
+        "soil pH is around 5.5–6.5"
+      ]
+    },
+    "beet_root": {
+      "name": "Beet root",
+      "aliases": [
+        "beetroot",
+        "beet root",
+        "beet",
+        "beets"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/beet_root_fertilizer_recommendation.md",
+        "optimum range 6.3–7.3"
+      ]
+    },
+    "bitter_gourd": {
+      "name": "Bitter gourd",
+      "aliases": [
+        "bitter gourd",
+        "bitter gourds",
+        "karawila",
+        "bitter melon"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/bitter_gourd_fertilizer_recommendation.md",
+        "pH range 5.5–7.5 is suitable"
+      ]
+    },
+    "cucumber": {
+      "name": "Cucumber",
+      "aliases": [
+        "cucumber",
+        "cucumbers",
+        "pipinna"
+      ]
+    },
+    "chilli": {
+      "name": "Chilli",
+      "aliases": [
+        "chilli",
+        "chillies",
+        "chili",
+        "chilies",
+        "chilli pepper",
+        "miris",
+        "green chilli"
+      ]
+    },
+    "pumpkin": {
+      "name": "Pumpkin",
+      "aliases": [
+        "pumpkin",
+        "pumpkins",
+        "wattakka"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/pumpkin_fertilizer_recommendation.md",
+        "pH range 5.5–7.5"
+      ]
+    },
+    "snake_gourd": {
+      "name": "Snake gourd",
+      "aliases": [
+        "snake gourd",
+        "snake gourds",
+        "pathola"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/snake_gourd_fertilizer_recommendation.md",
+        "pH should be 5.5–7.5"
+      ]
+    },
+    "yard_long_bean": {
+      "name": "Yard-long bean",
+      "aliases": [
+        "yard long bean",
+        "yard-long bean",
+        "yardlong bean",
+        "long bean",
+        "long beans"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/yard_long_bean_fertilizer_recommendation.md",
+        "Soil pH around 5.6–7 is optimal"
+      ]
+    },
+    "sesame": {
+      "name": "Sesame",
+      "aliases": [
+        "sesame",
+        "gingelly",
+        "thala",
+        "til"
+      ]
+    },
+    "soybean": {
+      "name": "Soybean",
+      "aliases": [
+        "soybean",
+        "soybeans",
+        "soya",
+        "soya bean",
+        "soy"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/soybean_fertilizer_recommendation.md",
+        "pH range 6.0–6.5 is suitable"
+      ]
+    },
+    "mung_bean": {
+      "name": "Mung bean",
+      "aliases": [
+        "mung bean",
+        "mung",
+        "mungbean",
+        "green gram",
+        "greengram"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/grain_legumes_fertilizer_recommendation.md",
+        "Soil pH: 6–7"
+      ]
+    },
+    "cowpea": {
+      "name": "Cowpea",
+      "aliases": [
+        "cowpea",
+        "cowpeas",
+        "cow pea"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/grain_legumes_fertilizer_recommendation.md",
+        "Soil pH: 6–7"
+      ]
+    },
+    "black_gram": {
+      "name": "Black gram",
+      "aliases": [
+        "black gram",
+        "blackgram",
+        "urad",
+        "ulundu",
+        "undu"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/grain_legumes_fertilizer_recommendation.md",
+        "Soil pH: 6–7"
+      ]
+    },
+    "maize": {
+      "name": "Maize",
+      "aliases": [
+        "maize",
+        "corn",
+        "iringu",
+        "bada iringu"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/maize_fertilizer_recommendation.md",
+        "Soil pH: 5.8 – 7.0"
+      ]
+    },
+    "banana": {
+      "name": "Banana",
+      "aliases": [
+        "banana",
+        "bananas",
+        "plantain",
+        "kehel",
+        "kesel"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/banana_fertilizer_recommendation.md",
+        "Optimal soil pH: 6.0 – 7.5"
+      ]
+    },
+    "pineapple": {
+      "name": "Pineapple",
+      "aliases": [
+        "pineapple",
+        "pineapples",
+        "annasi"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/pineapple_fertilizer_recommendation.md",
+        "Soil pH: 5 – 6 (most suitable)"
+      ]
+    },
+    "mango": {
+      "name": "Mango",
+      "aliases": [
+        "mango",
+        "mangoes",
+        "amba"
+      ],
+      "ph": [
+        "07-crop-specific-fertilizer-recommendations/mango_fertilizer_GAP_NOTE.md",
+        "Soil pH: 5.5 – 7.5"
+      ]
+    },
+    "tea": {
+      "name": "Tea",
+      "aliases": [
+        "tea",
+        "tea bushes"
+      ],
+      "ph": [
+        "10-plantation-export-crops-tea-rubber-coconut/tea_fertilizer_recommendation.md",
+        "target range is pH 4.5–5.5"
+      ]
+    }
+  },
+  "schedules": [
+    {
+      "id": "paddy-izdz-irrigated",
+      "crops": [
+        "paddy"
+      ],
+      "label": "Intermediate and Dry zones, irrigated",
+      "unit": "kg_ha",
+      "zones": [
+        "intermediate",
+        "dry"
+      ],
+      "water": "irrigated",
+      "parts": [
+        {
+          "file": "01-soil-testing-fertilizer-recommendation/paddy_fertilizer_recommendation_2013_matrix.md",
+          "table": 0,
+          "layout": "age_groups"
+        }
+      ]
+    },
+    {
+      "id": "paddy-izdz-rainfed",
+      "crops": [
+        "paddy"
+      ],
+      "label": "Intermediate and Dry zones, rainfed",
+      "unit": "kg_ha",
+      "zones": [
+        "intermediate",
+        "dry"
+      ],
+      "water": "rainfed",
+      "parts": [
+        {
+          "file": "01-soil-testing-fertilizer-recommendation/paddy_fertilizer_recommendation_2013_matrix.md",
+          "table": 1,
+          "layout": "age_groups"
+        }
+      ]
+    },
+    {
+      "id": "paddy-wz-irrigated",
+      "crops": [
+        "paddy"
+      ],
+      "label": "Wet zone, irrigated",
+      "unit": "kg_ha",
+      "zones": [
+        "wet"
+      ],
+      "water": "irrigated",
+      "parts": [
+        {
+          "file": "01-soil-testing-fertilizer-recommendation/paddy_fertilizer_recommendation_2013_matrix.md",
+          "table": 2,
+          "layout": "age_groups"
+        }
+      ],
+      "blankMeansUnknown": true,
+      "note": "One zinc sulphate cell is blank on the published page; that amount is not shown."
+    },
+    {
+      "id": "paddy-wz-rainfed",
+      "crops": [
+        "paddy"
+      ],
+      "label": "Wet zone, rainfed",
+      "unit": "kg_ha",
+      "zones": [
+        "wet"
+      ],
+      "water": "rainfed",
+      "parts": [
+        {
+          "file": "01-soil-testing-fertilizer-recommendation/paddy_fertilizer_recommendation_2013_matrix.md",
+          "table": 3,
+          "layout": "age_groups"
+        }
+      ]
+    },
+    {
+      "id": "potato-upland",
+      "crops": [
+        "potato"
+      ],
+      "label": "Up-lands of Nuwara Eliya and Badulla, and calcic red latosols of Jaffna",
+      "unit": "kg_ha",
+      "districts": [
+        "Nuwara Eliya",
+        "Badulla",
+        "Jaffna"
+      ],
+      "cropping": "upland",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/potato_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "potato-rice-based",
+      "crops": [
+        "potato"
+      ],
+      "label": "Rice-based cropping system of Nuwara Eliya and Badulla",
+      "unit": "kg_ha",
+      "districts": [
+        "Nuwara Eliya",
+        "Badulla"
+      ],
+      "cropping": "rice_based",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/potato_fertilizer_recommendation.md",
+          "table": 1,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "potato-kalpitiya",
+      "crops": [
+        "potato"
+      ],
+      "label": "Regosols of Kalpitiya",
+      "unit": "kg_ha",
+      "districts": [
+        "Puttalam"
+      ],
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/potato_fertilizer_recommendation.md",
+          "table": 2,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "tomato",
+      "crops": [
+        "tomato"
+      ],
+      "label": "All districts except Badulla",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/tomato_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ],
+      "excludedDistricts": [
+        "Badulla"
+      ],
+      "note": "For Badulla District the page gives a different basal TSP rate in its text; it is not in this table."
+    },
+    {
+      "id": "brinjal",
+      "crops": [
+        "brinjal"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/brinjal_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "cabbage",
+      "crops": [
+        "cabbage"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/cabbage_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "okra",
+      "crops": [
+        "okra"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/okra_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "beet_root",
+      "crops": [
+        "beet_root"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/beet_root_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "bitter_gourd",
+      "crops": [
+        "bitter_gourd"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/bitter_gourd_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "cucumber",
+      "crops": [
+        "cucumber"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/cucumber_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "snake_gourd",
+      "crops": [
+        "snake_gourd"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/snake_gourd_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "yard_long_bean",
+      "crops": [
+        "yard_long_bean"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/yard_long_bean_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "sesame",
+      "crops": [
+        "sesame"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/sesame_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "pumpkin",
+      "crops": [
+        "pumpkin"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/pumpkin_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ],
+      "note": "The page's top-dressing row says to apply at 4 and 8 weeks; it does not say whether the amount is split or applied twice."
+    },
+    {
+      "id": "bean-pole",
+      "crops": [
+        "bean"
+      ],
+      "label": "Pole bean",
+      "unit": "kg_ha",
+      "growthHabit": "pole",
+      "asteriskMeansSoilTest": true,
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/bean_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "bean-bush",
+      "crops": [
+        "bean"
+      ],
+      "label": "Bush bean",
+      "unit": "kg_ha",
+      "growthHabit": "bush",
+      "asteriskMeansSoilTest": true,
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/bean_fertilizer_recommendation.md",
+          "table": 1,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "chilli",
+      "crops": [
+        "chilli"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/chilli_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "fertilizer_rows",
+          "stage": "Basal application (at or before planting)",
+          "rateColumn": 1
+        },
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/chilli_fertilizer_recommendation.md",
+          "table": 1,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "maize-rainfed",
+      "crops": [
+        "maize"
+      ],
+      "label": "Rainfed",
+      "unit": "kg_ha",
+      "water": "rainfed",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/maize_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "fertilizer_rows"
+        }
+      ],
+      "note": "The page advises confirming basal phosphorus and potassium with a soil test."
+    },
+    {
+      "id": "maize-irrigated",
+      "crops": [
+        "maize"
+      ],
+      "label": "Irrigated",
+      "unit": "kg_ha",
+      "water": "irrigated",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/maize_fertilizer_recommendation.md",
+          "table": 1,
+          "layout": "fertilizer_rows"
+        }
+      ],
+      "note": "The page advises confirming basal phosphorus and potassium with a soil test."
+    },
+    {
+      "id": "soybean",
+      "crops": [
+        "soybean"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/soybean_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "fertilizer_rows",
+          "stage": "Basal dressing",
+          "rateColumn": 1
+        },
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/soybean_fertilizer_recommendation.md",
+          "table": 1,
+          "layout": "fertilizer_rows",
+          "stage": "Top dressing at flowering",
+          "rateColumn": 1,
+          "rows": [
+            0
+          ]
+        }
+      ],
+      "note": "The page gives a lower top-dressing urea rate where root nodules are well developed."
+    },
+    {
+      "id": "grain-legumes",
+      "crops": [
+        "mung_bean",
+        "cowpea",
+        "black_gram"
+      ],
+      "label": "All areas",
+      "unit": "kg_ha",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/grain_legumes_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "long_rows"
+        }
+      ]
+    },
+    {
+      "id": "banana-di-rainfed",
+      "crops": [
+        "banana"
+      ],
+      "label": "Dry and Intermediate zones, rainfed",
+      "unit": "g_plant",
+      "zones": [
+        "dry",
+        "intermediate"
+      ],
+      "water": "rainfed",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/banana_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "banana-di-irrigated",
+      "crops": [
+        "banana"
+      ],
+      "label": "Dry and Intermediate zones, irrigated",
+      "unit": "g_plant",
+      "zones": [
+        "dry",
+        "intermediate"
+      ],
+      "water": "irrigated",
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/banana_fertilizer_recommendation.md",
+          "table": 1,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "banana-wet",
+      "crops": [
+        "banana"
+      ],
+      "label": "Wet zone, traditional method",
+      "unit": "g_plant",
+      "zones": [
+        "wet"
+      ],
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/banana_fertilizer_recommendation.md",
+          "table": 2,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "pineapple-wet",
+      "crops": [
+        "pineapple"
+      ],
+      "label": "Wet zone",
+      "unit": "g_plant",
+      "zones": [
+        "wet"
+      ],
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/pineapple_fertilizer_recommendation.md",
+          "table": 0,
+          "layout": "stage_rows"
+        }
+      ]
+    },
+    {
+      "id": "pineapple-di",
+      "crops": [
+        "pineapple"
+      ],
+      "label": "Dry and Intermediate zones",
+      "unit": "g_plant",
+      "zones": [
+        "dry",
+        "intermediate"
+      ],
+      "parts": [
+        {
+          "file": "07-crop-specific-fertilizer-recommendations/pineapple_fertilizer_recommendation.md",
+          "table": 1,
+          "layout": "stage_rows"
+        }
+      ]
+    }
+  ],
+  "lime": {
+    "file": "09-nutrient-deficiency-diagnosis-liming/lime_dolomite_requirement_by_soil_ph.md",
+    "table": 0,
+    "sourceTitle": "FAO Fertilizer and Plant Nutrition Bulletin 16, Table 38",
+    "publisher": "FAO",
+    "url": "https://www.fao.org/fileadmin/templates/soilbiodiversity/Downloadable_files/fpnb16.pdf"
+  },
+  "passages": {
+    "exclude": [
+      {
+        "file": "01-soil-testing-fertilizer-recommendation/paddy_fertilizer_recommendation_2013_matrix.md",
+        "headingPattern": "^\\d\\. "
+      },
+      {
+        "filePattern": "^07-",
+        "headingPattern": "(?i)^fertilizer schedule|hidden|unverified|do not use|discrepant"
+      },
+      {
+        "filePattern": "",
+        "headingPattern": "(?i)unverified|do not use"
+      }
+    ]
+  }
+}

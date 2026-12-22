@@ -1,0 +1,23 @@
+{
+  "crops": {
+    "okra": {"name": "Okra", "aliases": ["okra", "Ladies  Fingers"], "ph": ["07-crops/okra.md", "best range 5.5–6.8"]},
+    "maize": {"name": "Maize", "aliases": ["corn"]},
+    "paddy": {"name": "Paddy", "aliases": ["rice"]}
+  },
+  "schedules": [
+    {"id": "okra", "crops": ["okra"], "label": "All areas", "unit": "kg_ha", "asteriskMeansSoilTest": true,
+     "parts": [{"file": "07-crops/okra.md", "table": 0, "layout": "stage_rows"}]},
+    {"id": "maize", "crops": ["maize"], "label": "Rainfed", "unit": "kg_ha", "water": "rainfed",
+     "parts": [{"file": "07-crops/maize.md", "table": 0, "layout": "fertilizer_rows"},
+               {"file": "07-crops/maize.md", "table": 1, "layout": "fertilizer_rows", "stage": "Late", "rateColumn": 1}]},
+    {"id": "paddy-wz-irrigated", "crops": ["paddy"], "label": "Wet zone, irrigated", "unit": "kg_ha",
+     "zones": ["wet"], "water": "irrigated", "blankMeansUnknown": true,
+     "parts": [{"file": "01-paddy/paddy.md", "table": 0, "layout": "age_groups"}]}
+  ],
+  "lime": {"file": "09-lime/lime.md", "table": 0, "sourceTitle": "FAO Table 38", "publisher": "FAO", "url": "https://example.org/fao"},
+  "passages": {"exclude": [
+    {"file": "01-paddy/paddy.md", "headingPattern": "^\\d\\. "},
+    {"filePattern": "^07-", "headingPattern": "(?i)^fertilizer schedule"},
+    {"filePattern": "", "headingPattern": "(?i)unverified|do not use"}
+  ]}
+}

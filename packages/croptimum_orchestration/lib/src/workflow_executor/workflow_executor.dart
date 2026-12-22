@@ -438,8 +438,9 @@ class WorkflowExecutor {
     }
     TaskPlacementDecision decision;
     try {
-      decision = await placement.place(task, current);
+      decision = await _boundedByDeadline(run, placement.place(task, current));
     } on Exception {
+      if (await _settleIfStale(run, taskId)) return null;
       await _deferTask(
         run,
         taskId,
@@ -461,10 +462,12 @@ class WorkflowExecutor {
     }
     ImplementationDescriptor? implementation;
     try {
-      implementation = await placement.implementation(
-        decision.implementationId!,
+      implementation = await _boundedByDeadline(
+        run,
+        placement.implementation(decision.implementationId!),
       );
     } on Exception {
+      if (await _settleIfStale(run, taskId)) return null;
       await _deferTask(
         run,
         taskId,
@@ -474,7 +477,7 @@ class WorkflowExecutor {
       return null;
     }
     // Placement may finish after the turn deadline; do not go on to dispatch.
-    if (await _settleIfExpired(run, taskId)) return null;
+    if (await _settleIfStale(run, taskId)) return null;
     final operation = run.catalog.operation(task.operationId);
     if (implementation == null ||
         operation == null ||
@@ -497,12 +500,16 @@ class WorkflowExecutor {
     }
     late final ResolvedTaskInputs inputs;
     try {
-      inputs = await inputResolver.resolve(
-        task: task,
-        snapshot: current,
-        implementation: implementation,
+      inputs = await _boundedByDeadline(
+        run,
+        inputResolver.resolve(
+          task: task,
+          snapshot: current,
+          implementation: implementation,
+        ),
       );
     } on Exception {
+      if (await _settleIfStale(run, taskId)) return null;
       await _deferTask(
         run,
         taskId,
@@ -516,8 +523,9 @@ class WorkflowExecutor {
       await _deferTask(run, taskId, TaskState.failed, inputError);
       return null;
     }
-    // Input resolution may also finish after the turn deadline.
-    if (await _settleIfExpired(run, taskId)) return null;
+    // The deadline or a cancellation may also have passed while the inputs were
+    // resolved, so no worker starts for an expired or cancelled turn.
+    if (await _settleIfStale(run, taskId)) return null;
     final requestId = identityGenerator.createId();
     final invocationId = identityGenerator.createId();
     if (requestId.isEmpty ||
@@ -539,6 +547,7 @@ class WorkflowExecutor {
       }
       final fresh = await _read(run);
       if (fresh.outcome != null ||
+          run.cancellation.isCompleted ||
           !run.engine.assess(fresh).readyTaskIds.contains(taskId)) {
         return null;
       }
@@ -588,22 +597,36 @@ class WorkflowExecutor {
       );
     });
     if (expiredAtClaim) {
-      await _settleIfExpired(run, taskId);
+      await _settleIfStale(run, taskId);
     }
     return claimed;
   }
 
-  /// Settles [taskId] as timed out when the turn deadline has passed. Returns
-  /// whether it did, in which case the caller must not dispatch the task.
-  Future<bool> _settleIfExpired(_AdvanceRun run, String taskId) async {
-    if (!DateTime.now().isAfter(run.deadline)) return false;
-    await _deferTask(
-      run,
-      taskId,
-      TaskState.timedOut,
-      'Turn deadline expired before dispatch.',
-    );
-    return true;
+  /// Bounds a preparation step by the time left to the turn deadline. A step
+  /// that overruns surfaces as a [TimeoutException] (an [Exception]); the
+  /// callers then settle the task as timed out.
+  Future<T> _boundedByDeadline<T>(_AdvanceRun run, Future<T> step) {
+    final remaining = run.deadline.difference(DateTime.now());
+    return step.timeout(remaining.isNegative ? Duration.zero : remaining);
+  }
+
+  /// Returns `true` (after settling the task) when the turn was cancelled or
+  /// its deadline passed during preparation, so the caller must not dispatch.
+  Future<bool> _settleIfStale(_AdvanceRun run, String taskId) async {
+    if (run.cancellation.isCompleted) {
+      run.deferred.add(taskId);
+      return true;
+    }
+    if (DateTime.now().isAfter(run.deadline)) {
+      await _deferTask(
+        run,
+        taskId,
+        TaskState.timedOut,
+        'Turn deadline expired before dispatch.',
+      );
+      return true;
+    }
+    return false;
   }
 
   Future<void> _deferTask(

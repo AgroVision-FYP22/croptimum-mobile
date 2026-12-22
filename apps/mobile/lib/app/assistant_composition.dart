@@ -13,6 +13,7 @@ import 'android_residency_backend.dart';
 import 'android_slm_backend.dart';
 import 'assistant_turn.dart';
 import 'placement_observations.dart';
+import 'soil_packs.dart';
 import 'turn_composition.dart';
 import 'turn_inputs/geolocator_phone_location.dart';
 import 'turn_inputs/turn_date_reader.dart';
@@ -25,10 +26,12 @@ import 'turn_timing.dart';
 ///
 /// Pest analysis is registered only when the device has its model and
 /// knowledge pack ([pestAvailable]). Without them the agent is simply not
-/// there, so a photo question is not left waiting for it.
+/// there, so a photo question is not left waiting for it. The soil agent
+/// likewise needs both offline soil packs ([soilPacks]).
 List<AgentRegistration> appRegistrations({
   required AndroidPestServices pestServices,
   required bool pestAvailable,
+  SoilPacks? soilPacks,
   HttpGet? httpGet,
 }) {
   final get = httpGet ?? DartIoHttpClient().get;
@@ -53,6 +56,8 @@ List<AgentRegistration> appRegistrations({
       ),
     ),
     pest: pestAvailable ? PestAgent(pestServices, pestServices) : null,
+    soilKnowledge: soilPacks?.knowledge,
+    soilMap: soilPacks?.map,
   );
 }
 
@@ -84,9 +89,15 @@ Future<AssistantTurnService> createAssistantService({
   DateTime Function()? clock,
 }) async {
   final directory = await getApplicationDocumentsDirectory();
+  final soil = await openSoilPacks(directory.path);
+  if (soil.outcome == SoilPacksOutcome.unusable) {
+    // Left out rather than read; the reason holds no user content.
+    debugPrint('Soil packs not used: ${soil.reason}');
+  }
   final registrations = appRegistrations(
     pestServices: pestServices,
     pestAvailable: await pestServices.available(),
+    soilPacks: soil.packs,
   );
   final store = await openWorkflowStore(
     path: '${directory.path}${Platform.pathSeparator}croptimum_workflow.db',

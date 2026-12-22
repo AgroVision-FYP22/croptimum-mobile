@@ -1,3 +1,4 @@
+import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
 /// Sinhala wording. DRAFT: a native speaker must review it before release.
@@ -43,5 +44,6 @@ const sinhalaCatalog = MessageCatalog(
     'abstain.no_data': 'මෙයට පිළිතුරු දීමට තරම් විශ්වාසදායක තොරතුරු දැන් නැත.',
     'abstain.not_verified': 'පිළිතුර තහවුරු කළ නොහැකි වූ බැවින් එය පෙන්වා නැත.',
     'abstain.needs_input': 'මෙයට පිළිතුරු දීමට තවත් තොරතුරු අවශ්‍යයි.',
+    ...soilMessagesEn,
   },
 );

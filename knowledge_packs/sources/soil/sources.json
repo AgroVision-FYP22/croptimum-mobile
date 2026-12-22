@@ -1,0 +1,23 @@
+{
+  "defaults": {
+    "publisher": "Department of Agriculture, Sri Lanka",
+    "reviewStatus": "unreviewed",
+    "rightsStatus": "unconfirmed"
+  },
+  "map": [
+    {
+      "sourceId": "lk-national-soil-database",
+      "title": "3D National Soil Database of Sri Lanka (1 km grid, nine properties, five depths)",
+      "publisher": "Croptimum soil-agent data (converted to Cloud Optimized GeoTIFF)",
+      "url": "urn:croptimum:soil:cog-national-soil-database",
+      "snapshotDate": "2026-12-05"
+    },
+    {
+      "sourceId": "lk-agro-ecological-regions",
+      "title": "Agro-ecological regions of Sri Lanka (WGS84)",
+      "publisher": "Department of Agriculture, Sri Lanka",
+      "url": "urn:croptimum:soil:agro-ecological-regions",
+      "snapshotDate": "2026-12-05"
+    }
+  ]
+}

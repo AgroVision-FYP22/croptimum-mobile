@@ -1,3 +1,4 @@
+import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
 const englishCatalog = MessageCatalog(
@@ -44,5 +45,6 @@ const englishCatalog = MessageCatalog(
     'abstain.not_verified':
         'The answer could not be verified, so it is not shown.',
     'abstain.needs_input': 'More information is needed to answer this.',
+    ...soilMessagesEn,
   },
 );
