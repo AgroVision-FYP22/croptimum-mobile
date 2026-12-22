@@ -12,7 +12,7 @@ const pestLookupImplementationId = 'pest.lookup.local.offline';
 
 final pestIdentifySpec = OperationSpec(
   id: pestIdentifyOperation,
-  summary: 'Identify a pest from a photo.',
+  summary: 'Identify an insect or other pest on a crop or in storage from a photo, and what to do about it.',
   inputs: const [
     InputPortSpec(
       name: 'photo',
@@ -34,7 +34,7 @@ final pestIdentifySpec = OperationSpec(
 
 final pestLookupSpec = OperationSpec(
   id: pestLookupOperation,
-  summary: 'Look up guidance for a named pest.',
+  summary: 'What to do about a pest whose name is known.',
   inputs: const [
     InputPortSpec(name: 'name', type: pestNameValueType, required: true),
     InputPortSpec(name: 'question', type: questionValueType, required: false),

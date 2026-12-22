@@ -219,12 +219,12 @@ void main() {
         WholePlanPrompt(declaredOperations).instructions,
         'Write the plan for a user\'s message, using only these operations:\n'
         '- weather.forecast(Location, Date) -> Forecast: Forecast rain and temperature for a place and a day.\n'
-        '- pest.identify(Photo, Question?) -> PestFinding: Identify a pest from a photo.\n'
-        '- pest.lookup(PestName, Question?) -> PestFinding: Look up guidance for a named pest.\n'
-        '- soil.fertilizer(Crop, Location?, Area?, FertilizerConditions?) -> SoilFinding: Department of Agriculture fertilizer amounts for a crop.\n'
-        '- soil.profile(Location, Crop?) -> SoilFinding: Soil and agro-ecological zone of a place from the soil map.\n'
-        '- soil.test(Crop, SoilTest) -> SoilFinding: Read a farmer\'s soil pH test against a crop\'s range and lime.\n'
-        '- soil.guidance(Question, Crop?) -> SoilFinding: Answer a general soil question from the offline soil guides.\n'
+        '- pest.identify(Photo, Question?) -> PestFinding: Identify an insect or other pest on a crop or in storage from a photo, and what to do about it.\n'
+        '- pest.lookup(PestName, Question?) -> PestFinding: What to do about a pest whose name is known.\n'
+        '- soil.fertilizer(Crop, Location?, Area?, FertilizerConditions?) -> SoilFinding: How much fertilizer a crop needs and when, from Department of Agriculture tables.\n'
+        '- soil.profile(Location, Crop?) -> SoilFinding: Soil type and agro-ecological zone of a place, from the soil map.\n'
+        '- soil.test(Crop, SoilTest) -> SoilFinding: Explain a measured soil pH number for a crop and the lime it needs.\n'
+        '- soil.guidance(Question, Crop?) -> SoilFinding: Answer a question about soil care, such as compost, liming, organic matter or missing nutrients.\n'
         'Reply with the operations the message needs, separated by "; ". Give every input in order: a name from INPUTS, @1 for the result of the first operation in your reply (@2 for the second), - to leave an optional input empty, or ? for a required input that is missing. If no operation fits, reply none. Reply with nothing else.',
       );
     });

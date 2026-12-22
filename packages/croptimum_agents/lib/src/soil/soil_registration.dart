@@ -30,7 +30,7 @@ const _location = InputPortSpec(
 
 final soilFertilizerSpec = OperationSpec(
   id: soilFertilizerOperation,
-  summary: 'Department of Agriculture fertilizer amounts for a crop.',
+  summary: 'How much fertilizer a crop needs and when, from Department of Agriculture tables.',
   inputs: const [
     _crop,
     InputPortSpec(
@@ -56,7 +56,7 @@ final soilFertilizerSpec = OperationSpec(
 
 final soilProfileSpec = OperationSpec(
   id: soilProfileOperation,
-  summary: 'Soil and agro-ecological zone of a place from the soil map.',
+  summary: 'Soil type and agro-ecological zone of a place, from the soil map.',
   inputs: const [_location, _optionalCrop],
   outputType: soilFindingValueType,
   contractVersion: 1,
@@ -68,7 +68,8 @@ final soilProfileSpec = OperationSpec(
 
 final soilTestSpec = OperationSpec(
   id: soilTestOperation,
-  summary: "Read a farmer's soil pH test against a crop's range and lime.",
+  summary:
+      "Explain a measured soil pH number for a crop and the lime it needs.",
   inputs: const [
     _crop,
     InputPortSpec(name: 'test', type: soilTestValueType, required: true),
@@ -83,7 +84,7 @@ final soilTestSpec = OperationSpec(
 
 final soilGuidanceSpec = OperationSpec(
   id: soilGuidanceOperation,
-  summary: 'Answer a general soil question from the offline soil guides.',
+  summary: 'Answer a question about soil care, such as compost, liming, organic matter or missing nutrients.',
   inputs: const [
     InputPortSpec(name: 'question', type: questionValueType, required: true),
     _optionalCrop,

@@ -52,3 +52,17 @@ dart run evaluation/slm/planner_eval/kit_routing.dart KIT_JSONL tune topic http:
 ```
 
 The second argument picks a half of the questions and the third a planner: `topic`, `trained`, `plan`, `graph` or `keywords`. `plan` is the whole-plan Planner of [ADR 0012](../../../docs/decisions/0012-whole-plan-planner.md) and needs a server started with its own adapter. `trained` needs a server started with the Planner's adapter (`llama-server -m MODEL.gguf --lora ADAPTER.gguf --jinja -c 2048 -np 1 --port 8091`) and prints the operations the model chose; one marked `(not planned)` counts for its agent, but the app could not run it. The labels are not yet reviewed and both halves have been looked at, so use the numbers to compare designs, not as a reported result. Earlier turns in a multi-turn item are not sent. The recorded comparison is in [ADR 0009](../../../docs/decisions/0009-topic-planner.md).
+
+## The whole flow with a real model
+
+`apps/mobile/test/whole_flow_live_test.dart` asks twelve questions through the real turn service: message reader, whole-plan Planner, validation, agents, Synthesizer and Judge. The weather is live and the soil packs are real; only the photo model and its pest knowledge are fakes. It is skipped unless both variables are set:
+
+```bash
+llama-server -m MODEL.gguf --lora PLANNER_ADAPTER.gguf --jinja -c 4096 -np 1 --port 8093
+```
+
+```bash
+cd apps/mobile && CROPTIMUM_LIVE_MODEL=http://127.0.0.1:8093 CROPTIMUM_LIVE_PACKS=FOLDER flutter test test/whole_flow_live_test.dart
+```
+
+`FOLDER` holds `packs/soil` and `packs/soil_map`, as on the phone. The test applies the adapter to the Planner only. It fails when a turn fails or says nothing; read the printed plans, answers and lost numbers yourself, because a passing run does not mean the answers are right.
