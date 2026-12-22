@@ -83,14 +83,17 @@ class TopicSlmPlanner implements Planner {
       }
     }
     return {
-      for (final topic in served)
-        ?topic.operations
-            .where((operation) => operation.matches(request.question))
-            .firstOrNull
-            ?.id,
+      for (final topic in served) ?_operationFor(topic, request.question),
     };
   }
 }
+
+/// The operation inside [topic] that the words of the [question] select.
+OperationId? _operationFor(PlannerTopic topic, String question) => topic
+    .operations
+    .where((operation) => operation.matches(question))
+    .firstOrNull
+    ?.id;
 
 const _questionStart =
     '(?=(?:what|which|how|when|where|will|is|are|can|does|do|should|tell|give)'

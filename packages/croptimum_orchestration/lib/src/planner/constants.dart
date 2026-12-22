@@ -5,3 +5,6 @@ const unsupportedPlannerAction = 'unsupported';
 
 /// Room for one topic name.
 const topicPlannerMaxOutputTokens = 8;
+
+/// Room for two topic names, as the adapter was trained.
+const trainedTopicPlannerMaxOutputTokens = 16;

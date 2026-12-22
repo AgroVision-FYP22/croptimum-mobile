@@ -2,6 +2,8 @@
 
 The Assistant uses `TopicSlmPlanner`. The model names one topic from a fixed list, and code derives the operations, bindings, dependencies and any missing input ([ADR 0009](../../../../../docs/decisions/0009-topic-planner.md)). Topics and their examples come from `plannerTopics` in `croptimum_agents`.
 
+`TrainedTopicSlmPlanner` is the same idea in the exact format of the Planner's LoRA adapter: no examples, and `none`, one or two topics from `trainedPlannerTopics`. It is off by default and needs that adapter. Its prompt must not be edited without training again; the ADR has the switch and the remaining native work.
+
 `LocalSlmPlanner` asks the model for the whole task graph. The simulator and the cache probes still use it, and the rest of this page describes it.
 
 The `LocalSlmPlanner` makes one bounded inference call through the shared `SlmInference` contract, using the Planner role and a JSON output constraint. It receives a turn-bound, mode-filtered operation catalog and visible input slot names/types/presence, then decodes a versioned JSON proposal. The decoder rejects oversized output, duplicate object keys, unknown fields and malformed bindings. The resulting proposal remains untrusted until `PlanValidator` accepts it. The app composition root supplies the shared Local SLM Host; orchestration depends on the contract, not the native runtime.

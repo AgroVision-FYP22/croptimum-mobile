@@ -227,10 +227,13 @@ extern "C" JNIEXPORT jintArray JNICALL JNI_SLM(Prepare)(
         const int count = llama_tokenize(vocab, rendered.data(), rendered.size(), ids.data(), ids.size(), false, true);
         if (count <= 0) throw std::runtime_error("Cannot tokenize the local prompt");
         ids.resize(count);
-        // The GGUF template begins with bos_token. The ChatML helper emits
-        // the role delimiters but does not render that Jinja expression.
+        // Some templates, such as LFM2's, begin with bos_token. The ChatML
+        // helper does not render that Jinja expression, so add the token here.
+        // Qwen3 names a BOS token but neither its template nor its
+        // add_bos_token setting uses it.
         const auto bos = llama_vocab_bos(vocab);
-        if (bos >= 0 && ids.front() != bos) ids.insert(ids.begin(), bos);
+        const bool wants_bos = llama_vocab_get_add_bos(vocab) || std::strstr(tmpl, "bos_token");
+        if (wants_bos && bos >= 0 && ids.front() != bos) ids.insert(ids.begin(), bos);
         auto result = env->NewIntArray(ids.size());
         if (result) env->SetIntArrayRegion(result, 0, ids.size(), ids.data());
         return result;

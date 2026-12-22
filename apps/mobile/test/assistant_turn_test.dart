@@ -5,6 +5,7 @@ import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_blackboard/croptimum_blackboard.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
+import 'package:croptimum_mobile/app/assistant_text.dart';
 import 'package:croptimum_mobile/app/assistant_turn.dart';
 import 'package:croptimum_mobile/app/turn_composition.dart';
 import 'package:croptimum_mobile/app/turn_inputs/geolocator_phone_location.dart';
@@ -45,6 +46,7 @@ void main() {
     ImplementationReadiness? readiness,
     PestVisionResult? vision,
     Duration turnTimeout = const Duration(minutes: 2),
+    bool trained = false,
   }) async {
     final fakeHttp = http ?? FakeWeatherHttp();
     final now = DateTime.now;
@@ -72,6 +74,7 @@ void main() {
       retryDelay: Duration.zero,
       pollInterval: const Duration(milliseconds: 20),
       turnTimeout: turnTimeout,
+      trainedPlanner: trained,
       onRunnerError: (op, error, stack) => errors.add(error),
     );
     return _Rig(service, fakeHttp, errors);
@@ -172,6 +175,146 @@ void main() {
       expect(answer.status, AssistantStatus.needsInput);
       expect(answer.missingSlot, 'location');
       expect(r.http.forecastCalls, 0);
+    });
+  });
+
+  group('planning with the trained adapter\'s format', () {
+    // The fake counts a character as a token, and the limit is 16.
+    SlmInference replying(String topics, [List<SlmRequest>? planning]) =>
+        scriptedModel((request) {
+          if (request.role == SlmRole.planner) planning?.add(request);
+          return switch (request.role) {
+            SlmRole.planner => topics,
+            SlmRole.synthesizer =>
+              (jsonDecode(request.input) as Map)['checkedFindings'] as String,
+            SlmRole.judge => 'PASS',
+          };
+        });
+
+    test('one call plans the served topic and names the other', () async {
+      final planning = <SlmRequest>[];
+      final r = await rig(
+        model: replying('weather and soil', planning),
+        phone: FakePhone(kandy),
+        trained: true,
+      );
+
+      final answer = await r.service.ask(
+        const AssistantRequest(
+          question: 'Will it rain tomorrow? And how do I make compost?',
+        ),
+      );
+
+      expect(answer.status, AssistantStatus.partial, reason: _why(answer));
+      expect(answer.planSource, PlanSource.languageModel);
+      expect(answer.tasks.single.operation, 'weather.forecast');
+      expect(answer.text, contains('Forecast rain for $tomorrow'));
+      expect(
+        answer.notice,
+        'This app cannot answer about this yet: soil and fertilizer.',
+      );
+      expect(
+        planning.single.input,
+        'MESSAGE:\nWill it rain tomorrow? And how do I make compost?\n'
+        'Topics:',
+      );
+    });
+
+    test('a fully served question is answered without a notice', () async {
+      final r = await rig(
+        model: replying('weather'),
+        phone: FakePhone(kandy),
+        trained: true,
+      );
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'Will it rain tomorrow?'),
+      );
+      expect(answer.status, AssistantStatus.answered, reason: _why(answer));
+      expect(answer.notice, isNull);
+    });
+
+    test('the uncovered topic is named when an input is missing too', () async {
+      final r = await rig(model: replying('weather and soil'), trained: true);
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'rain tomorrow, and compost'),
+      );
+      expect(answer.status, AssistantStatus.needsInput);
+      expect(answer.missingSlot, 'location');
+      expect(answer.notice, startsWith('Where is the field?'));
+      expect(answer.notice, endsWith('yet: soil and fertilizer.'));
+    });
+
+    test('a decline is final, whatever the keywords say', () async {
+      for (final (output, status, notice) in [
+        ('none', AssistantStatus.needsInput, 'not clear what you want'),
+        ('price', AssistantStatus.abstained, 'market prices'),
+      ]) {
+        final r = await rig(
+          model: replying(output),
+          phone: FakePhone(kandy),
+          trained: true,
+        );
+        final answer = await r.service.ask(
+          const AssistantRequest(question: 'rain tomorrow'),
+        );
+        expect(answer.status, status, reason: output);
+        expect(answer.notice, contains(notice), reason: output);
+        expect(answer.planSource, PlanSource.languageModel, reason: output);
+        expect(answer.tasks, isEmpty, reason: output);
+        expect(r.http.forecastCalls, 0, reason: output);
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+
+    test('invalid output or a failed model falls back to keywords', () async {
+      for (final model in [
+        replying('weather and weather'),
+        scriptedModel((_) => throw StateError('no model')),
+        null,
+      ]) {
+        final r = await rig(
+          model: model,
+          phone: FakePhone(kandy),
+          trained: true,
+        );
+        final answer = await r.service.ask(
+          const AssistantRequest(question: 'rain tomorrow'),
+        );
+        expect(answer.planSource, PlanSource.keywords);
+        expect(answer.tasks.single.operation, 'weather.forecast');
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+
+    test('a photo is still identified, with or without words', () async {
+      for (final (question, calls) in [('', 0), ('what is this?', 1)]) {
+        final planning = <SlmRequest>[];
+        final r = await rig(model: replying('none', planning), trained: true);
+        final answer = await r.service.ask(
+          AssistantRequest(
+            question: question,
+            photoReference: 'file:///photos/1.jpg',
+          ),
+        );
+        expect(answer.status, AssistantStatus.answered, reason: _why(answer));
+        expect(answer.tasks.single.operation, 'pest.identify');
+        expect(planning, hasLength(calls));
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+
+    test('every trained topic has a name in every language', () {
+      for (final locale in ['en-LK', 'si-LK', 'ta-LK']) {
+        for (final topic in trainedPlannerTopics) {
+          expect(
+            AssistantText.notCovered([topic.name], locale),
+            isNot(contains('{')),
+          );
+        }
+      }
     });
   });
 

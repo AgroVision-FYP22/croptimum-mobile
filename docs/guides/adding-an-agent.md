@@ -54,5 +54,5 @@ It lives in `packages/croptimum_agents/test/support/conformance.dart`. It checks
 - **Evidence IDs repeat across tasks** (`E1` is in every result). The Judge finds evidence through the claim's task.
 - **Sinhala and Tamil wording is a draft** until a native speaker reviews it. Mark new text for review.
 - **Pesticide and dosage text is not allowed yet.** No template may produce it until the Judge has rules for it. The one exception is chemical fertilizer amounts copied verbatim from Department of Agriculture tables, under the four rules of [ADR 0007](../decisions/0007-offline-soil-agent.md).
-- **Add the agent's operations to `plannerTopics`** (`planner_topics.dart`), or the model can never choose them. Give the topic a short description and an example, then re-run the Planner evaluation, because one new topic can change the others.
+- **Add the agent's operations to `plannerTopics`** (`planner_topics.dart`), or the model can never choose them. Give the topic a short description and an example, then re-run the Planner evaluation, because one new topic can change the others. `trainedPlannerTopics` takes its operations from there, but its topics are fixed by the trained adapter.
 - **The keyword fallback matches roster keywords** when the Planner cannot be used, so choose keywords a farmer would write.

@@ -22,6 +22,21 @@ On the phone, `llama_chat_apply_template` ignores Qwen3's `enable_thinking` opti
 
 `LocalSlmPlanner` stays for the simulator and for the cache probes that use its prompt.
 
+### Trained mode, off by default
+
+`TrainedTopicSlmPlanner` sends the exact prompt and grammar of a LoRA adapter that is being trained separately: no examples, the 7 topics of `trainedPlannerTopics` (no `other`), and an answer of `none`, one topic, or two joined by "and". Build with `--dart-define=CROPTIMUM_TRAINED_PLANNER=true` to use it. Without the adapter this prompt reached the right agents for only 9 of 84 questions, so it must stay off until the adapter is applied.
+
+- The whole message is sent once. Both topics' operations go into one plan.
+- A topic without an available operation is named to the farmer in the answer's notice, and an otherwise complete answer is shown as partial. The planner reports such topics through a callback, so `PlannerProposal` is unchanged. The notice is not stored with the turn, which the durable store records as completed.
+- `none`, or only topics without an operation, is final: the keyword rules do not overrule it. An attached photo is still identified, and a photo without words skips the model. A missing model, failure, timeout or invalid output still uses the keyword plan.
+- The prompt, topic names, descriptions and order are fixed by the training data. Changing any of them needs a new adapter.
+
+**Not implemented:** nothing in the native runtime loads an adapter. That code must apply the adapter to Planner calls only, because Synthesis and the Judge share the model, and must count the adapter as part of the checkpoint identity, because a cached prefix computed without it is wrong with it.
+
+The phone's prompt differs from the training text in one case: the native code breaks up `<|` inside a message, so that a farmer's text cannot forge a chat turn.
+
+The native code used to put a BOS token before every prompt. It now does so only when the model's `add_bos_token` setting or its chat template asks for one. Qwen3's do not, so its prompts lose that token; saved prefixes made with it no longer match and are rebuilt. LFM2's template begins with `bos_token`, so its prompts should not change.
+
 ## Evidence
 
 Qwen3-0.6B Q4_K_M, greedy, llama.cpp server on a Mac. Correct means exactly the right agents. The prompt was chosen on the tuning half; the check half was run once, after the design was fixed.

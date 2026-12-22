@@ -40,6 +40,15 @@ class AssistantText {
   static String notUnderstood(String locale) =>
       _render(languageOf(locale).language, 'not_understood');
 
+  /// Says which topics of the question the app has no agent for.
+  static String notCovered(Iterable<String> topics, String locale) {
+    final language = languageOf(locale).language;
+    return _render(language, 'not_covered').replaceAll(
+      '{topics}',
+      topics.map((topic) => _messages[language]!['topic_$topic']!).join('; '),
+    );
+  }
+
   static String couldNotStart(String locale) =>
       _render(languageOf(locale).language, 'could_not_start');
 
@@ -74,6 +83,14 @@ class AssistantText {
       'not_understood':
           'It is not clear what you want to know. Ask about the weather, or '
           'send a photo of a pest.',
+      'not_covered': 'This app cannot answer about this yet: {topics}.',
+      'topic_weather': 'the weather',
+      'topic_pest': 'pests',
+      'topic_disease': 'plant diseases',
+      'topic_soil': 'soil and fertilizer',
+      'topic_price': 'market prices',
+      'topic_support': 'subsidies, loans and insurance',
+      'topic_growing': 'watering, varieties, planting and harvesting',
       'could_not_start': 'The question could not be started.',
     },
     'si': {
@@ -94,6 +111,14 @@ class AssistantText {
       'not_understood':
           'ඔබ දැනගැනීමට කැමති දේ පැහැදිලි නැත. කාලගුණය ගැන අසන්න, නැතහොත් '
           'පළිබෝධයක ඡායාරූපයක් එවන්න.',
+      'not_covered': 'මෙම යෙදුමට තවම මේ ගැන පිළිතුරු දිය නොහැක: {topics}.',
+      'topic_weather': 'කාලගුණය',
+      'topic_pest': 'පළිබෝධ',
+      'topic_disease': 'ශාක රෝග',
+      'topic_soil': 'පස සහ පොහොර',
+      'topic_price': 'වෙළඳපොළ මිල',
+      'topic_support': 'සහනාධාර, ණය සහ රක්ෂණ',
+      'topic_growing': 'ජලය දැමීම, ප්‍රභේද, වගා කිරීම සහ අස්වැන්න',
       'could_not_start': 'ප්‍රශ්නය ආරම්භ කළ නොහැකි විය.',
     },
     'ta': {
@@ -115,6 +140,15 @@ class AssistantText {
       'not_understood':
           'நீங்கள் என்ன அறிய விரும்புகிறீர்கள் என்பது தெளிவாக இல்லை. வானிலை பற்றிக் '
           'கேளுங்கள், அல்லது பூச்சியின் புகைப்படத்தை அனுப்புங்கள்.',
+      'not_covered':
+          'இந்தச் செயலியால் இதைப் பற்றி இன்னும் பதிலளிக்க முடியாது: {topics}.',
+      'topic_weather': 'வானிலை',
+      'topic_pest': 'பூச்சிகள்',
+      'topic_disease': 'தாவர நோய்கள்',
+      'topic_soil': 'மண் மற்றும் உரம்',
+      'topic_price': 'சந்தை விலை',
+      'topic_support': 'மானியம், கடன் மற்றும் காப்பீடு',
+      'topic_growing': 'நீர்ப்பாசனம், ரகங்கள், நடவு மற்றும் அறுவடை',
       'could_not_start': 'கேள்வியைத் தொடங்க முடியவில்லை.',
     },
   };

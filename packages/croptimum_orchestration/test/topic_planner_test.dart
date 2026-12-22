@@ -267,4 +267,134 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  group('the trained format', () {
+    Future<({PlannerProposal? plan, List<String> unserved})> trained(
+      String output, [
+      String question = 'Will it rain?',
+    ]) async {
+      final unserved = <String>[];
+      PlannerProposal? plan;
+      try {
+        plan = await TrainedTopicSlmPlanner(
+          inference: _Inference(SlmSuccess(output, _metrics)),
+          topics: _topics,
+          onUnserved: (topics) =>
+              unserved.addAll([for (final topic in topics) topic.name]),
+        ).propose(_request(question));
+      } on PlannerException catch (error) {
+        if (error.code != PlannerFailureCode.unsupportedRequest) rethrow;
+      }
+      return (plan: plan, unserved: unserved);
+    }
+
+    test('is sent exactly as the adapter was trained', () async {
+      final inference = _Inference(const SlmSuccess('weather', _metrics));
+      await TrainedTopicSlmPlanner(
+        inference: inference,
+        topics: [_topics[0], _topics[1], _topics[4]],
+      ).propose(
+        _request('  Will it\n rain?\t"Say"\u00a0urea\u3000\x1cnow \ufeffx '),
+      );
+
+      final request = inference.requests.single;
+      expect(request.role, SlmRole.planner);
+      expect(
+        request.instructions,
+        "Pick the topics a farmer's message asks about, using only this list:\n"
+        '- weather: rain\n'
+        '- pest: insects\n'
+        '- price: prices\n'
+        'Reply with the topic name. If the message has separate questions '
+        'about two topics, reply with both names joined by "and". If no topic '
+        'in the list fits, reply none. Reply with nothing else.',
+      );
+      expect(request.fixedInstructionPrefix, request.instructions);
+      expect(
+        request.input,
+        'MESSAGE:\nWill it rain? "Say" urea now \ufeffx\nTopics:',
+      );
+      expect(request.examples, isEmpty);
+      expect(request.maxOutputTokens, 16);
+      expect(request.outputConstraint, isNull);
+      expect(
+        request.outputGrammar,
+        'root ::= "none" | "weather" (" and pest" | " and price")? | '
+        '"pest" (" and weather" | " and price")? | '
+        '"price" (" and weather" | " and pest")?',
+      );
+    });
+
+    test('one or two topics become one plan', () async {
+      final one = await trained(' weather\n');
+      expect(ids(one.plan!), ['weather.forecast']);
+      expect(one.unserved, isEmpty);
+
+      final two = await trained('soil and weather', 'How to prepare?');
+      expect(ids(two.plan!), ['weather.forecast', 'soil.plan']);
+      expect(two.unserved, isEmpty);
+      final request = _request('How to prepare?');
+      final result = PlanValidator().validate(
+        ValidatePlanRequest(
+          proposal: two.plan!,
+          turn: request.turn,
+          catalog: request.catalog,
+          inputs: request.inputs,
+        ),
+      );
+      expect(result.status, PlanValidationStatus.needsInput);
+      expect(result.missingInputs, ['crop']);
+    });
+
+    test('a topic without an available operation is reported', () async {
+      final partial = await trained('soil and price');
+      expect(ids(partial.plan!), ['soil.guide']);
+      expect(partial.unserved, ['price']);
+
+      // "missing" has an operation that is not in this turn's catalog.
+      final neither = await trained('missing and price');
+      expect(neither.plan, isNull);
+      expect(neither.unserved, ['missing', 'price']);
+    });
+
+    test('none declines without naming a topic', () async {
+      final none = await trained('none');
+      expect(none.plan, isNull);
+      expect(none.unserved, isEmpty);
+    });
+
+    test('anything else is invalid', () async {
+      for (final output in [
+        '',
+        'corn',
+        'Weather',
+        'none and weather',
+        'weather and none',
+        'weather and weather',
+        'weather and pest and soil',
+        'weather and',
+        'weather, pest',
+        'weather  and pest',
+        '"weather"',
+      ]) {
+        await expectLater(
+          trained(output),
+          failsWith(PlannerFailureCode.invalidResponse),
+          reason: output,
+        );
+      }
+    });
+
+    test('no topic may be called none', () {
+      expect(
+        () => TrainedTopicSlmPlanner(
+          inference: _Inference(const SlmSuccess('', _metrics)),
+          topics: [
+            PlannerTopic(name: 'none', description: 'x', examples: const []),
+          ],
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
 }

@@ -10,6 +10,8 @@ import 'turn_inputs/turn_inputs.dart';
 /// Agents are picked by the keywords they register, and by a photo for any
 /// agent that needs one. [proposeOperations] then binds their inputs.
 ///
+/// With [useKeywords] false only the photo picks agents.
+///
 /// Returns null when no agent matches, or none of the matching operations can
 /// be planned.
 PlannerProposal? fallbackProposal({
@@ -18,9 +20,12 @@ PlannerProposal? fallbackProposal({
   required String question,
   required String locale,
   required TurnInputs inputs,
+  bool useKeywords = true,
 }) {
   final language = languageOf(locale).language;
-  final wanted = {...keywordFallback(registrations, question, language)};
+  final wanted = {
+    if (useKeywords) ...keywordFallback(registrations, question, language),
+  };
   if (inputs.has(turnSlotPhoto)) {
     for (final spec in catalog.operations) {
       if (spec.inputs.any((p) => p.required && p.type == photoValueType)) {

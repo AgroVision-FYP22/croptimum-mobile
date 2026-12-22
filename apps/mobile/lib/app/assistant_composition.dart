@@ -74,6 +74,11 @@ KvPolicyMode? resolveDebugKvMode(String name, {required bool debug}) {
   return null;
 }
 
+/// Selects the prompt of the Planner's LoRA adapter, with
+/// `--dart-define=CROPTIMUM_TRAINED_PLANNER=true`. Leave it off until the
+/// native runtime applies that adapter: without it the prompt performs badly.
+const _trainedPlanner = bool.fromEnvironment('CROPTIMUM_TRAINED_PLANNER');
+
 final class _DebugKvEventSink implements KvEventSink {
   @override
   void add(KvEvent event) => debugPrint('KvEvent ${event.toJsonLine()}');
@@ -135,6 +140,7 @@ Future<AssistantTurnService> createAssistantService({
         defaultValue: 60,
       ),
     ),
+    trainedPlanner: _trainedPlanner,
     clock: clock,
   );
 }

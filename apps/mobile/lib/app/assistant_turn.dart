@@ -55,6 +55,14 @@ enum AssistantStatus {
 /// Which planner made the plan.
 enum PlanSource { languageModel, keywords }
 
+/// A plan, or none when [result] is null, and the names of the topics the
+/// farmer asked about that it does not cover.
+typedef _Planned = ({
+  PlanValidationResult? result,
+  PlanSource source,
+  List<String> notCovered,
+});
+
 /// A task as shown on screen.
 class AssistantTask {
   const AssistantTask({
@@ -136,6 +144,7 @@ class AssistantTurnService {
     this.turnTimeout = const Duration(minutes: 2),
     this.planningTimeout = const Duration(seconds: 30),
     this.onRunnerError,
+    this.trainedPlanner = false,
   }) : _clock = clock ?? DateTime.now;
 
   final List<AgentRegistration> registrations;
@@ -153,6 +162,10 @@ class AssistantTurnService {
   final Duration turnTimeout;
   final Duration planningTimeout;
   final void Function(OperationId, Object, StackTrace)? onRunnerError;
+
+  /// Uses the prompt of the Planner's LoRA adapter. Turn it on only when
+  /// [inference] applies that adapter to Planner calls.
+  final bool trainedPlanner;
   final DateTime Function() _clock;
 
   late final RequestIdentityGenerator _ids =
@@ -299,17 +312,32 @@ class AssistantTurnService {
         AssistantText.notUnderstood(request.locale),
       );
     }
+    final notCovered = planned.notCovered.isEmpty
+        ? null
+        : AssistantText.notCovered(planned.notCovered, request.locale);
     final result = planned.result;
+    if (result == null) {
+      return stop(
+        notCovered == null
+            ? AssistantStatus.needsInput
+            : AssistantStatus.abstained,
+        notCovered ?? AssistantText.notUnderstood(request.locale),
+        source: planned.source,
+      );
+    }
     if (result.status == PlanValidationStatus.needsInput) {
       final slot = result.missingInputs.first;
       return stop(
         AssistantStatus.needsInput,
-        AssistantText.clarification(
-          slot,
-          request.locale,
-          dateProblem: inputs.dateProblem,
-          locationProblem: inputs.locationProblem,
-        ),
+        [
+          AssistantText.clarification(
+            slot,
+            request.locale,
+            dateProblem: inputs.dateProblem,
+            locationProblem: inputs.locationProblem,
+          ),
+          ?notCovered,
+        ].join(' '),
         slot: slot,
         source: planned.source,
       );
@@ -335,13 +363,17 @@ class AssistantTurnService {
       catalog,
       inputs,
       planned.source,
+      notCovered,
       onUpdate,
     );
   }
 
   /// One local planning call when a model is available, then the keyword
   /// plan if the model is absent, fails or is rejected by validation.
-  Future<({PlanValidationResult result, PlanSource source})?> _plan(
+  ///
+  /// The trained Planner may also decline. That is its answer, so the keyword
+  /// rules do not overrule it; only an attached photo is still looked at.
+  Future<_Planned?> _plan(
     AssistantRequest request,
     ResolvedTurn turn,
     OperationCatalog catalog,
@@ -360,29 +392,50 @@ class AssistantTurnService {
         );
 
     final model = inference;
-    if (model != null && (await localModel?.isInstalled() ?? true)) {
-      try {
-        final proposal =
-            await TopicSlmPlanner(
+    var declined = false;
+    var notCovered = const <String>[];
+    // A photo without words leaves the trained Planner nothing to read.
+    final readable = !trainedPlanner || request.question.trim().isNotEmpty;
+    if (readable &&
+        model != null &&
+        (await localModel?.isInstalled() ?? true)) {
+      final onMetrics = traceTurnTiming ? logPlannerTiming : null;
+      final Planner planner = trainedPlanner
+          ? TrainedTopicSlmPlanner(
+              inference: model,
+              topics: trainedPlannerTopics,
+              onUnserved: (topics) =>
+                  notCovered = [for (final topic in topics) topic.name],
+              onMetrics: onMetrics,
+            )
+          : TopicSlmPlanner(
               inference: model,
               topics: plannerTopics,
-              onMetrics: traceTurnTiming ? logPlannerTiming : null,
-            ).propose(
-              PlanningRequest(
-                turn: turn,
-                question: request.question.trim(),
-                catalog: catalog,
-                inputs: slots,
-                locale: request.locale,
-                // The planner measures its deadline on the real clock.
-                deadline: DateTime.now().add(planningTimeout),
-                cancellation: cancellation.future,
-              ),
+              onMetrics: onMetrics,
             );
+      try {
+        final proposal = await planner.propose(
+          PlanningRequest(
+            turn: turn,
+            question: request.question.trim(),
+            catalog: catalog,
+            inputs: slots,
+            locale: request.locale,
+            // The planner measures its deadline on the real clock.
+            deadline: DateTime.now().add(planningTimeout),
+            cancellation: cancellation.future,
+          ),
+        );
         final result = validate(proposal);
         if (result.status != PlanValidationStatus.invalid) {
-          return (result: result, source: PlanSource.languageModel);
+          return (
+            result: result,
+            source: PlanSource.languageModel,
+            notCovered: notCovered,
+          );
         }
+        // The keyword plan starts over, so nothing is known to be left out.
+        notCovered = const [];
         if (kDebugMode && localModel != null) {
           debugPrint(
             'Local Planner validation: '
@@ -397,6 +450,9 @@ class AssistantTurnService {
             '(${error.inferenceFailureReason?.name ?? 'no inference failure'})',
           );
         }
+        declined =
+            trainedPlanner &&
+            error.code == PlannerFailureCode.unsupportedRequest;
         // Any other planner failure falls through to the keyword plan.
       }
     }
@@ -407,9 +463,14 @@ class AssistantTurnService {
       question: request.question,
       locale: request.locale,
       inputs: inputs,
+      useKeywords: !declined,
     );
-    if (proposal == null) return null;
-    return (result: validate(proposal), source: PlanSource.keywords);
+    if (proposal == null && !declined) return null;
+    return (
+      result: proposal == null ? null : validate(proposal),
+      source: declined ? PlanSource.languageModel : PlanSource.keywords,
+      notCovered: notCovered,
+    );
   }
 
   Future<AssistantAnswer> _execute(
@@ -418,6 +479,7 @@ class AssistantTurnService {
     OperationCatalog catalog,
     TurnInputs inputs,
     PlanSource source,
+    String? notCovered,
     void Function(List<AssistantTask> tasks)? onUpdate,
   ) async {
     // The executor measures deadlines on the real clock. [_clock] is for
@@ -464,7 +526,7 @@ class AssistantTurnService {
         report = await executor.advance(plan, deadline, locale: request.locale);
         onUpdate?.call(_tasks(report.snapshot, plan, request.locale));
       }
-      return _answer(report, plan, inputs, source, request.locale);
+      return _answer(report, plan, inputs, source, notCovered, request.locale);
     } finally {
       _executor = null;
       _activeTurnId = null;
@@ -476,14 +538,17 @@ class AssistantTurnService {
     ValidatedPlan plan,
     TurnInputs inputs,
     PlanSource source,
+    String? notCovered,
     String locale,
   ) {
     final outcome = report.outcome;
     final tasks = _tasks(report.snapshot, plan, locale);
     final text = outcome?.finalText;
-    final reason = outcome?.safeReason;
+    final reasons = [?outcome?.safeReason, ?notCovered];
+    final reason = reasons.isEmpty ? null : reasons.join(' ');
     final status = switch (report.status) {
-      WorkflowAdvanceStatus.completed => AssistantStatus.answered,
+      WorkflowAdvanceStatus.completed =>
+        notCovered == null ? AssistantStatus.answered : AssistantStatus.partial,
       WorkflowAdvanceStatus.partial => AssistantStatus.partial,
       WorkflowAdvanceStatus.needsInput => AssistantStatus.needsInput,
       WorkflowAdvanceStatus.abstained => AssistantStatus.abstained,

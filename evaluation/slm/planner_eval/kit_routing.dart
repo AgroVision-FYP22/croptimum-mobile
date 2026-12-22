@@ -43,10 +43,10 @@ const _slots = {
 Future<void> main(List<String> arguments) async {
   if (arguments.length < 3 ||
       !const {'tune', 'check'}.contains(arguments[1]) ||
-      !const {'topic', 'graph', 'keywords'}.contains(arguments[2])) {
+      !const {'topic', 'trained', 'graph', 'keywords'}.contains(arguments[2])) {
     stderr.writeln(
       'dart run evaluation/slm/planner_eval/kit_routing.dart '
-      'KIT_JSONL tune|check topic|graph|keywords [ENDPOINT]',
+      'KIT_JSONL tune|check topic|trained|graph|keywords [ENDPOINT]',
     );
     exitCode = 2;
     return;
@@ -170,11 +170,14 @@ Future<List<String>> _operations(
     cancellation: Completer<void>().future,
   );
   try {
-    final proposal =
-        await (planner == 'graph'
-                ? LocalSlmPlanner(inference: inference)
-                : TopicSlmPlanner(inference: inference, topics: plannerTopics))
-            .propose(request);
+    final proposal = await switch (planner) {
+      'graph' => LocalSlmPlanner(inference: inference),
+      'trained' => TrainedTopicSlmPlanner(
+        inference: inference,
+        topics: trainedPlannerTopics,
+      ),
+      _ => TopicSlmPlanner(inference: inference, topics: plannerTopics),
+    }.propose(request);
     // The older planner asks for a photo instead of naming the operation.
     if (proposal.clarificationSlot == 'photo') return ['pest.identify'];
     return [for (final task in proposal.tasks) task.operationId.value];

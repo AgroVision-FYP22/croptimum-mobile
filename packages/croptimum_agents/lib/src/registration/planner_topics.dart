@@ -90,3 +90,32 @@ final plannerTopics = List<PlannerTopic>.unmodifiable([
     ],
   ),
 ]);
+
+/// The topics the Planner's LoRA adapter was trained on, for
+/// `TrainedTopicSlmPlanner`. Names, descriptions and order are fixed by the
+/// training data. The operations are those of [plannerTopics].
+final trainedPlannerTopics = List<PlannerTopic>.unmodifiable([
+  for (final MapEntry(key: name, value: description) in const {
+    'weather':
+        'rain, heat, wind, seasons, and what to do on the farm given the '
+        'weather',
+    'pest':
+        'insects, worms, mites, snails and rats that damage plants or '
+        'stored crops',
+    'disease': 'spots, rot, wilting, mould or virus on plants, and fungicide',
+    'soil':
+        'fertilizer, compost, soil tests, soil type and signs of missing '
+        'nutrients',
+    'price': 'market prices and selling',
+    'support': 'subsidies, loans, insurance and government offices',
+    'growing': 'watering, varieties, planting, harvesting and storage',
+  }.entries)
+    PlannerTopic(
+      name: name,
+      description: description,
+      examples: const [],
+      operations: plannerTopics
+          .singleWhere((topic) => topic.name == name)
+          .operations,
+    ),
+]);
