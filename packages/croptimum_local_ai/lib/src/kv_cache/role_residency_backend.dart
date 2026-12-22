@@ -20,6 +20,7 @@ final class RoleResidencyCapabilities {
     this.contextResizable = false,
     this.stateVerified = false,
     this.unsupportedReason,
+    this.adapterBytes = 0,
   });
 
   /// No coexistence of role states: the known-good single-sequence path.
@@ -48,6 +49,10 @@ final class RoleResidencyCapabilities {
   /// model state and reproduce full-prefill output when a sequence is copied.
   final bool stateVerified;
   final String? unsupportedReason;
+
+  /// Memory of the role adapters loaded with the model. It is held for as long
+  /// as the model is, whichever adapter is applied.
+  final int adapterBytes;
 
   /// Inactive role states that can stay resident next to the working sequence.
   int get residentSlots => supportsResidency ? sequenceCapacity - 1 : 0;
@@ -93,9 +98,9 @@ final class KvMemorySample {
 abstract interface class RoleResidencyBackend {
   RoleResidencyCapabilities get residencyCapabilities;
 
-  /// Model, tokenizer, template, runtime and context identity. A checkpoint
-  /// or resident state is reusable only when this matches exactly.
-  String get compatibilityIdentity;
+  /// Model, tokenizer, template, runtime, context and [role] adapter identity.
+  /// A checkpoint or resident state is reusable only when this matches exactly.
+  String compatibilityIdentityFor(SlmRole role);
 
   /// Roles whose user-free prefix state currently occupies a logical slot.
   Set<SlmRole> get residentRoles;

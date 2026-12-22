@@ -52,7 +52,8 @@ Four of the five still asking are about turmeric (2), capsicum and cinnamon, whi
 ## Consequences
 
 - A crop the pack does not know is invisible. If the message also names one it knows ("turmeric beside my paddy"), that one is read. Once profiles exist, the saved crop would be used for a turmeric question; this needs the names of other crops before profiles ship.
-- The model's topic list has no entry for `soil.test`, so only the keyword plan uses the soil test today.
+- The default topic Planner has no entry for `soil.test`. The keyword plan and both trained-adapter modes ([ADR 0009](0009-topic-planner.md), [ADR 0012](0012-whole-plan-planner.md)) use the soil test.
+- The whole-plan Planner is shown the words each value was read from.
 - The keyword plan still selects every soil operation it can bind. With the crop now known, a disease question that mentions soil can get a fertilizer answer. Operation triggers (Stage B) are the fix.
 - A district in the message also narrows the fertilizer table.
 - The phrase lists are English and finite. Unlisted wording is missed, and the agent asks.

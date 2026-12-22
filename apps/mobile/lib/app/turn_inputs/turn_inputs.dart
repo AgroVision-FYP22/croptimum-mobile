@@ -3,6 +3,8 @@ import 'package:croptimum_agents/croptimum_agents.dart'
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'input_reading.dart';
+import 'message_text.dart';
+import 'sri_lanka_places.dart';
 import 'turn_date_reader.dart';
 import 'turn_location.dart';
 
@@ -52,8 +54,9 @@ class TurnInputs {
   /// What the message readers found, by slot: the words each value came from,
   /// and why a value was refused. A slot with nothing to read is left out.
   ///
-  /// These are for logs and tests. They are not turn notes: every turn note is
-  /// stated in the answer, and a refused area does not belong in a forecast.
+  /// The words are shown to the Planner; the reasons are for logs and tests.
+  /// They are not turn notes: every turn note is stated in the answer, and a
+  /// refused area does not belong in a forecast.
   final Map<String, InputReading<Object>> readings;
 
   /// What the Planner is shown: every slot, and whether it is filled.
@@ -63,9 +66,30 @@ class TurnInputs {
         name: slot.key,
         type: slot.value,
         present: values.containsKey(slot.key),
-        sourceText: slot.key == turnSlotLocation ? _placeWords : null,
+        sourceText: _words(slot.key),
       ),
   ];
+
+  /// The farmer's words for a value, as the whole-plan Planner was trained to
+  /// see them: the first ones read, only the number of a pH, and no district
+  /// among the conditions, because the location already shows it.
+  String? _words(String slot) {
+    if (slot == turnSlotLocation) return _placeWords;
+    final reading = readings[slot];
+    if (reading?.value == null) return null;
+    final texts = reading!.spans.map((span) => span.text);
+    if (slot == turnSlotConditions) {
+      return texts.where((text) => !_isDistrict(text)).firstOrNull;
+    }
+    final text = texts.first;
+    return slot == turnSlotSoilTest
+        ? RegExp(r'\d+(?:\.\d+)?').firstMatch(text)?.group(0)
+        : text;
+  }
+
+  static bool _isDistrict(String text) => sriLankaDistrictPlaces.any(
+    (place) => place.english.any((name) => wholeWords(name).hasMatch(text)),
+  );
 
   /// The named district as the farmer wrote it. Null when the place was not
   /// named, or was written in another script than its identifier.

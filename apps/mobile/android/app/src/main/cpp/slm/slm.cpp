@@ -3,6 +3,7 @@
 #include <llama.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -11,17 +12,29 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
 constexpr int batch_size = 128;
 using Clock = std::chrono::steady_clock;
 
+// Adapter slots are the roles' fixed sequence ids; slot 0 means no adapter.
+constexpr int adapter_slots = 4;
+
+struct Adapter {
+    std::unique_ptr<llama_adapter_lora, decltype(&llama_adapter_lora_free)> lora{nullptr, llama_adapter_lora_free};
+    float scale = 0;
+};
+
 struct Engine {
     // All native state except this flag belongs to the inference thread.
     std::atomic<bool> cancelled{false};
     int seq_max = 1; // sequences allocated by the production context
     std::unique_ptr<llama_model, decltype(&llama_model_free)> model{nullptr, llama_model_free};
+    // Destroyed after the context that uses them and before their model, which
+    // would otherwise free them itself.
+    std::array<Adapter, adapter_slots> adapters;
     std::unique_ptr<llama_context, decltype(&llama_free)> context{nullptr, llama_free};
     std::unique_ptr<llama_batch_ext, decltype(&llama_batch_ext_free)> batch{nullptr, llama_batch_ext_free};
 
@@ -31,6 +44,7 @@ struct Engine {
     void unload() {
         batch.reset();
         context.reset();
+        for (auto &adapter : adapters) adapter = Adapter{};
         model.reset();
     }
 };
@@ -162,6 +176,7 @@ extern "C" JNIEXPORT void JNICALL JNI_SLM(Load)(JNIEnv *env, jobject, jlong hand
             return !static_cast<Engine *>(data)->cancelled.load();
         };
         model_params.progress_callback_user_data = &e;
+        e.unload();  // a reload never keeps a context or adapter of the old model
         e.model.reset(llama_model_load_from_file(bytes(env, path).c_str(), model_params));
         e.check();
         if (!e.model) throw std::runtime_error("Cannot load the local GGUF model");
@@ -184,6 +199,47 @@ extern "C" JNIEXPORT void JNICALL JNI_SLM(Load)(JNIEnv *env, jobject, jlong hand
         e.batch.reset(llama_batch_ext_init(e.context.get()));
         if (!e.batch) throw std::runtime_error("Cannot allocate the inference batch");
     } catch (const std::exception &error) { e.unload(); report(env, error); }
+}
+
+// Loads one adapter against the resident model. llama.cpp checks that it is a
+// LoRA for this architecture and that every tensor matches a base tensor.
+extern "C" JNIEXPORT void JNICALL JNI_SLM(LoadAdapter)(
+    JNIEnv *env, jobject, jlong handle, jint slot, jbyteArray path, jfloat scale) {
+    try {
+        auto &e = engine(handle);
+        e.check();
+        if (!e.model) throw std::runtime_error("Adapter needs a loaded model");
+        // llama.cpp silently drops a zero scale.
+        if (slot < 1 || slot >= adapter_slots || !std::isfinite(scale) || scale <= 0)
+            throw std::runtime_error("Invalid adapter slot or scale");
+        if (e.adapters[slot].lora) throw std::runtime_error("Adapter slot is already in use");
+        Adapter adapter;
+        adapter.lora.reset(llama_adapter_lora_init(e.model.get(), bytes(env, path).c_str()));
+        if (!adapter.lora) throw std::runtime_error("Adapter does not fit the local model");
+        // An activated LoRA applies only after trigger tokens, which nothing here handles.
+        if (llama_adapter_get_alora_n_invocation_tokens(adapter.lora.get()) > 0)
+            throw std::runtime_error("Activated LoRA adapters are not supported");
+        adapter.scale = scale;
+        e.adapters[slot] = std::move(adapter);
+    } catch (const std::exception &error) { report(env, error); }
+}
+
+// Replaces the context's whole adapter set with the one in [slot], or with
+// none for slot 0. Repeating the current choice costs nothing.
+extern "C" JNIEXPORT void JNICALL JNI_SLM(SelectAdapter)(JNIEnv *env, jobject, jlong handle, jint slot) {
+    try {
+        auto &e = engine(handle);
+        if (slot < 0 || slot >= adapter_slots) throw std::runtime_error("Invalid adapter slot");
+        if (!e.context) {
+            if (slot == 0) return;  // a new context starts without adapters
+            throw std::runtime_error("Adapter needs a loaded context");
+        }
+        auto *lora = e.adapters[slot].lora.get();
+        if (slot != 0 && !lora) throw std::runtime_error("Adapter is not loaded");
+        float scale = e.adapters[slot].scale;
+        if (llama_set_adapters_lora(e.context.get(), &lora, slot == 0 ? 0 : 1, &scale) != 0)
+            throw std::runtime_error("Cannot apply the adapter");
+    } catch (const std::exception &error) { report(env, error); }
 }
 
 extern "C" JNIEXPORT jintArray JNICALL JNI_SLM(Prepare)(

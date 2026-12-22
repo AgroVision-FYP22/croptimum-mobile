@@ -40,6 +40,19 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     // own fixed sequence ids and stay resident next to it in one unified cache.
     private var sequences = 1
     private val residentRoles = linkedSetOf<String>()
+    // Which cache identity each resident role was built under (worker only).
+    private val residentIdentities = mutableMapOf<String, String>()
+    private val adapters = RoleAdapters(
+        sizeOf = { adapterFile(it).takeIf(File::isFile)?.length() },
+        hashOf = { sha256(adapterFile(it)) },
+        attach = { role, scale ->
+            nativeLoadAdapter(
+                handle, roleSequences.getValue(role), adapterFile(role).path.toByteArray(), scale.toFloat(),
+            )
+        },
+        apply = { role -> nativeSelectAdapter(handle, role?.let(roleSequences::getValue) ?: 0) },
+        checkCancelled = { check(!cancelled.get()) { "Inference cancelled" } },
+    )
     private val verifiedFile = File(context.noBackupFilesDir, "residency-verified.json")
 
     init {
@@ -96,21 +109,35 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     private fun perform(call: MethodCall): Any? {
         if (call.method == "load") {
             check(model.length() == MODEL_BYTES) { "Local model file is missing or incomplete" }
+            // Read the request before any native state changes.
+            val requested = call.argument<Map<String, Map<*, *>>>("adapters").orEmpty()
+                .mapValues { AdapterSpec.from(it.value) }
+            loaded = false
             modelHash = sha256(model)
             sequences = if (call.argument<Boolean>("residency") == true) RESIDENT_SEQUENCES else 1
             residentRoles.clear()
             nativeLoad(handle, model.path.toByteArray(), CONTEXT_TOKENS, sequences)
+            try {
+                adapters.load(requested)
+            } catch (error: Exception) {
+                adapters.clear()
+                nativeUnload(handle)
+                throw error
+            }
             loaded = true
             return null
         }
         if (call.method == "unload") {
             nativeUnload(handle)
+            adapters.clear()
             loaded = false
             residentRoles.clear()
             modelHash = null
             return null
         }
         check(loaded) { "Local model has not been loaded" }
+        // The debug probes decode without a role, so without an adapter.
+        if (call.method.startsWith("probe") || call.method.startsWith("multi")) adapters.select(null)
         return when (call.method) {
             "checkpointTestEnable" -> {
                 checkpointTestMode = true
@@ -177,13 +204,15 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
                 "contextTokens" to CONTEXT_TOKENS,
                 "supportsSequenceCopy" to (sequences > 1),
                 "stateVerified" to residencyVerified(),
-                "identity" to identity(),
+                "identity" to configurationIdentity(),
+                "identities" to roleSequences.keys.associateWith(::identity),
+                "adapterBytes" to adapters.bytes,
                 "residentRoles" to residentRoles.toList(),
             )
             "residencyVerify" -> {
                 check(sequences > 1) { "Residency context is not loaded" }
                 verifiedFile.writeText(
-                    JSONObject().put("identity", identity())
+                    JSONObject().put("identity", configurationIdentity())
                         .put("note", call.argument<String>("note") ?: "").toString(),
                 )
                 null
@@ -228,6 +257,8 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
                 val role = call.argument<String>("role")
                 val path = call.argument<String>("path")
                 val started = System.nanoTime()
+                // Before any prefill, checkpoint included.
+                adapters.select(role, call.argument<Map<*, *>>("adapter")?.let(AdapterSpec::from))
                 // Cache-path calls cut prefill at the fixed-prefix boundary so
                 // every path uses the same batches; the legacy path is unchanged.
                 val split = if (path != null && prefix != null && prefix.size < tokens.size &&
@@ -242,7 +273,8 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
                     "restore" -> prepareCheckpoint(role, prefix, tokens, requireTokens = true)
                     "resident" -> {
                         val sequence = roleSequences[role]
-                        if (sequence != null && sequences > 1 && role in residentRoles &&
+                        if (role != null && sequence != null && sequences > 1 && role in residentRoles &&
+                            residentIdentities[role] == identity(role) &&
                             prefix != null && prefix.isNotEmpty() && prefix.size < tokens.size &&
                             prefix.indices.all { prefix[it] == tokens[it] }) {
                             source = sequence
@@ -306,9 +338,21 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun identity() = "${modelHash}:llama-09c1410642fa0395ca234571980093bc5c7f2ef5:" +
+    /** Everything a cached state of any role depends on, except its adapter. */
+    private fun runtimeIdentity() = "${modelHash}:llama-09c1410642fa0395ca234571980093bc5c7f2ef5:" +
         "ctx$CONTEXT_TOKENS:batch128:seq$sequences${if (sequences > 1) ":unified" else ""}:" +
-        "${Build.SUPPORTED_ABIS.joinToString(",")}:$installationIdentity:v1"
+        "${Build.SUPPORTED_ABIS.joinToString(",")}:$installationIdentity:v2"
+
+    /**
+     * Identity of [role]'s cached states. The same tokens give a different
+     * state under another adapter, and the saved state does not record it.
+     */
+    private fun identity(role: String) = "${runtimeIdentity()}:adapter=${adapters.identity(role)}"
+
+    /** Identity of the whole setup, for the residency verification marker. */
+    private fun configurationIdentity() = "${runtimeIdentity()}:adapters=${adapters.identity()}"
+
+    private fun adapterFile(role: String) = File(model.parentFile, "$role-adapter.gguf")
 
     private fun prefixHash(prefix: IntArray) = MessageDigest.getInstance("SHA-256")
         .digest(prefix.joinToString(",").toByteArray(Charsets.UTF_8))
@@ -317,7 +361,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     private fun checkpointDirectory() = if (checkpointTestMode) testCheckpointDir else checkpointDir
 
     private fun residencyVerified(): Boolean = sequences > 1 && verifiedFile.isFile &&
-        runCatching { JSONObject(verifiedFile.readText()).getString("identity") == identity() }
+        runCatching { JSONObject(verifiedFile.readText()).getString("identity") == configurationIdentity() }
             .getOrDefault(false)
 
     /** Cheap integrity facts of a stored checkpoint; byte checks run on restore. */
@@ -330,11 +374,11 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
         return try {
             val info = JSONObject(metadata.readText())
             val tokens = info.optJSONArray("tokens") ?: return null
-            if (info.getString("identity") != identity() ||
+            if (info.getString("identity") != identity(role) ||
                 info.getLong("bytes") != file.length() || tokens.length() < 1) return null
             mapOf(
                 "tokens" to IntArray(tokens.length()) { tokens.getInt(it) },
-                "identity" to identity(),
+                "identity" to identity(role),
             )
         } catch (_: Exception) {
             null
@@ -349,7 +393,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
         val metadata = File(directory, "$role.json")
         if (!file.isFile || !positions.isFile || !metadata.isFile) return false
         val info = JSONObject(metadata.readText())
-        return info.getString("identity") == identity() &&
+        return info.getString("identity") == identity(role) &&
             info.getString("prefixHash") == prefixHash(prefix) &&
             (!requireTokens || info.has("tokens")) &&
             info.getLong("bytes") == file.length() &&
@@ -389,7 +433,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
                 "Checkpoint save failed"
             }
             val info = JSONObject()
-                .put("identity", identity())
+                .put("identity", identity(role!!))
                 .put("prefixHash", prefixHash(prefix))
                 .put("bytes", size)
                 .put("stateHash", sha256(temporary))
@@ -426,6 +470,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
         try {
             nativeMultiEvict(handle, sequence)
             residentRoles.remove(role)
+            adapters.select(role)
             val file = File(checkpointDirectory(), "$role.state")
             val restored = checkpointLock.tryLock() && try {
                 file.isFile && checkpointValid(role, prefix, requireTokens = false) &&
@@ -443,6 +488,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
                 return false
             }
             residentRoles.add(role)
+            residentIdentities[role] = identity(role)
             return true
         } catch (error: Exception) {
             nativeMultiEvict(handle, sequence)
@@ -496,6 +542,8 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     private external fun nativeCreate(): Long
     private external fun nativeSetCancelled(handle: Long, value: Boolean)
     private external fun nativeLoad(handle: Long, path: ByteArray, context: Int, sequences: Int)
+    private external fun nativeLoadAdapter(handle: Long, slot: Int, path: ByteArray, scale: Float)
+    private external fun nativeSelectAdapter(handle: Long, slot: Int)
     private external fun nativePrepare(handle: Long, instructions: ByteArray, examples: Array<ByteArray>, input: ByteArray): IntArray
     private external fun nativeSaveFixedPrefix(handle: Long, tokens: IntArray, path: ByteArray, sequence: Int): Long
     private external fun nativeRestoreFixedPrefix(handle: Long, tokens: IntArray, path: ByteArray, sequence: Int): Long

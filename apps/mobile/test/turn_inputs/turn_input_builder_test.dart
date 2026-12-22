@@ -366,6 +366,37 @@ void main() {
       );
     });
   });
+
+  test('the Planner sees the words each value was read from', () async {
+    Future<Map<String, String?>> words(String question) async {
+      final inputs = await builder(soil: CropNamesOnly())
+          .build(question: question);
+      return {
+        for (final slot in inputs.planningInputs)
+          if (slot.present) slot.name: slot.sourceText,
+      };
+    }
+
+    final read = await words(
+      'My soil is pH 5.4. How much urea for 2 acres of rainfed Maize in Kandy?',
+    );
+    expect(read[turnSlotLocation], 'Kandy');
+    expect(read[turnSlotCrop], 'Maize');
+    expect(read[turnSlotArea], '2 acres');
+    expect(read[turnSlotConditions], 'rainfed');
+    expect(read[turnSlotSoilTest], '5.4');
+    expect(read[turnSlotQuestion], isNull);
+
+    // A district is part of the conditions, but only the location shows it.
+    final district = await words('How much urea for maize in Kandy?');
+    expect(district, containsPair(turnSlotConditions, null));
+    expect(district[turnSlotLocation], 'Kandy');
+    final both = await words('In Kandy, how much urea for rainfed maize?');
+    expect(both[turnSlotConditions], 'rainfed');
+
+    // Refused values are not shown at all.
+    expect(await words('urea for maize and tomato'), isNot(contains('crop')));
+  });
 }
 
 final _emptyPlan = ValidatedPlan(

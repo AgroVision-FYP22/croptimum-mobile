@@ -243,7 +243,8 @@ void main() {
       expect(answer.tasks.single.operation, 'weather.forecast');
       expect(
         planning.single.input,
-        'INPUTS: question:Question, location:Location "Kandy", date:Date\n'
+        'INPUTS: question:Question, location:Location "Kandy", date:Date, '
+        'fertilizer_conditions:FertilizerConditions\n'
         'MESSAGE:\nWill it rain in Kandy tomorrow?\nPLAN:',
       );
     });
@@ -904,6 +905,9 @@ class _SoilGuide implements SoilKnowledge {
 
   @override
   Future<List<SoilCrop>> resolveCrop(String name) async => const [];
+
+  @override
+  Future<List<SoilCropName>> cropNames() async => const [];
 
   @override
   Future<List<FertilizerSchedule>> schedules(String cropId) async => const [];

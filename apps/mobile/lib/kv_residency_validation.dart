@@ -304,7 +304,7 @@ class _ValidationState extends State<_Validation> {
         final first = cases.firstWhere((c) => c.role == role);
         checkpoints[role] = KvRoleCheckpoint(
           role: role,
-          compatibilityIdentity: backend.compatibilityIdentity,
+          compatibilityIdentity: backend.compatibilityIdentityFor(role),
           tokenIds: prompts[first]!.fixedPrefixTokens,
         );
       }

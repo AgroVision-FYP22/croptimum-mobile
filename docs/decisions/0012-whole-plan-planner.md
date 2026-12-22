@@ -29,13 +29,14 @@ An argument is an input name, `@n` for the result of the n-th operation in the r
 
 `PlanningInput.sourceText` is new and optional: the farmer's own words for a value, shown in quotes. They let the model tell two inputs of one type apart.
 
-Build with `--dart-define=CROPTIMUM_WHOLE_PLAN_PLANNER=true`. It cannot be combined with `CROPTIMUM_TRAINED_PLANNER`, because each adapter knows one format only.
+Build with `--dart-define=CROPTIMUM_WHOLE_PLAN_PLANNER=true`. It cannot be combined with `CROPTIMUM_TRAINED_PLANNER`, because each adapter knows one format only. The mode takes effect only when the Planner's adapter is ready ([ADR 0011](0011-role-lora-adapters.md)). Nothing can tell which format an adapter file was trained on, so the switch must match the file.
 
 ## Limits
 
 - **Without its adapter this mode is unusable.** On a Mac with a similar 4-bit file, the bare model got 6 of 120 generated plans right and the right agents for 1 of 84 kit questions. With the adapter of ADR 0009, trained on another format, it was 55 of 120 and 70 of 84.
 - The type check cannot tell two results of the same type apart, such as the forecasts of two places.
-- Only the place carries its words today. The date, crop and other readers should pass theirs too.
+- The date does not carry its words yet. The place, crop, area, conditions and soil test do.
+- A district also fills the fertilizer conditions. The prompt then shows that slot without words, as in training, because the location already shows them.
 - A turn holds one value for each slot, so a question about two places still asks which one.
 - No agent in the app consumes another's result yet. The path is tested with a made-up agent.
 - `pest.lookup` needs a pest name, and nothing reads one from a message. The adapter is trained to choose `pest.identify` then.

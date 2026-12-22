@@ -61,6 +61,26 @@ void main() {
     expect(backend.compatibilityIdentity, isEmpty);
   });
 
+  test('reads the cache identity of each role and the adapter memory', () async {
+    mock({
+      'load': (_) => null,
+      'residencyInfo': (_) => {
+        ...info(),
+        'identities': {'planner': 'm:adapter=a@1.0', 'judge': 'm:adapter=none'},
+        'adapterBytes': 20212352,
+      },
+    });
+    final backend = AndroidResidencyBackend();
+    expect(backend.compatibilityIdentityFor(SlmRole.planner), isEmpty);
+    await backend.load(SlmCancellation());
+    expect(
+      backend.compatibilityIdentityFor(SlmRole.planner),
+      'm:adapter=a@1.0',
+    );
+    expect(backend.compatibilityIdentityFor(SlmRole.judge), 'm:adapter=none');
+    expect(backend.residencyCapabilities.adapterBytes, 20212352);
+  });
+
   test('load requests the shared context and reads native capabilities', () async {
     mock({'load': (_) => null, 'residencyInfo': (_) => info()});
     final backend = AndroidResidencyBackend();
