@@ -1,10 +1,13 @@
 import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_mobile/app/turn_inputs/input_reading.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_date_reader.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_input_builder.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_inputs.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_location.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/fake_soil_knowledge.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 18, 12);
@@ -15,6 +18,7 @@ void main() {
     PhoneFix? phone,
     FieldProfile? profile,
     bool noPhone = false,
+    SoilKnowledge? soil,
   }) => TurnInputBuilder(
     dates: TurnDateReader(clock: () => now),
     locations: TurnLocationResolver(
@@ -22,6 +26,7 @@ void main() {
       clock: () => now,
     ),
     profiles: profile == null ? null : InMemoryFieldProfileSource(profile),
+    soil: soil,
   );
 
   PhoneFix fix(GeoLocation at) =>
@@ -64,6 +69,9 @@ void main() {
         'date': true,
         'crop': false,
         'photo': false,
+        'area': false,
+        'fertilizer_conditions': true,
+        'soil_test': false,
       });
       expect(inputs.planningInputs.map((s) => s.type), [
         questionValueType,
@@ -71,6 +79,9 @@ void main() {
         dateValueType,
         cropValueType,
         photoValueType,
+        areaValueType,
+        fertilizerConditionsValueType,
+        soilTestValueType,
       ]);
     });
 
@@ -79,6 +90,7 @@ void main() {
         'question',
         'location',
         'date',
+        'fertilizer_conditions',
         'note:approximate_location',
       });
       for (final entry in inputs.versions.entries) {
@@ -226,6 +238,93 @@ void main() {
       expect(spaced.values[turnSlotQuestion]!.value, 'rain');
       expect(spaced.values[turnSlotQuestion]!.type, questionValueType);
       expect(empty.has(turnSlotQuestion), isFalse);
+    });
+  });
+
+  group('facts read from the message', () {
+    test('fill their slots, with the types the soil agent declares', () async {
+      final inputs = await builder(soil: CropNamesOnly()).build(
+        question: 'pH 5.2, 2 acres of irrigated paddy, how much fertilizer?',
+      );
+
+      expect(inputs.values[turnSlotCrop]!.value, 'paddy');
+      expect(
+        inputs.values[turnSlotArea]!.value,
+        FieldArea(amountTenths: 20, unit: AreaUnit.acre),
+      );
+      expect(
+        inputs.values[turnSlotConditions]!.value,
+        FertilizerConditions(water: WaterRegime.irrigated),
+      );
+      expect(
+        inputs.values[turnSlotSoilTest]!.value,
+        SoilTestValues(phTenths: 52),
+      );
+      for (final slot in inputs.values.keys) {
+        expect(inputs.values[slot]!.type, TurnInputs.slotTypes[slot]);
+        expect(inputs.versions, contains(slot));
+      }
+      expect(inputs.readings[turnSlotArea]!.spans.single.text, '2 acres');
+    });
+
+    test('a crop in the message wins over the saved one', () async {
+      final both = builder(
+        soil: CropNamesOnly(),
+        profile: const FieldProfile(crop: 'paddy'),
+      );
+
+      final named = await both.build(question: 'urea for okra');
+      final silent = await both.build(question: 'how much urea');
+
+      expect(named.values[turnSlotCrop]!.value, 'okra');
+      expect(silent.values[turnSlotCrop]!.value, 'paddy');
+    });
+
+    test('an unclear crop is not replaced by the saved one', () async {
+      final inputs = await builder(
+        soil: CropNamesOnly(),
+        profile: const FieldProfile(crop: 'paddy'),
+      ).build(question: 'urea for okra and chilli');
+
+      expect(inputs.has(turnSlotCrop), isFalse);
+      expect(inputs.readings[turnSlotCrop]!.notes, {ReaderNote.severalCrops});
+      expect(inputs.notes, isEmpty, reason: 'not stated in every answer');
+    });
+
+    test('crop names are read once, and again after a failure', () async {
+      final soil = CropNamesOnly(fail: true);
+      final inputs = builder(soil: soil, phone: fix(kandy));
+
+      final failed = await inputs.build(question: 'rain on my okra');
+      soil.fail = false;
+      final read = await inputs.build(question: 'okra');
+      await inputs.build(question: 'okra');
+
+      expect(failed.has(turnSlotCrop), isFalse);
+      expect(failed.has(turnSlotLocation), isTrue);
+      expect(failed.readings[turnSlotCrop]!.notes, {
+        ReaderNote.cropNamesUnavailable,
+      });
+      expect(read.values[turnSlotCrop]!.value, 'okra');
+      expect(soil.calls, 2);
+    });
+
+    test('a different value has a different digest', () async {
+      Future<String> digest(String question, String slot) async =>
+          (await builder().build(question: question)).versions[slot]!.digest;
+
+      expect(
+        await digest('2 acres', turnSlotArea),
+        isNot(await digest('3 acres', turnSlotArea)),
+      );
+      expect(
+        await digest('pH 5.2', turnSlotSoilTest),
+        isNot(await digest('pH 5.3', turnSlotSoilTest)),
+      );
+      expect(
+        await digest('dry zone', turnSlotConditions),
+        isNot(await digest('wet zone', turnSlotConditions)),
+      );
     });
   });
 

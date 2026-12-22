@@ -128,6 +128,7 @@ Future<AssistantTurnService> createAssistantService({
         phone: const GeolocatorPhoneLocation(),
         clock: clock,
       ),
+      soil: soil.packs?.knowledge,
     ),
     inference: modelPath == null ? null : _createHost(backend, monitor),
     localModel: modelPath == null ? null : AndroidLocalModel(modelPath),

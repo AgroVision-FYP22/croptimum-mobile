@@ -241,6 +241,58 @@ void main() {
     });
   });
 
+  group('a time gone by is background to the day asked about', () {
+    final cases = <String, String>{
+      'I sprayed three weeks ago, will it rain tomorrow?': '2026-12-19',
+      'I sprayed a few days ago will it rain tomorrow': '2026-12-19',
+      'It rained yesterday. Can I spray today?': '2026-12-18',
+      'planted last month, rain on saturday?': '2026-12-19',
+      'I sprayed last monday, will it rain on tuesday?': '2026-12-22',
+      'I planted on 10 Dec, will it rain tomorrow?': '2026-12-19',
+      'it is hot right now, will it rain tomorrow?': '2026-12-19',
+      'I am in Colombo now so will it rain there on sunday': '2026-12-20',
+    };
+    cases.forEach((question, date) {
+      test('"$question"', () => expectDate(question, date));
+    });
+
+    test('and to a span', () {
+      expectDate(
+        'I sprayed 3 days ago, how is the rain this week?',
+        '2026-12-18',
+        oneDay: true,
+      );
+    });
+
+    for (final question in [
+      'did it rain yesterday and will it rain tomorrow?',
+      'how much did it rain last week, and tomorrow?',
+      'yesterday or tomorrow',
+      'was it hot on 10 Dec, and tomorrow?',
+      'should I spray now or tomorrow?',
+      'now or tomorrow',
+      'should I spray now, will it rain tomorrow?',
+      'I sprayed yesterday, today or tomorrow for rain?',
+    ]) {
+      test('"$question" is still asked about', () {
+        expectProblem(question, DateProblem.ambiguous);
+      });
+    }
+
+    test('alone it is still a problem', () {
+      expectProblem('rain last week', DateProblem.unreadable);
+      expectProblem('rain last monday', DateProblem.past);
+      expectProblem('a few days ago', DateProblem.unreadable);
+    });
+
+    test('it does not excuse words that cannot be read', () {
+      expectProblem(
+        'I sprayed yesterday, rain next week?',
+        DateProblem.unreadable,
+      );
+    });
+  });
+
   group('spans give one day and say so', () {
     for (final question in [
       'this week',

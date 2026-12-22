@@ -58,6 +58,12 @@ final class DateNeedsClarification extends DateReading {
 /// words. A question with no date words means today. Anything that looks like
 /// a date but cannot be read is not guessed: the farmer is asked.
 ///
+/// An English message often says what has happened before it asks about a day:
+/// "I sprayed three weeks ago, will it rain tomorrow?". The past time is then
+/// background, and so is "now" beside another day. When the message asks about
+/// both ("did it rain yesterday, and will it rain tomorrow?") or joins them
+/// ("now or tomorrow"), the farmer is asked.
+///
 /// The Sinhala and Tamil words are drafts and need a native speaker's review.
 class TurnDateReader {
   TurnDateReader({DateTime Function()? clock, this.horizonDays})
@@ -95,6 +101,7 @@ class TurnDateReader {
     final scan = _Scan(_normalise(question));
     final hits = <_Hit>[];
 
+    _pastTimes(scan);
     _isoDates(scan, hits, start);
     _slashDates(scan, hits, start);
     _namedDates(scan, hits, start);
@@ -104,9 +111,54 @@ class TurnDateReader {
     _unreadable(scan);
 
     if (scan.problem != null) return DateNeedsClarification(scan.problem!);
-    if (hits.isEmpty) {
+    if (hits.isEmpty && scan.past.isEmpty) {
       return DateRead(_format(start), source: DateSource.today);
     }
+    final days = _daysAskedAbout(scan, hits, start);
+    if (days == null) {
+      return const DateNeedsClarification(DateProblem.ambiguous);
+    }
+    if (days.isEmpty && scan.past.isNotEmpty) {
+      return DateNeedsClarification(scan.past.first.problem);
+    }
+    return _choose(days.isEmpty ? hits : days, start);
+  }
+
+  /// The [hits] without the background: past times, and "now" beside another
+  /// day. Null when the message asks about the background too.
+  List<_Hit>? _daysAskedAbout(_Scan scan, List<_Hit> hits, DateTime start) {
+    final live = hits.where((hit) => !hit.date.isBefore(start)).toList();
+    if (live.isEmpty) return live;
+    final past = [
+      for (final time in scan.past) (start: time.start, end: time.end),
+      for (final hit in hits)
+        if (hit.date.isBefore(start)) (start: hit.start, end: hit.end),
+    ];
+    bool asked(({int start, int end}) time) =>
+        scan.isAsked(time.start) ||
+        live.any(
+          (hit) => scan.areJoined(time, (start: hit.start, end: hit.end)),
+        );
+    if (past.any(asked)) return null;
+
+    final others = live.where((hit) => !hit.now && !hit.span).toList();
+    if (others.isEmpty || others.length == live.length) return live;
+    final now = live.where((hit) => hit.now);
+    final nowIsAsked = now.any(
+      (hit) =>
+          scan.isAsked(hit.start) ||
+          others.any(
+            (other) => scan.areJoined(
+              (start: hit.start, end: hit.end),
+              (start: other.start, end: other.end),
+            ),
+          ),
+    );
+    // Kept, so that two different days are still seen as two.
+    return nowIsAsked ? live : others;
+  }
+
+  DateReading _choose(List<_Hit> hits, DateTime start) {
     // A concrete day beats a loose span such as "this week".
     final concrete = hits.where((hit) => !hit.span).toList();
     final used = concrete.isEmpty ? hits : concrete;
@@ -137,6 +189,43 @@ class TurnDateReader {
     return DateRead(_format(date), source: source, onlyOneDayCovered: onlyOne);
   }
 
+  /// English times gone by. Alone they are a problem; beside a day to come
+  /// they are background.
+  void _pastTimes(_Scan scan) {
+    void past(RegExp pattern, DateProblem problem) {
+      scan.consume(pattern, (m) {
+        scan.past.add((start: m.start, end: m.end, problem: problem));
+        return true;
+      });
+    }
+
+    past(
+      RegExp(
+        r'(?<![\p{L}\p{N}])(?:(?:about|around|a|an|few|couple|of|some|several'
+        r'|half|\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+)*'
+        r'(?:(?:hour|day|week|month|season|year)s?|long)\s+ago(?![\p{L}\p{N}])',
+        unicode: true,
+      ),
+      DateProblem.unreadable,
+    );
+    past(
+      RegExp(
+        r'(?<![\p{L}\p{N}])last\s+(?:week|month|year|season)'
+        r'(?![\p{L}\p{N}])',
+        unicode: true,
+      ),
+      DateProblem.unreadable,
+    );
+    past(
+      RegExp(
+        r'(?<![\p{L}\p{N}])(?:yesterday|last\s+(?:night|monday|tuesday'
+        r'|wednesday|thursday|friday|saturday|sunday))(?![\p{L}\p{N}])',
+        unicode: true,
+      ),
+      DateProblem.past,
+    );
+  }
+
   // -- explicit dates ------------------------------------------------------
 
   void _isoDates(_Scan scan, List<_Hit> hits, DateTime start) {
@@ -149,7 +238,7 @@ class TurnDateReader {
       if (date == null) {
         scan.fail(DateProblem.unreadable);
       } else {
-        hits.add(_Hit(date));
+        hits.add(_Hit(date, m));
       }
       return true;
     });
@@ -178,7 +267,7 @@ class TurnDateReader {
         if (date == null) {
           scan.fail(DateProblem.unreadable);
         } else {
-          hits.add(_Hit(date));
+          hits.add(_Hit(date, m));
         }
         return true;
       },
@@ -195,7 +284,7 @@ class TurnDateReader {
         unicode: true,
       ),
       (m) {
-        _named(scan, hits, start, m.group(1)!, m.group(2)!, m.group(3));
+        _named(scan, hits, start, m, m.group(1)!, m.group(2)!, m.group(3));
         return true;
       },
     );
@@ -207,7 +296,7 @@ class TurnDateReader {
         unicode: true,
       ),
       (m) {
-        _named(scan, hits, start, m.group(2)!, m.group(1)!, m.group(3));
+        _named(scan, hits, start, m, m.group(2)!, m.group(1)!, m.group(3));
         return true;
       },
     );
@@ -217,6 +306,7 @@ class TurnDateReader {
     _Scan scan,
     List<_Hit> hits,
     DateTime start,
+    Match m,
     String day,
     String month,
     String? year,
@@ -230,7 +320,7 @@ class TurnDateReader {
     if (date == null) {
       scan.fail(DateProblem.unreadable);
     } else {
-      hits.add(_Hit(date));
+      hits.add(_Hit(date, m));
     }
   }
 
@@ -265,23 +355,29 @@ class TurnDateReader {
     // Longest phrases first, so "day after tomorrow" is not read as
     // "tomorrow".
     for (final entry in _relative) {
-      scan.consumeWords(entry.words, (_) {
-        hits.add(_Hit(start.add(Duration(days: entry.days))));
+      scan.consumeWords(entry.words, (m) {
+        hits.add(
+          _Hit(
+            start.add(Duration(days: entry.days)),
+            m,
+            now: m[0] == 'now' || m[0] == 'right now',
+          ),
+        );
       });
     }
   }
 
   void _weekdays(_Scan scan, List<_Hit> hits, DateTime start) {
     for (final entry in _weekdayWords.entries) {
-      scan.consumeWords(entry.value, (_) {
+      scan.consumeWords(entry.value, (m) {
         final ahead = (entry.key - start.weekday) % 7;
-        hits.add(_Hit(start.add(Duration(days: ahead))));
+        hits.add(_Hit(start.add(Duration(days: ahead)), m));
       });
     }
   }
 
   void _spans(_Scan scan, List<_Hit> hits, DateTime start) {
-    scan.consumeWords(_spanWords, (_) => hits.add(_Hit(start, span: true)));
+    scan.consumeWords(_spanWords, (m) => hits.add(_Hit(start, m, span: true)));
   }
 
   void _unreadable(_Scan scan) {
@@ -322,9 +418,18 @@ class TurnDateReader {
 }
 
 class _Hit {
-  _Hit(this.date, {this.span = false});
+  _Hit(this.date, Match match, {this.span = false, this.now = false})
+    : start = match.start,
+      end = match.end;
 
   final DateTime date;
+
+  /// Where the words are in the question.
+  final int start;
+  final int end;
+
+  /// The English "now", which often only sets the scene.
+  final bool now;
 
   /// A loose span such as "this week".
   final bool span;
@@ -333,10 +438,45 @@ class _Hit {
 /// The question text, with what has been read blanked out so that no part is
 /// read twice.
 class _Scan {
-  _Scan(this.text);
+  _Scan(this.text) : _question = text;
 
+  /// Blanking keeps the length, so offsets into [text] and the question agree.
   String text;
+  final String _question;
   DateProblem? problem;
+
+  /// English times gone by, with the problem each is when nothing else is
+  /// said about a day.
+  final past = <({int start, int end, DateProblem problem})>[];
+
+  /// Whether the words before [index] in its clause already ask something, so
+  /// that the time there is part of the question: "did it rain yesterday".
+  bool isAsked(int index) {
+    final before = _question.substring(0, index);
+    final cut = before.lastIndexOf(_clauseStart);
+    return _asking.hasMatch(cut < 0 ? before : before.substring(cut));
+  }
+
+  /// Whether only "or", "and" or the like stands between two times.
+  bool areJoined(({int start, int end}) a, ({int start, int end}) b) {
+    final (first, second) = a.start < b.start ? (a, b) : (b, a);
+    return first.end <= second.start &&
+        _joiner.hasMatch(_question.substring(first.end, second.start));
+  }
+
+  static final _clauseStart = RegExp(
+    r'[.,;:?!]|(?<![\p{L}])(?:and|but|so|then|because)(?![\p{L}])',
+    unicode: true,
+  );
+  static final _asking = RegExp(
+    r'(?<![\p{L}])(?:(?:did|was|were|is|are|will|does|has|can|could|should'
+    r'|shall|may)\s+(?:it|i|we|they|there|the|that|my)|how|what|when)'
+    r'(?![\p{L}])',
+    unicode: true,
+  );
+  static final _joiner = RegExp(
+    r'^[\s,]*(?:or|and|vs|versus|to|/|-)(?:\s+the)?\s*$',
+  );
 
   void fail(DateProblem next) {
     // A date that has gone is the more useful thing to tell the farmer.
@@ -473,20 +613,12 @@ const _spanWords = <String>[
   'இந்த வாரம்',
 ];
 
-const _pastWords = <String>[
-  'yesterday',
-  'last night',
-  'ඊයේ',
-  'நேற்று',
-  'நேற்றிரவு',
-];
+const _pastWords = <String>['ඊයේ', 'நேற்று', 'நேற்றிரவு'];
 
 /// Words about time that are not a day the forecast can be asked for.
 const _unreadableWords = <String>[
   'next week',
-  'last week',
   'next month',
-  'last month',
   'this month',
   'weekend',
   'this weekend',

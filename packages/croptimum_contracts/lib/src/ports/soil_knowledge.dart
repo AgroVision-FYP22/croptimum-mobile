@@ -14,6 +14,10 @@ abstract interface class SoilKnowledge {
   /// lowercase, spaces collapsed). Empty when none does.
   Future<List<SoilCrop>> resolveCrop(String name);
 
+  /// Every name and alias of every crop, normalised as for [resolveCrop], in
+  /// name order. A name shared by two crops appears once for each.
+  Future<List<SoilCropName>> cropNames();
+
   /// The fertilizer schedules published for a crop, in pack order.
   Future<List<FertilizerSchedule>> schedules(String cropId);
 
@@ -60,6 +64,9 @@ final class SoilSource {
   final DateTime? snapshotDate;
   final String sha256;
 }
+
+/// A name or alias the soil pack knows a crop by.
+typedef SoilCropName = ({String name, String cropId});
 
 /// A crop the soil pack knows.
 final class SoilCrop {

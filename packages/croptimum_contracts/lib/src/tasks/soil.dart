@@ -1,7 +1,7 @@
 import '../agents/operation_spec.dart';
 
-/// Value types of the soil operations' inputs. `Crop`, `Location` and
-/// `Question` are the turn's own slots; the others wait for typed turn slots.
+/// Value types of the soil operations' inputs. Each has a turn slot, filled from
+/// the farmer's message by the app's readers (ADR 0010).
 const cropValueType = ValueType('Crop');
 const areaValueType = ValueType('Area');
 const fertilizerConditionsValueType = ValueType('FertilizerConditions');
