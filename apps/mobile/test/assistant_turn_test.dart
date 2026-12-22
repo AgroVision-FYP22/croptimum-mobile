@@ -47,6 +47,7 @@ void main() {
     PestVisionResult? vision,
     Duration turnTimeout = const Duration(minutes: 2),
     bool trained = false,
+    bool soil = false,
   }) async {
     final fakeHttp = http ?? FakeWeatherHttp();
     final now = DateTime.now;
@@ -59,6 +60,8 @@ void main() {
         FakeVision(vision ?? confidentVision),
         FakeKnowledge(cutwormEvidence),
       ),
+      soilKnowledge: soil ? _SoilGuide() : null,
+      soilMap: soil ? _SoilMap() : null,
     );
     store = await openWorkflowStore(path: path, registrations: registrations);
     final errors = <Object>[];
@@ -179,22 +182,23 @@ void main() {
   });
 
   group('planning with the trained adapter\'s format', () {
-    // The fake counts a character as a token, and the limit is 16.
-    SlmInference replying(String topics, [List<SlmRequest>? planning]) =>
-        scriptedModel((request) {
+    // Not `scriptedModel`: it counts a character as a token, so two operation
+    // names would not fit the Planner's limit.
+    SlmInference replying(String choices, [List<SlmRequest>? planning]) =>
+        _Replying((request) {
           if (request.role == SlmRole.planner) planning?.add(request);
           return switch (request.role) {
-            SlmRole.planner => topics,
+            SlmRole.planner => choices,
             SlmRole.synthesizer =>
               (jsonDecode(request.input) as Map)['checkedFindings'] as String,
             SlmRole.judge => 'PASS',
           };
         });
 
-    test('one call plans the served topic and names the other', () async {
+    test('one call plans the served operation and names the other', () async {
       final planning = <SlmRequest>[];
       final r = await rig(
-        model: replying('weather and soil', planning),
+        model: replying('weather and soilguidance', planning),
         phone: FakePhone(kandy),
         trained: true,
       );
@@ -211,13 +215,50 @@ void main() {
       expect(answer.text, contains('Forecast rain for $tomorrow'));
       expect(
         answer.notice,
-        'This app cannot answer about this yet: soil and fertilizer.',
+        'This app cannot answer about this yet: compost and soil care.',
       );
       expect(
         planning.single.input,
         'MESSAGE:\nWill it rain tomorrow? And how do I make compost?\n'
         'Topics:',
       );
+    });
+
+    test('two operations of the soil agent both run', () async {
+      final r = await rig(
+        model: replying('soilguidance and soilprofile'),
+        phone: FakePhone(kandy),
+        trained: true,
+        soil: true,
+      );
+      final answer = await r.service.ask(
+        const AssistantRequest(question: 'What soil is here? And compost?'),
+      );
+      expect(answer.status, AssistantStatus.answered, reason: _why(answer));
+      expect(
+        {for (final task in answer.tasks) task.operation: task.state},
+        {
+          'soil.profile': TaskState.succeeded,
+          'soil.guidance': TaskState.succeeded,
+        },
+      );
+      expect(answer.notice, isNull);
+    });
+
+    test('a missing photo or crop is asked for', () async {
+      for (final (output, slot) in [
+        ('pest', 'photo'),
+        ('soilfertilizer', 'crop'),
+      ]) {
+        final r = await rig(model: replying(output), trained: true, soil: true);
+        final answer = await r.service.ask(
+          const AssistantRequest(question: 'help me'),
+        );
+        expect(answer.status, AssistantStatus.needsInput, reason: output);
+        expect(answer.missingSlot, slot, reason: output);
+        await store.close();
+        File(path).deleteSync();
+      }
     });
 
     test('a fully served question is answered without a notice', () async {
@@ -233,16 +274,22 @@ void main() {
       expect(answer.notice, isNull);
     });
 
-    test('the uncovered topic is named when an input is missing too', () async {
-      final r = await rig(model: replying('weather and soil'), trained: true);
-      final answer = await r.service.ask(
-        const AssistantRequest(question: 'rain tomorrow, and compost'),
-      );
-      expect(answer.status, AssistantStatus.needsInput);
-      expect(answer.missingSlot, 'location');
-      expect(answer.notice, startsWith('Where is the field?'));
-      expect(answer.notice, endsWith('yet: soil and fertilizer.'));
-    });
+    test(
+      'the uncovered operation is named when an input is missing too',
+      () async {
+        final r = await rig(
+          model: replying('weather and soilguidance'),
+          trained: true,
+        );
+        final answer = await r.service.ask(
+          const AssistantRequest(question: 'rain tomorrow, and compost'),
+        );
+        expect(answer.status, AssistantStatus.needsInput);
+        expect(answer.missingSlot, 'location');
+        expect(answer.notice, startsWith('Where is the field?'));
+        expect(answer.notice, endsWith('yet: compost and soil care.'));
+      },
+    );
 
     test('a decline is final, whatever the keywords say', () async {
       for (final (output, status, notice) in [
@@ -306,11 +353,11 @@ void main() {
       }
     });
 
-    test('every trained topic has a name in every language', () {
+    test('every trained choice has a name in every language', () {
       for (final locale in ['en-LK', 'si-LK', 'ta-LK']) {
-        for (final topic in trainedPlannerTopics) {
+        for (final choice in trainedPlannerChoices) {
           expect(
-            AssistantText.notCovered([topic.name], locale),
+            AssistantText.notCovered([choice.name], locale),
             isNot(contains('{')),
           );
         }
@@ -620,3 +667,73 @@ class _Rig {
 
 String _why(AssistantAnswer a) =>
     '${a.status} notice=${a.notice} detail=${a.detail} tasks=${[for (final t in a.tasks) '${t.operation}:${t.state.name}:${t.summary}']}';
+
+class _Replying implements SlmInference {
+  _Replying(this.reply);
+
+  final String Function(SlmRequest request) reply;
+
+  @override
+  Future<SlmResult> infer(SlmRequest request) async => SlmSuccess(
+    reply(request),
+    const SlmMetrics(elapsed: Duration.zero, queue: Duration.zero),
+  );
+}
+
+final _soilSource = SoilSource(
+  sourceId: 'soil-guide',
+  title: 'Soil management',
+  publisher: 'Department of Agriculture, Sri Lanka',
+  url: 'https://example.org/soil',
+  snapshotDate: DateTime.utc(2026, 2, 3),
+  sha256: 'f' * 64,
+);
+
+PackInfo _packInfo(String id) => PackInfo(
+  packId: id,
+  packVersion: '2026.12.1',
+  kbVersion: 'kb-1',
+  reviewStatus: ReviewStatus.unreviewed,
+);
+
+class _SoilGuide implements SoilKnowledge {
+  @override
+  Future<PackInfo> packInfo() async => _packInfo('soil-knowledge');
+
+  @override
+  Future<List<SoilPassage>> search(String query, {required int limit}) async =>
+      [
+        SoilPassage(
+          passageId: 1,
+          heading: 'Soil > Organic matter',
+          body: 'Adding compost improves soil structure.',
+          sha256: '1' * 64,
+          source: _soilSource,
+        ),
+      ];
+
+  @override
+  Future<List<SoilCrop>> resolveCrop(String name) async => const [];
+
+  @override
+  Future<List<FertilizerSchedule>> schedules(String cropId) async => const [];
+
+  @override
+  Future<List<LimeRate>> limeRates() async => const [];
+}
+
+class _SoilMap implements SoilMap {
+  @override
+  Future<PackInfo> packInfo() async => _packInfo('soil-map');
+
+  @override
+  Future<SoilCell?> cellAt(GeoLocation location) async => SoilCell(
+    cellId: 1,
+    zone: null,
+    values: const {
+      SoilProperty.ph: [480, 495, 500, 510, 520],
+    },
+    source: _soilSource,
+    zoneSource: _soilSource,
+  );
+}

@@ -41,26 +41,51 @@ void main() {
     expect(operation('How do I make compost?'), 'soil.guidance');
   });
 
-  test('the trained topics are exactly those of the adapter', () {
-    // Fixed by the training data. A changed word needs a new adapter.
+  test('the trained choices are exactly those the adapter was measured with', () {
+    // A changed word, name or position needs a new measurement or adapter.
     expect(
-      [for (final t in trainedPlannerTopics) '${t.name}: ${t.description}'],
       [
-        'weather: rain, heat, wind, seasons, and what to do on the farm given '
-            'the weather',
-        'pest: insects, worms, mites, snails and rats that damage plants or '
-            'stored crops',
-        'disease: spots, rot, wilting, mould or virus on plants, and fungicide',
-        'soil: fertilizer, compost, soil tests, soil type and signs of missing '
-            'nutrients',
-        'price: market prices and selling',
-        'support: subsidies, loans, insurance and government offices',
-        'growing: watering, varieties, planting, harvesting and storage',
+        for (final choice in trainedPlannerChoices)
+          (
+            '${choice.name}: ${choice.description}',
+            choice.operations.map((operation) => operation.id.value).join(),
+          ),
+      ],
+      [
+        (
+          'weather: rain, heat, wind, seasons, and what to do on the farm '
+              'given the weather',
+          'weather.forecast',
+        ),
+        (
+          'pest: insects, worms, mites, snails and rats that damage plants or '
+              'stored crops',
+          'pest.identify',
+        ),
+        (
+          'disease: spots, rot, wilting, mould or virus on plants, and '
+              'fungicide',
+          '',
+        ),
+        (
+          'soilfertilizer: which fertilizer to use, how much, and when to '
+              'apply it',
+          'soil.fertilizer',
+        ),
+        ('soilprofile: the soil type of a place or area', 'soil.profile'),
+        (
+          'soiltest: how to take a soil test and what its results mean',
+          'soil.test',
+        ),
+        (
+          'soilguidance: compost, soil care, acidity and signs of missing '
+              'nutrients',
+          'soil.guidance',
+        ),
+        ('price: market prices and selling', ''),
+        ('support: subsidies, loans, insurance and government offices', ''),
+        ('growing: watering, varieties, planting, harvesting and storage', ''),
       ],
     );
-    for (final topic in trainedPlannerTopics) {
-      final today = plannerTopics.singleWhere((t) => t.name == topic.name);
-      expect(topic.operations, today.operations, reason: topic.name);
-    }
   });
 }

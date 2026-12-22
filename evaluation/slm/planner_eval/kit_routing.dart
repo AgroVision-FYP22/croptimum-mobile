@@ -169,20 +169,31 @@ Future<List<String>> _operations(
     deadline: DateTime.now().add(const Duration(minutes: 5)),
     cancellation: Completer<void>().future,
   );
+  // Chosen by the model but left out of the plan. They still count for the
+  // worker, which is what is scored.
+  final leftOut = <String>[];
   try {
     final proposal = await switch (planner) {
       'graph' => LocalSlmPlanner(inference: inference),
-      'trained' => TrainedTopicSlmPlanner(
+      'trained' => TrainedOperationSlmPlanner(
         inference: inference,
-        topics: trainedPlannerTopics,
+        choices: trainedPlannerChoices,
+        onUnserved: (choices) => leftOut.addAll([
+          for (final choice in choices)
+            for (final operation in choice.operations)
+              '${operation.id.value} (not planned)',
+        ]),
       ),
       _ => TopicSlmPlanner(inference: inference, topics: plannerTopics),
     }.propose(request);
     // The older planner asks for a photo instead of naming the operation.
     if (proposal.clarificationSlot == 'photo') return ['pest.identify'];
-    return [for (final task in proposal.tasks) task.operationId.value];
+    return [
+      for (final task in proposal.tasks) task.operationId.value,
+      ...leftOut,
+    ];
   } on PlannerException catch (error) {
-    if (error.code == PlannerFailureCode.unsupportedRequest) return const [];
+    if (error.code == PlannerFailureCode.unsupportedRequest) return leftOut;
     return ['failed.${error.code.name}'];
   }
 }

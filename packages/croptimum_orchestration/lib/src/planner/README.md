@@ -2,7 +2,7 @@
 
 The Assistant uses `TopicSlmPlanner`. The model names one topic from a fixed list, and code derives the operations, bindings, dependencies and any missing input ([ADR 0009](../../../../../docs/decisions/0009-topic-planner.md)). Topics and their examples come from `plannerTopics` in `croptimum_agents`.
 
-`TrainedTopicSlmPlanner` is the same idea in the exact format of the Planner's LoRA adapter: no examples, and `none`, one or two topics from `trainedPlannerTopics`. It is off by default and needs that adapter. Its prompt must not be edited without training again; the ADR has the switch and the remaining native work.
+`TrainedOperationSlmPlanner` uses the exact format of the Planner's LoRA adapter: no examples, and `none`, one or two choices from `trainedPlannerChoices`. The model decides the operations; code still decides inputs, dependencies and clarification. It is off by default and needs that adapter. Its prompt must not be edited without training again; the ADR has the switch and the remaining native work.
 
 `LocalSlmPlanner` asks the model for the whole task graph. The simulator and the cache probes still use it, and the rest of this page describes it.
 

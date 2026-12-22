@@ -40,7 +40,7 @@ class AssistantText {
   static String notUnderstood(String locale) =>
       _render(languageOf(locale).language, 'not_understood');
 
-  /// Says which topics of the question the app has no agent for.
+  /// Says which parts of the question this turn cannot answer.
   static String notCovered(Iterable<String> topics, String locale) {
     final language = languageOf(locale).language;
     return _render(language, 'not_covered').replaceAll(
@@ -87,7 +87,10 @@ class AssistantText {
       'topic_weather': 'the weather',
       'topic_pest': 'pests',
       'topic_disease': 'plant diseases',
-      'topic_soil': 'soil and fertilizer',
+      'topic_soilfertilizer': 'fertilizer amounts',
+      'topic_soilprofile': 'the soil type of a place',
+      'topic_soiltest': 'soil tests',
+      'topic_soilguidance': 'compost and soil care',
       'topic_price': 'market prices',
       'topic_support': 'subsidies, loans and insurance',
       'topic_growing': 'watering, varieties, planting and harvesting',
@@ -115,7 +118,10 @@ class AssistantText {
       'topic_weather': 'කාලගුණය',
       'topic_pest': 'පළිබෝධ',
       'topic_disease': 'ශාක රෝග',
-      'topic_soil': 'පස සහ පොහොර',
+      'topic_soilfertilizer': 'පොහොර ප්‍රමාණ',
+      'topic_soilprofile': 'ප්‍රදේශයක පස් වර්ගය',
+      'topic_soiltest': 'පස් පරීක්ෂණ',
+      'topic_soilguidance': 'කොම්පෝස්ට් සහ පස රැකගැනීම',
       'topic_price': 'වෙළඳපොළ මිල',
       'topic_support': 'සහනාධාර, ණය සහ රක්ෂණ',
       'topic_growing': 'ජලය දැමීම, ප්‍රභේද, වගා කිරීම සහ අස්වැන්න',
@@ -145,7 +151,10 @@ class AssistantText {
       'topic_weather': 'வானிலை',
       'topic_pest': 'பூச்சிகள்',
       'topic_disease': 'தாவர நோய்கள்',
-      'topic_soil': 'மண் மற்றும் உரம்',
+      'topic_soilfertilizer': 'உர அளவுகள்',
+      'topic_soilprofile': 'ஒரு இடத்தின் மண் வகை',
+      'topic_soiltest': 'மண் பரிசோதனை',
+      'topic_soilguidance': 'கம்போஸ்ட் மற்றும் மண் பராமரிப்பு',
       'topic_price': 'சந்தை விலை',
       'topic_support': 'மானியம், கடன் மற்றும் காப்பீடு',
       'topic_growing': 'நீர்ப்பாசனம், ரகங்கள், நடவு மற்றும் அறுவடை',

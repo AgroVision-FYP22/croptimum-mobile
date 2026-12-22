@@ -91,31 +91,55 @@ final plannerTopics = List<PlannerTopic>.unmodifiable([
   ),
 ]);
 
-/// The topics the Planner's LoRA adapter was trained on, for
-/// `TrainedTopicSlmPlanner`. Names, descriptions and order are fixed by the
-/// training data. The operations are those of [plannerTopics].
-final trainedPlannerTopics = List<PlannerTopic>.unmodifiable([
-  for (final MapEntry(key: name, value: description) in const {
-    'weather':
-        'rain, heat, wind, seasons, and what to do on the farm given the '
-        'weather',
-    'pest':
-        'insects, worms, mites, snails and rats that damage plants or '
-        'stored crops',
-    'disease': 'spots, rot, wilting, mould or virus on plants, and fungicide',
-    'soil':
-        'fertilizer, compost, soil tests, soil type and signs of missing '
-        'nutrients',
-    'price': 'market prices and selling',
-    'support': 'subsidies, loans, insurance and government offices',
-    'growing': 'watering, varieties, planting, harvesting and storage',
-  }.entries)
+/// What the Planner's LoRA adapter may choose, for `TrainedOperationSlmPlanner`:
+/// one operation each, or a subject the app has no operation for.
+///
+/// The names, descriptions and order are those the adapter was trained or
+/// measured with, and the list is the same in every turn. An operation the turn
+/// cannot run stays in it; code leaves that out of the plan.
+final trainedPlannerChoices = List<PlannerTopic>.unmodifiable([
+  for (final (name, operation, description) in const [
+    (
+      'weather',
+      weatherForecastOperation,
+      'rain, heat, wind, seasons, and what to do on the farm given the '
+          'weather',
+    ),
+    (
+      'pest',
+      pestIdentifyOperation,
+      'insects, worms, mites, snails and rats that damage plants or '
+          'stored crops',
+    ),
+    (
+      'disease',
+      null,
+      'spots, rot, wilting, mould or virus on plants, and fungicide',
+    ),
+    (
+      'soilfertilizer',
+      soilFertilizerOperation,
+      'which fertilizer to use, how much, and when to apply it',
+    ),
+    ('soilprofile', soilProfileOperation, 'the soil type of a place or area'),
+    (
+      'soiltest',
+      soilTestOperation,
+      'how to take a soil test and what its results mean',
+    ),
+    (
+      'soilguidance',
+      soilGuidanceOperation,
+      'compost, soil care, acidity and signs of missing nutrients',
+    ),
+    ('price', null, 'market prices and selling'),
+    ('support', null, 'subsidies, loans, insurance and government offices'),
+    ('growing', null, 'watering, varieties, planting, harvesting and storage'),
+  ])
     PlannerTopic(
       name: name,
       description: description,
       examples: const [],
-      operations: plannerTopics
-          .singleWhere((topic) => topic.name == name)
-          .operations,
+      operations: [if (operation != null) TopicOperation(operation)],
     ),
 ]);

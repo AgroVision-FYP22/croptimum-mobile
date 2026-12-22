@@ -1,23 +1,31 @@
 part of 'planner.dart';
 
-/// Asks for zero, one or two topics in the exact format the Planner's LoRA
-/// adapter was trained on. Code builds the plan, as in [TopicSlmPlanner].
+/// Asks the model for zero, one or two operations, in the exact format the
+/// Planner's LoRA adapter was trained on. Code binds their inputs, adds
+/// dependencies and asks for what is missing.
+///
+/// Each of [choices] stands for one operation, or for a subject the app has no
+/// operation for. The prompt calls them "topics" because the adapter was
+/// trained on that word.
 ///
 /// Use it only with that adapter: the bare model answers this prompt badly.
 /// The prompt, grammar and parsing copy the adapter's training code character
 /// for character. Changing any of them means training again.
-class TrainedTopicSlmPlanner implements Planner {
-  TrainedTopicSlmPlanner({
+class TrainedOperationSlmPlanner implements Planner {
+  TrainedOperationSlmPlanner({
     required this.inference,
-    required List<PlannerTopic> topics,
+    required List<PlannerTopic> choices,
     this.onUnserved,
     this.onMetrics,
-  }) : topics = List.unmodifiable(topics) {
-    final names = {for (final topic in topics) topic.name};
-    if (topics.isEmpty ||
-        names.length != topics.length ||
-        names.contains(_none)) {
-      throw ArgumentError('Planner topics must be present and unique.');
+  }) : choices = List.unmodifiable(choices) {
+    final names = {for (final choice in choices) choice.name};
+    if (choices.isEmpty ||
+        names.length != choices.length ||
+        names.contains(_none) ||
+        choices.any((choice) => choice.operations.length > 1)) {
+      throw ArgumentError(
+        'Planner choices must be present and unique, with one operation each.',
+      );
     }
   }
 
@@ -25,16 +33,16 @@ class TrainedTopicSlmPlanner implements Planner {
   static const _and = ' and ';
 
   final SlmInference inference;
-  final List<PlannerTopic> topics;
+  final List<PlannerTopic> choices;
 
-  /// Receives the topics the model named that the plan does not cover, when
+  /// Receives the choices the model named that the plan does not cover, when
   /// there are any. It is called before [propose] returns or declines.
-  final void Function(List<PlannerTopic> topics)? onUnserved;
+  final void Function(List<PlannerTopic> choices)? onUnserved;
   final void Function(SlmMetrics metrics)? onMetrics;
 
   late final String _instructions = [
     "Pick the topics a farmer's message asks about, using only this list:",
-    for (final topic in topics) '- ${topic.name}: ${topic.description}',
+    for (final choice in choices) '- ${choice.name}: ${choice.description}',
     'Reply with the topic name. If the message has separate questions about '
         'two topics, reply with both names joined by "and". If no topic in '
         'the list fits, reply none. Reply with nothing else.',
@@ -42,20 +50,20 @@ class TrainedTopicSlmPlanner implements Planner {
 
   late final String _grammar = [
     'root ::= ${jsonEncode(_none)}',
-    for (final topic in topics) _alternative(topic),
+    for (final choice in choices) _alternative(choice),
   ].join(' | ');
 
   String _alternative(PlannerTopic first) {
     final second = [
-      for (final topic in topics)
-        if (topic != first) jsonEncode('$_and${topic.name}'),
+      for (final choice in choices)
+        if (choice != first) jsonEncode('$_and${choice.name}'),
     ];
     final name = jsonEncode(first.name);
     return second.isEmpty ? name : '$name (${second.join(' | ')})?';
   }
 
   /// Throws [PlannerFailureCode.unsupportedRequest] when the model validly
-  /// answers `none`, or names only topics without an available operation.
+  /// answers `none`, or names only choices without an available operation.
   @override
   Future<PlannerProposal> propose(PlanningRequest request) async {
     final output = await _inferOnce(
@@ -66,7 +74,7 @@ class TrainedTopicSlmPlanner implements Planner {
         instructions: _instructions,
         fixedInstructionPrefix: _instructions,
         input: 'MESSAGE:\n${_collapse(request.question)}\nTopics:',
-        maxOutputTokens: trainedTopicPlannerMaxOutputTokens,
+        maxOutputTokens: trainedPlannerMaxOutputTokens,
         outputGrammar: _grammar,
         timeout: timeout,
         cancellation: cancellation,
@@ -74,8 +82,8 @@ class TrainedTopicSlmPlanner implements Planner {
       onMetrics,
     );
     final chosen = {
-      for (final topic in _parse(output))
-        topic: _operationFor(topic, request.question),
+      for (final choice in _parse(output))
+        choice: choice.operations.firstOrNull?.id,
     };
     final proposal = proposeOperations(
       catalog: request.catalog,
@@ -87,8 +95,8 @@ class TrainedTopicSlmPlanner implements Planner {
         task.operationId,
     };
     final unserved = [
-      for (final MapEntry(key: topic, value: operation) in chosen.entries)
-        if (!planned.contains(operation)) topic,
+      for (final MapEntry(key: choice, value: operation) in chosen.entries)
+        if (!planned.contains(operation)) choice,
     ];
     if (unserved.isNotEmpty) onUnserved?.call(unserved);
     if (proposal == null) {
@@ -103,7 +111,7 @@ class TrainedTopicSlmPlanner implements Planner {
     final names = text.split(_and);
     final chosen = [
       for (final name in names)
-        ?topics.where((topic) => topic.name == name).firstOrNull,
+        ?choices.where((choice) => choice.name == name).firstOrNull,
     ];
     if (names.length > 2 ||
         chosen.length != names.length ||

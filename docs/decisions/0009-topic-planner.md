@@ -24,12 +24,17 @@ On the phone, `llama_chat_apply_template` ignores Qwen3's `enable_thinking` opti
 
 ### Trained mode, off by default
 
-`TrainedTopicSlmPlanner` sends the exact prompt and grammar of a LoRA adapter that is being trained separately: no examples, the 7 topics of `trainedPlannerTopics` (no `other`), and an answer of `none`, one topic, or two joined by "and". Build with `--dart-define=CROPTIMUM_TRAINED_PLANNER=true` to use it. Without the adapter this prompt reached the right agents for only 9 of 84 questions, so it must stay off until the adapter is applied.
+`TrainedOperationSlmPlanner` sends the exact prompt and grammar of a LoRA adapter that was trained separately: no examples, the 10 choices of `trainedPlannerChoices` (no `other`), and an answer of `none`, one name, or two joined by "and". Build with `--dart-define=CROPTIMUM_TRAINED_PLANNER=true` to use it. Without the adapter this prompt performs badly, so it must stay off until the phone applies the adapter.
 
-- The whole message is sent once. Both topics' operations go into one plan.
-- A topic without an available operation is named to the farmer in the answer's notice, and an otherwise complete answer is shown as partial. The planner reports such topics through a callback, so `PlannerProposal` is unchanged. The notice is not stored with the turn, which the durable store records as completed.
-- `none`, or only topics without an operation, is final: the keyword rules do not overrule it. An attached photo is still identified, and a photo without words skips the model. A missing model, failure, timeout or invalid output still uses the keyword plan.
-- The prompt, topic names, descriptions and order are fixed by the training data. Changing any of them needs a new adapter.
+**The model decides the operations, two at most.** Seven choices keep the name and wording they were trained with. The trained `soil` line is replaced, in place, by four choices, one for each soil operation; the adapter was not retrained for them. Each choice is one operation or a subject the app has none for, and no cue words are used. The prompt still says "topics", because the adapter was trained on that word.
+
+**Code decides everything else:** inputs, dependencies, which operations this turn allows, and clarification. A later adapter is planned to propose input bindings too.
+
+- The whole message is sent once. Both operations go into one plan, also when one agent has both.
+- The list of choices is the same in every turn, so the prompt before the message can be cached. A choice without an operation, or whose operation this turn does not allow, is named to the farmer in the answer's notice, and an otherwise complete answer is shown as partial. The planner reports such choices through a callback, so `PlannerProposal` is unchanged. The notice is not stored with the turn, which the durable store records as completed.
+- An operation whose required input is empty, such as a photo or a crop, makes the app ask for it. `soil.test` cannot do that yet: the turn has no slot for a soil test, and a clarification must name a known slot. It is reported as not covered until the slot exists.
+- `none`, or only choices without an available operation, is final: the keyword rules do not overrule it. An attached photo is still identified, and a photo without words skips the model. A missing model, failure, timeout or invalid output still uses the keyword plan.
+- Changing the prompt, or a name, description or the order, needs a new measurement and possibly a new adapter.
 
 **Not implemented:** nothing in the native runtime loads an adapter. That code must apply the adapter to Planner calls only, because Synthesis and the Judge share the model, and must count the adapter as part of the checkpoint identity, because a cached prefix computed without it is wrong with it.
 
@@ -48,7 +53,9 @@ Qwen3-0.6B Q4_K_M, greedy, llama.cpp server on a Mac. Correct means exactly the 
 | Keyword rules only, no model | 30 | 34 |
 | One topic, then keywords when it declines (the Assistant) | 34 | 34 |
 
-Pest is the weak topic: 7 of 18. The labels have not been reviewed, and whoever wrote the prompt had seen all 84 questions, so neither half is a clean test.
+The trained mode with its adapter (`planner_general`) and the 10 choices, measured the same way, reached the right agents for 39 of 42 and 35 of 42: 74 of 84. This scores the agent of the operations the model chose. Two of the 74 chose `soil.test`, which the app cannot plan yet. Whether the chosen soil operation is the right one was not scored.
+
+Pest is the weak topic of the one-topic planner: 7 of 18. The labels have not been reviewed, and whoever wrote the prompt had seen all 84 questions, so neither half is a clean test.
 
 ## Consequences
 

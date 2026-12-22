@@ -55,8 +55,8 @@ enum AssistantStatus {
 /// Which planner made the plan.
 enum PlanSource { languageModel, keywords }
 
-/// A plan, or none when [result] is null, and the names of the topics the
-/// farmer asked about that it does not cover.
+/// A plan, or none when [result] is null, and the names of the Planner choices
+/// it does not cover.
 typedef _Planned = ({
   PlanValidationResult? result,
   PlanSource source,
@@ -401,11 +401,11 @@ class AssistantTurnService {
         (await localModel?.isInstalled() ?? true)) {
       final onMetrics = traceTurnTiming ? logPlannerTiming : null;
       final Planner planner = trainedPlanner
-          ? TrainedTopicSlmPlanner(
+          ? TrainedOperationSlmPlanner(
               inference: model,
-              topics: trainedPlannerTopics,
-              onUnserved: (topics) =>
-                  notCovered = [for (final topic in topics) topic.name],
+              choices: trainedPlannerChoices,
+              onUnserved: (choices) =>
+                  notCovered = [for (final choice in choices) choice.name],
               onMetrics: onMetrics,
             )
           : TopicSlmPlanner(

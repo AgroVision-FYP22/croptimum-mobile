@@ -66,6 +66,24 @@ final _topics = [
   PlannerTopic(name: 'price', description: 'prices', examples: ['How much?']),
 ];
 
+/// One operation each, as the trained Planner needs.
+final _choices = [
+  _topics[0],
+  _topics[1],
+  for (final (name, operation) in const [
+    ('soilplan', 'soil.plan'),
+    ('soilguide', 'soil.guide'),
+  ])
+    PlannerTopic(
+      name: name,
+      description: name,
+      examples: const [],
+      operations: [TopicOperation(OperationId(operation))],
+    ),
+  _topics[3],
+  _topics[4],
+];
+
 class _Inference implements SlmInference {
   _Inference(this.result);
   final SlmResult result;
@@ -276,11 +294,11 @@ void main() {
       final unserved = <String>[];
       PlannerProposal? plan;
       try {
-        plan = await TrainedTopicSlmPlanner(
+        plan = await TrainedOperationSlmPlanner(
           inference: _Inference(SlmSuccess(output, _metrics)),
-          topics: _topics,
-          onUnserved: (topics) =>
-              unserved.addAll([for (final topic in topics) topic.name]),
+          choices: _choices,
+          onUnserved: (choices) =>
+              unserved.addAll([for (final choice in choices) choice.name]),
         ).propose(_request(question));
       } on PlannerException catch (error) {
         if (error.code != PlannerFailureCode.unsupportedRequest) rethrow;
@@ -290,9 +308,9 @@ void main() {
 
     test('is sent exactly as the adapter was trained', () async {
       final inference = _Inference(const SlmSuccess('weather', _metrics));
-      await TrainedTopicSlmPlanner(
+      await TrainedOperationSlmPlanner(
         inference: inference,
-        topics: [_topics[0], _topics[1], _topics[4]],
+        choices: [_topics[0], _topics[1], _topics[4]],
       ).propose(
         _request('  Will it\n rain?\t"Say"\u00a0urea\u3000\x1cnow \ufeffx '),
       );
@@ -325,15 +343,15 @@ void main() {
       );
     });
 
-    test('one or two topics become one plan', () async {
+    test('one or two operations become one plan', () async {
       final one = await trained(' weather\n');
       expect(ids(one.plan!), ['weather.forecast']);
       expect(one.unserved, isEmpty);
 
-      final two = await trained('soil and weather', 'How to prepare?');
+      final two = await trained('soilplan and weather');
       expect(ids(two.plan!), ['weather.forecast', 'soil.plan']);
       expect(two.unserved, isEmpty);
-      final request = _request('How to prepare?');
+      final request = _request('Will it rain?');
       final result = PlanValidator().validate(
         ValidatePlanRequest(
           proposal: two.plan!,
@@ -346,8 +364,26 @@ void main() {
       expect(result.missingInputs, ['crop']);
     });
 
-    test('a topic without an available operation is reported', () async {
-      final partial = await trained('soil and price');
+    test('two operations of one worker are both planned', () async {
+      final both = await trained('soilplan and soilguide');
+      // soil.plan needs a forecast, so code adds its producer.
+      expect(ids(both.plan!), ['weather.forecast', 'soil.plan', 'soil.guide']);
+      expect(both.unserved, isEmpty);
+    });
+
+    test('the choice decides, not the words of the question', () async {
+      final plain = await trained('soilguide', 'How to prepare?');
+      expect(ids(plain.plan!), ['soil.guide']);
+    });
+
+    test('a missing photo is asked for, not left out', () async {
+      final photo = await trained('pest');
+      expect(ids(photo.plan!), ['pest.photo']);
+      expect(photo.unserved, isEmpty);
+    });
+
+    test('a choice without an available operation is reported', () async {
+      final partial = await trained('soilguide and price');
       expect(ids(partial.plan!), ['soil.guide']);
       expect(partial.unserved, ['price']);
 
@@ -357,7 +393,7 @@ void main() {
       expect(neither.unserved, ['missing', 'price']);
     });
 
-    test('none declines without naming a topic', () async {
+    test('none declines without naming a choice', () async {
       final none = await trained('none');
       expect(none.plan, isNull);
       expect(none.unserved, isEmpty);
@@ -371,7 +407,7 @@ void main() {
         'none and weather',
         'weather and none',
         'weather and weather',
-        'weather and pest and soil',
+        'weather and pest and price',
         'weather and',
         'weather, pest',
         'weather  and pest',
@@ -385,16 +421,19 @@ void main() {
       }
     });
 
-    test('no topic may be called none', () {
-      expect(
-        () => TrainedTopicSlmPlanner(
-          inference: _Inference(const SlmSuccess('', _metrics)),
-          topics: [
-            PlannerTopic(name: 'none', description: 'x', examples: const []),
-          ],
-        ),
-        throwsArgumentError,
-      );
+    test('no choice may be called none or have two operations', () {
+      for (final choice in [
+        PlannerTopic(name: 'none', description: 'x', examples: const []),
+        _topics[2],
+      ]) {
+        expect(
+          () => TrainedOperationSlmPlanner(
+            inference: _Inference(const SlmSuccess('', _metrics)),
+            choices: [choice],
+          ),
+          throwsArgumentError,
+        );
+      }
     });
   });
 }
