@@ -44,7 +44,7 @@ On the phone there is no language model after planning ([AGENTS.md](../../AGENTS
 ## Consequences
 
 - The Judge's existing grounding rules carry the dosage check. A dedicated dosage rule (for example, an amount must never appear without its caveat) is follow-up work.
-- `soil.fertilizer`, `soil.profile` and `soil.guidance` can be planned from today's turn slots. The `area`, `conditions` and `test` inputs need typed turn slots, which the planned question parser will fill; until then those inputs are absent and the agent says what it would need.
+- The message reader of [ADR 0010](0010-message-reader.md) fills the crop, area, conditions and soil test. An input the message does not give is absent, and the agent says what it would need.
 - Redistribution rights for the DOA text and the soil database are unconfirmed, as for the disease pack. Packs and inputs are not committed and are not shipped until the rights are confirmed.
 - Plantation crops (tea, rubber, coconut) are served as passages, not as structured schedules, until their tables are modelled.
 
@@ -59,4 +59,12 @@ Decisions taken while building, recorded here so they are not mistaken for accid
 - **Zone from the map, facts from the farmer.** A field location narrows paddy tables to the zone of its map cell; any fact the farmer states wins over the map.
 - **Packs are read, not bundled.** The app opens the packs from `<documents>/packs/soil` and `<documents>/packs/soil_map`, each checked against its manifest. Missing packs leave the agent out; a pack that fails its checks is left out and its reason logged. Delivering the packs (bundle or download) waits for the redistribution question above.
 
-Revisit when the question parser lands, or when a reviewer finds a table whose meaning the selection file cannot express.
+## Open items
+
+- **Pack delivery.** Nothing puts the packs on a phone yet; they are copied in by hand.
+- **Analyst notes.** Some crop pages hold notes written for the authors of the knowledge base, and an answer can quote one. Clean the pages or let the builder skip those sections.
+- **Definitions.** The search is weak for questions such as "what is CEC".
+- **Dosage rule.** The Judge has no rule of its own that an amount never appears without its warning.
+- **Sinhala and Tamil.** Those catalogs still hold English text.
+
+Revisit when a reviewer finds a table whose meaning the selection file cannot express.

@@ -8,7 +8,7 @@ The turn had five slots: question, location, date, crop and photo. The crop came
 
 ## Decision
 
-Readers in `apps/mobile/lib/app/turn_inputs/` fill typed slots before planning. They are Stage A of the [proposal](../plans/soil-agent/planner-parser-proposal.md). No model is involved.
+Readers in `apps/mobile/lib/app/turn_inputs/` fill typed slots before planning. No model is involved.
 
 | Slot | Reader | Reads |
 |---|---|---|
@@ -31,7 +31,7 @@ An English time gone by ("three weeks ago", "yesterday", "last month", "last Mon
 
 ### Towns, other crops and rain (23 December)
 
-The development questions of the Planner evaluation showed that a town, or a crop outside the soil pack, was asked for although the farmer had given it. The lists below were written for the whole country, not from the missed questions, and the sealed test questions were not read.
+The development questions of the Planner evaluation showed that a town, or a crop outside the soil pack, was asked for although the farmer had given it. The lists below were written for the whole country, not from the missed questions, and the test questions were not read.
 
 - **Towns** (`sri_lanka_towns.dart`): 333 towns of the 25 districts, with positions from GeoNames (CC BY 4.0, looked up once through the Open-Meteo geocoding service). A town gives its own position and its district for the fertilizer tables. "Ella, Badulla" is Ella. Two towns are asked about. A town whose position could not be confirmed is not in the list, so its farmer is still asked for a place.
 - **Other crops** (`other_crops.dart`): about 100 crops the pack does not name. The soil agent then says that its guides do not list the crop. A name with another common meaning, such as lime or rubber, counts only as "lime tree" or "rubber plantation". "Turmeric beside my paddy" now names two crops and is asked about.
@@ -40,7 +40,7 @@ The development questions of the Planner evaluation showed that a town, or a cro
 - **Prices:** "today's coconut price" beside "rain tomorrow" is not a second forecast day.
 - **Asking:** a missing crop or soil test is asked for by name, and a declined question lists what the app can answer. The Sinhala and Tamil wording is a machine draft for a native speaker to review.
 
-## Differences from the proposal
+## Deliberate limits
 
 - "No water" and "can't irrigate" give no value. They can describe today, not how the crop is grown.
 - "I irrigated yesterday" is an event and gives no value.
@@ -67,7 +67,7 @@ These counts are from 22 December, before the lists above. On the 79 scored deve
 
 - The default topic Planner has no entry for `soil.test`. The keyword plan and both trained-adapter modes ([ADR 0009](0009-topic-planner.md), [ADR 0012](0012-whole-plan-planner.md)) use the soil test.
 - The whole-plan Planner is shown the words each value was read from.
-- The keyword plan still selects every soil operation it can bind. With the crop now known, a disease question that mentions soil can get a fertilizer answer. Operation triggers (Stage B) are the fix.
+- The keyword plan still selects every soil operation it can bind. With the crop now known, a disease question that mentions soil can get a fertilizer answer. Rules that pick one operation from cue words (operation triggers) are the fix.
 - A district in the message also narrows the fertilizer table.
 - The phrase lists are English and finite. Unlisted wording is missed, and the agent asks.
 

@@ -27,7 +27,9 @@ It is the v4 training round. Whole plans right, on the 4-bit model with the gram
 | Generated questions on general subjects | 538 of 600 | 509 of 600 |
 | Results passed to another operation, planner evaluation | 15 of 17 | 11 of 17 |
 
-The table was run on a Mac with another 4-bit build of the same model. Repeated there with the exact file the phone installs, planner v1 gave the same scores: 76 of 79, 71 of 84 and 74 of 84 (keyword rules reach 64 of 84 on the kit questions). Without the adapter, the same prompt and grammar gave 5 of 79 and 3 of 84; that prompt was made for the adapter, so this shows what the adapter adds and not how well the bare model could plan with another prompt. The labels are not reviewed and the test half is still sealed. The training examples of v4 were written after reading v3's mistakes on these development questions, so the numbers show progress and are not a final evaluation.
+The table was run on a Mac with another 4-bit build of the same model. Repeated there with the exact file the phone installs, planner v1 gave the same scores: 76 of 79, 71 of 84 and 74 of 84 (keyword rules reach 64 of 84 on the kit questions). Without the adapter, the same prompt and grammar gave 5 of 79 and 3 of 84; that prompt was made for the adapter, so this shows what the adapter adds and not how well the bare model could plan with another prompt. The labels are not reviewed. The training examples of v4 were written after reading v3's mistakes on these development questions, so the numbers show progress and are not a final evaluation.
+
+The 256 test questions were run once on 23 December 2026, after the app was fixed and before people reviewed the labels, so this result is preliminary. On the 242 the app can represent, the whole plan was right for 226 (93.4%) with labelled inputs and 211 (87.2%) in the complete app; keyword rules reached 99 and the bare model 23. On a made-up operation list, 37 of the 60 questions that need one task's result in another were linked correctly. Do not tune the app on these questions; an improvement needs new ones.
 
 ## Emulator check
 
