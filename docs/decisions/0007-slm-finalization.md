@@ -15,3 +15,20 @@ Live runs with Qwen3-0.6B showed the Synthesizer dropping whole results, such as
 The comparison is strict on purpose: a wrong alarm costs only the smoother wording. It does not notice swapped numbers or a reversed meaning. Synthesis failures and a Judge ABSTAIN still abstain, as before.
 
 The size limit of a checked answer (12 claims, 1,200 characters) now applies per task in the plan. It was one limit for the whole answer, so a correct answer to a photo and soil question was refused.
+
+## Amendment, 23 December 2026: measured wording
+
+[The Synthesizer evaluation](../../evaluation/slm/synthesizer_eval/README.md) scores 50 checked texts, half of them unseen while prompts were tuned. It showed that the comparison above still let some damaged wording through: a dropped source or place warning, a leaked JSON wrapper, an invented end for a sentence cut off with `…`, and "too acidic" turned into "ideal for bean growth". The comparison is now stricter. The checked text is delivered when the wording also
+
+- drops a warning whose own words are gone, even if a similar warning remains;
+- does not repeat every source line and every list of amounts word for word, in order;
+- ends a cut-off sentence, denies more or less often, or changes a word of direction such as `below`;
+- uses a word of substance that the checked text does not hold (English only).
+
+Nothing that was refused before is accepted now. It still cannot notice two single numbers that swap places, or a level such as `low` given to another value.
+
+The answer limit rose from 256 to 512 tokens, because the longest checked answers need about 400.
+
+The prompt is unchanged. Under the stricter check its wording was kept in none of the 25 unseen examples. The best of nine other prompts was kept in 12, but really reworded only 3; the others were copies. It needs long worked examples, which leave little room in the phone's 2,048-token context, so it is not used in the app. The farmer therefore reads the checked text in almost every turn, and **no claim should be made that the model writes the answers**.
+
+A LoRA adapter for the Synthesizer has been prepared but not trained. Using one also needs a change to [ADR 0011](0011-role-lora-adapters.md), which allows adapters for the Planner and Judge only. Printing the facts by code under a short opening written by the model was measured too. The bare model's openings contained wrong statements, and the design would change the method described for the system, so it was not adopted.

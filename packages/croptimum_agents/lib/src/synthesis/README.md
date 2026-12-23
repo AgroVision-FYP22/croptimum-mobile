@@ -4,8 +4,11 @@ When an SLM host is supplied to the Assistant, `SlmFinalizer` first obtains a
 checked template draft, then asks the shared model to produce an answer from
 that draft. Its fixed instructions are eligible for the Synthesizer checkpoint.
 The generated wording is not covered by the template's structured claim
-checks. When it loses a number or a sentence, the checked draft is delivered
-instead; otherwise the semantic Judge reviews it, and quality still requires evaluation.
+checks. `lost_content.dart` compares it with the checked draft instead. When it
+loses or changes a number, warning, source, amount list or direction, or adds a
+word of substance, the checked draft is delivered; otherwise the semantic Judge
+reviews it. With the bare Qwen3-0.6B the checked draft is delivered almost every
+time: see `evaluation/slm/synthesizer_eval`.
 
 `TemplateSynthesizer` writes the answer from accepted findings using fixed templates. It uses no language model, and the same inputs always give the same text.
 

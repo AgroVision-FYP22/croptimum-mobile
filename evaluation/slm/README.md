@@ -15,3 +15,7 @@ The benchmark records first-pass format validity, operation selection, literal a
 The compact fixture decoder is an example for this smoke suite. Plug in the chosen Planner decoder once its format is finalized. The native adapter is responsible for production token counts and phase metrics. Physical Android resource measurements use the [integrated protocol](../../docs/research/evaluation.md).
 
 To evaluate the shipped Planner on labelled questions with a served model, use the [Planner evaluation](planner_eval/README.md).
+
+## Synthesizer wording
+
+[synthesizer_eval](synthesizer_eval/README.md) measures how often the Synthesizer's wording is kept, why it is refused, and how long it takes.

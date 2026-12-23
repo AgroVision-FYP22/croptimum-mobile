@@ -108,6 +108,34 @@ void main() {
     }
   });
 
+  test('delivers the checked text when the rewording adds a fact', () async {
+    final checked = FinalizationProposal(
+      decision: JudgeDecision.pass,
+      finalText: 'Your soil is below that range.\nSeedlings: 4 weeks.',
+    );
+    final model = FakeInference([
+      const SlmSuccess(
+        'Your soil is below that range. Seedlings: 4 weeks after germination.',
+        metrics,
+      ),
+    ]);
+    final result = await run(
+      SlmFinalizer(inference: model, evidenceGate: Gate(checked)),
+    );
+    expect(result.decision, JudgeDecision.pass);
+    expect(result.finalText, checked.finalText);
+    expect(model.requests, hasLength(1), reason: 'the Judge is not asked');
+  });
+
+  test('leaves room for an answer with two long findings', () async {
+    final model = FakeInference([const SlmSuccess('', metrics)]);
+    await run(SlmFinalizer(inference: model, evidenceGate: Gate(pass)));
+    expect(
+      model.requests.single.maxOutputTokens,
+      SlmFinalizer.maxSynthesisTokens,
+    );
+  });
+
   test(
     'does not let the model override the deterministic evidence gate',
     () async {
