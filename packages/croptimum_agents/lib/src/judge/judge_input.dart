@@ -14,6 +14,7 @@ class JudgeConfig {
     this.payloadViews = const [WeatherPayloadView()],
   });
 
+  /// Limits for each task in the plan, as the Synthesizer applies them.
   final int maxLength;
   final int maxClaims;
   final List<PayloadView> payloadViews;

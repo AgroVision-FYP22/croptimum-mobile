@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'catalog_en.dart';
@@ -24,6 +26,8 @@ class TemplateSynthesizer {
        };
 
   final FreshnessPolicy policy;
+
+  /// Limits for each task in the plan. The Judge applies the same ones.
   final int maxLength;
   final int maxClaims;
   final Map<ValueType, FindingRenderer> _byType;
@@ -51,7 +55,8 @@ class TemplateSynthesizer {
       ];
     }
     // Drop optional lines, last first, until the answer fits.
-    while (_tooLong(fragments, catalog)) {
+    final room = max(1, snapshot.tasks.length);
+    while (_tooLong(fragments, catalog, room)) {
       final index = fragments.lastIndexWhere((f) => f.optional);
       if (index < 0) break;
       fragments = [...fragments]..removeAt(index);
@@ -132,12 +137,12 @@ class TemplateSynthesizer {
     args: {'task': taskId},
   );
 
-  bool _tooLong(List<Fragment> fragments, MessageCatalog catalog) {
+  bool _tooLong(List<Fragment> fragments, MessageCatalog catalog, int room) {
     var length = 0;
     for (final fragment in fragments) {
       length += catalog.render(fragment.key, fragment.args).length + 1;
     }
-    return length - 1 > maxLength || fragments.length > maxClaims;
+    return length - 1 > maxLength * room || fragments.length > maxClaims * room;
   }
 
   Draft _write(

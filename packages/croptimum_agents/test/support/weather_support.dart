@@ -96,11 +96,12 @@ TaskInvocation weatherRequest({
   Future<void>? cancellation,
   Map<String, TypedValue>? inputs,
   String operation = 'weather.forecast',
+  String taskId = 't1',
 }) => TaskInvocation(
   correlation: TaskCorrelation(
     turnId: 'turn-1',
     revision: 1,
-    taskId: 't1',
+    taskId: taskId,
     invocationId: 'invocation-1',
     requestId: 'request-1',
     attempt: 1,

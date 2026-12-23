@@ -1,5 +1,6 @@
 import 'package:croptimum_contracts/croptimum_contracts.dart' show GeoLocation;
 
+import 'named_places.dart';
 import 'sri_lanka_places.dart';
 
 /// The area a forecast may be asked for. A point outside it is not used, so
@@ -52,15 +53,24 @@ sealed class LocationReading {
 }
 
 final class LocationFound extends LocationReading {
-  const LocationFound(this.location, this.source, {this.placeName});
+  const LocationFound(
+    this.location,
+    this.source, {
+    this.placeName,
+    this.placeWords,
+  });
 
   final GeoLocation location;
   final LocationSource source;
 
-  /// The district named in the question, when [source] is `questionPlace`.
+  /// The district or town named in the question, when [source] is
+  /// `questionPlace`.
   final String? placeName;
 
-  /// The position stands for a whole district, not for the field.
+  /// That place as the farmer wrote it, when it is in Latin letters.
+  final String? placeWords;
+
+  /// The position stands for a whole district or town, not for the field.
   bool get isApproximate => source == LocationSource.questionPlace;
 }
 
@@ -109,7 +119,7 @@ abstract interface class PhoneLocationSource {
 
 /// Finds the place a question is about, trying in this order:
 ///
-///  1. a district named in the question;
+///  1. a district or town named in the question;
 ///  2. the saved field's position;
 ///  3. the phone's last known position;
 ///  4. nothing, so the farmer is asked.
@@ -119,14 +129,12 @@ class TurnLocationResolver {
   TurnLocationResolver({
     this.phone,
     this.bounds = LocationBounds.sriLanka,
-    this.places = sriLankaDistrictPlaces,
     this.maxPhoneFixAge = const Duration(hours: 24),
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final PhoneLocationSource? phone;
   final LocationBounds bounds;
-  final List<DistrictPlace> places;
 
   /// An older phone position is not used: the farmer may have moved.
   final Duration maxPhoneFixAge;
@@ -140,14 +148,7 @@ class TurnLocationResolver {
     if (named.length > 1) {
       return const LocationMissing(LocationProblem.ambiguousPlace);
     }
-    if (named.length == 1) {
-      final place = named.single;
-      return LocationFound(
-        place.location,
-        LocationSource.questionPlace,
-        placeName: place.id,
-      );
-    }
+    if (named.length == 1) return named.values.single;
 
     var rejected = false;
     final saved = profile?.location;
@@ -172,27 +173,37 @@ class TurnLocationResolver {
     );
   }
 
-  List<DistrictPlace> _namedPlaces(String question) {
-    final text = question.toLowerCase().replaceAll(RegExp('[​‌‍﻿]'), '');
-    final found = <DistrictPlace>[];
-    for (final place in places) {
-      if (_mentions(text, place)) found.add(place);
+  /// The distinct places the question names, by district and position.
+  Map<String, LocationFound> _namedPlaces(String question) {
+    final found = <String, LocationFound>{};
+    for (final place in namedPlacesIn(question)) {
+      found.putIfAbsent(
+        place.id,
+        () => LocationFound(
+          place.location,
+          LocationSource.questionPlace,
+          placeName: place.id,
+          placeWords: place.span.text,
+        ),
+      );
+    }
+    final text = _clean(question);
+    for (final place in sriLankaDistrictPlaces) {
+      if (found.containsKey(place.id) || !_mentions(text, place)) continue;
+      found[place.id] = LocationFound(
+        place.location,
+        LocationSource.questionPlace,
+        placeName: place.id,
+      );
     }
     return found;
   }
 
-  bool _mentions(String text, DistrictPlace place) {
-    for (final name in place.english) {
-      if (_wholeWord(name).hasMatch(text)) return true;
-    }
-    for (final name in place.sinhala) {
-      if (_matchesInflected(text, _clean(name))) return true;
-    }
-    for (final name in place.tamil) {
-      if (_matchesInflected(text, _tamilStem(_clean(name)))) return true;
-    }
-    return false;
-  }
+  bool _mentions(String text, DistrictPlace place) =>
+      place.sinhala.any((name) => _matchesInflected(text, _clean(name))) ||
+      place.tamil.any(
+        (name) => _matchesInflected(text, _tamilStem(_clean(name))),
+      );
 
   static String _clean(String name) =>
       name.replaceAll(RegExp('[\u200b\u200c\u200d\ufeff]'), '');

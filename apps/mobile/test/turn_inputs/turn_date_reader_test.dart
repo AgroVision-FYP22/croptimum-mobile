@@ -279,6 +279,22 @@ void main() {
       });
     }
 
+    test('the day of a price is not the day of the forecast', () {
+      for (final question in [
+        "Rain tomorrow, plus today's tomato price",
+        'price of beans today, and will it rain tomorrow?',
+        "yesterday's market rate, and rain tomorrow",
+      ]) {
+        expectDate(question, '2026-12-19');
+      }
+      expectDate(
+        "today's coconut price",
+        '2026-12-18',
+        source: DateSource.today,
+      );
+      expectProblem('rain today or tomorrow', DateProblem.ambiguous);
+    });
+
     test('alone it is still a problem', () {
       expectProblem('rain last week', DateProblem.unreadable);
       expectProblem('rain last monday', DateProblem.past);

@@ -1,51 +1,89 @@
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
+import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:crypto/crypto.dart' as crypto;
 
-/// Downloads the fixed Liquid AI artifact to Android's private no-backup area.
+import 'local_models.dart';
+import 'role_adapters.dart';
+
+/// Downloads the shared model and the Planner's adapter to Android's private
+/// no-backup area. Files already there are kept, so an interrupted
+/// installation continues with the first missing file.
 final class AndroidLocalModel {
-  AndroidLocalModel(String path) : _file = File(path);
+  /// [adapter] is null when the build uses an adapter supplied by hand.
+  AndroidLocalModel(
+    String path, {
+    PinnedFile model = baseModel,
+    PinnedFile? adapter = plannerAdapter,
+  }) : _files = [
+         (model, File(path), false),
+         if (adapter != null)
+           (adapter, roleAdapterFile(path, SlmRole.planner), true),
+       ];
 
-  static const sizeBytes = 468624320;
-  static const _sha256 =
-      '684e8406dc13321452b3f6aeca432776e2a6a7e1ad6c23f7887b8fe3efbe2efa';
-  static final _url = Uri.parse(
-    'https://huggingface.co/LiquidAI/LFM2-700M-GGUF/resolve/'
-    'fd39e80d7a5ac61494ffff577e61bbbfddbd0d02/LFM2-700M-Q4_K_M.gguf',
-  );
-
-  final File _file;
+  /// The third value says whether the content is checked too. Two versions of
+  /// an adapter have the same size, so its size alone cannot show an old one.
+  final List<(PinnedFile, File, bool)> _files;
   Future<void>? _download;
 
-  Future<bool> isInstalled() async => (await _file.stat()).size == sizeBytes;
+  /// Size of all files together.
+  int get sizeBytes => _files.fold(0, (sum, f) => sum + f.$1.sizeBytes);
 
+  Future<bool> isInstalled() async {
+    for (final (pinned, file, byContent) in _files) {
+      if (!await _has(pinned, file, byContent)) return false;
+    }
+    return true;
+  }
+
+  /// Reports the bytes that are in place, of [sizeBytes].
   Future<void> install(void Function(int bytes) onProgress) =>
       _download ??= _install(onProgress).whenComplete(() => _download = null);
 
   Future<void> _install(void Function(int bytes) onProgress) async {
-    if (await isInstalled()) return;
-    final file = File('${_file.path}.part');
+    var done = 0;
+    for (final (pinned, file, byContent) in _files) {
+      if (!await _has(pinned, file, byContent)) {
+        await _fetch(pinned, file, (bytes) => onProgress(done + bytes));
+      }
+      onProgress(done += pinned.sizeBytes);
+    }
+  }
+
+  static Future<bool> _has(PinnedFile pinned, File file, bool byContent) async {
+    if ((await file.stat()).size != pinned.sizeBytes) return false;
+    if (!byContent) return true;
+    final digest = await crypto.sha256.bind(file.openRead()).single;
+    return digest.toString() == pinned.sha256;
+  }
+
+  static Future<void> _fetch(
+    PinnedFile pinned,
+    File target,
+    void Function(int bytes) onProgress,
+  ) async {
+    final file = File('${target.path}.part');
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 30);
     try {
-      final request = await client.getUrl(_url);
+      final request = await client.getUrl(Uri.parse(pinned.url));
       final response = await request.close().timeout(
         const Duration(seconds: 30),
       );
       if (response.statusCode != HttpStatus.ok ||
           (response.contentLength >= 0 &&
-              response.contentLength != sizeBytes)) {
+              response.contentLength != pinned.sizeBytes)) {
         throw const FormatException('Unexpected model download response.');
       }
       var received = 0;
       final output = await file.open(mode: FileMode.write);
-      late final Digest digest;
+      late final crypto.Digest digest;
       try {
         final chunks = response.timeout(const Duration(seconds: 45));
         final source = () async* {
           await for (final chunk in chunks) {
             received += chunk.length;
-            if (received > sizeBytes) {
+            if (received > pinned.sizeBytes) {
               throw const FormatException('Model exceeded its expected size.');
             }
             await output.writeFrom(chunk);
@@ -53,15 +91,15 @@ final class AndroidLocalModel {
             yield chunk;
           }
         }();
-        digest = await sha256.bind(source).single;
+        digest = await crypto.sha256.bind(source).single;
         await output.flush();
       } finally {
         await output.close();
       }
-      if (received != sizeBytes || digest.toString() != _sha256) {
+      if (received != pinned.sizeBytes || digest.toString() != pinned.sha256) {
         throw const FormatException('Model checksum or size did not match.');
       }
-      await file.rename(_file.path);
+      await file.rename(target.path);
     } finally {
       client.close(force: true);
       if (await file.exists()) await file.delete();

@@ -44,7 +44,7 @@ def main():
     if not args.already_installed:
         command("install", "-r", str(args.apk))
     package_info = command("shell", "run-as", PACKAGE, "sha256sum",
-                           "no_backup/LFM2-700M-Q4_K_M.gguf")
+                           "no_backup/Qwen_Qwen3-0.6B-Q4_K_M.gguf")
     if package_info.split()[0].lower() != args.model_sha256.lower():
         raise SystemExit("Installed model checksum does not match the supplied hash")
     with args.apk.open("rb") as apk:
@@ -68,7 +68,7 @@ def main():
         "fixtureSourceSha256": fixture_hash,
         "repositoryCommit": commit.stdout.strip() if commit.returncode == 0 else None,
         "modelSha256": args.model_sha256.lower(),
-        "model": "LFM2-700M-Q4_K_M",
+        "model": "Qwen_Qwen3-0.6B-Q4_K_M",
         "runtimeRevision": "09c1410642fa0395ca234571980093bc5c7f2ef5",
         "policy": "full_prefill",
         "threads": 2,

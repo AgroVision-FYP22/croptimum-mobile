@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../issue.dart';
 import '../judge_input.dart';
 
@@ -46,8 +48,8 @@ class ClaimSpansRule implements JudgeRule {
       (text.codeUnitAt(offset) & 0xfc00) == 0xdc00;
 }
 
-/// SHP-02: the draft is not empty and within the size limits, and claim IDs
-/// are unique.
+/// SHP-02: the draft is not empty and within the size limits, which grow with
+/// the number of tasks, and claim IDs are unique.
 class DraftSizeRule implements JudgeRule {
   const DraftSizeRule();
 
@@ -60,11 +62,12 @@ class DraftSizeRule implements JudgeRule {
   @override
   List<Issue> check(JudgeInput input, {required List<Issue> issuesSoFar}) {
     final draft = input.draft;
+    final room = max(1, input.snapshot.tasks.length);
     final ids = draft.claims.map((claim) => claim.id).toList();
     final problem =
         draft.text.trim().isEmpty ||
-        draft.text.length > input.config.maxLength ||
-        draft.claims.length > input.config.maxClaims ||
+        draft.text.length > input.config.maxLength * room ||
+        draft.claims.length > input.config.maxClaims * room ||
         ids.toSet().length != ids.length;
     return problem ? [_redraft(id, const [])] : const [];
   }

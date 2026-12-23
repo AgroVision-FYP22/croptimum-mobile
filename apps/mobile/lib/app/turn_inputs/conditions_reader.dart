@@ -2,7 +2,7 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'input_reading.dart';
 import 'message_text.dart';
-import 'sri_lanka_places.dart';
+import 'named_places.dart';
 
 /// Reads the facts that choose between a crop's fertilizer tables: climatic
 /// zone, water, cropping, growth habit, variety age and district.
@@ -32,9 +32,14 @@ InputReading<FertilizerConditions> readConditions(
     ReaderNote.varietyAgeUnclear,
   );
   final district = facts.choose([
-    for (final place in sriLankaDistrictPlaces)
-      for (final name in place.english)
-        ..._mentions(message, wholeWords(name), place.id.replaceAll('_', ' ')),
+    // Where the farmer is does not depend on "if", "when" or "be": in "what
+    // will it be like in Galle" the place is stated.
+    for (final place in namedPlacesIn(message))
+      (
+        value: place.district.replaceAll('_', ' '),
+        span: place.span,
+        stated: !negatedBefore(message, place.span.start),
+      ),
   ], ReaderNote.severalDistricts);
 
   if (facts.spans.isEmpty) return InputReading.none(facts.notes);
@@ -134,8 +139,17 @@ final _irrigated = wholeWords(
   '|(?:tank|canal)\\s+water',
 );
 final _rainfed = wholeWords(
-  'rain[\\s-]*fed|depend(?:s|ing|ent)?\\s+(?:only\\s+)?on\\s+(?:the\\s+)?rain'
-  '(?:fall|s)?',
+  'rain[\\s-]*(?:fed|grown)|(?:depend(?:s|ing|ent)?|rel(?:y|ies|ying))\\s+'
+  '(?:only\\s+)?on\\s+(?:the\\s+)?rain(?:fall|s|\\s*water)?'
+  '|(?:only|just)\\s+(?:the\\s+)?rain\\s*water|rain\\s*water\\s+only',
+);
+
+/// "I grow maize with the rain". After "plant" or "sow" it would be a time.
+final _withTheRain = wholeWords(
+  '(?<=\\bwith\\s(?:the\\s)?(?:maha\\s|yala\\s|monsoon\\s)?)rains?',
+);
+final _growing = wholeWords(
+  '(?:grow|grew|grown|growing|cultivat(?:e|ed|ing)|farm(?:ed|ing)?)',
 );
 
 /// A denial of irrigation that can only mean the crop lives on rain.
@@ -221,6 +235,14 @@ List<_Mention<WaterRegime>> _water(String message) {
   }
   bool plain(Match m) => _isStated(message, m);
   add(_rainfed, WaterRegime.rainfed, plain);
+  for (final match in _withTheRain.allMatches(message)) {
+    if (!_growing.hasMatch(clauseBefore(message, match.start))) continue;
+    mentions.add((
+      value: WaterRegime.rainfed,
+      span: SourceSpan.of(match),
+      stated: plain(match),
+    ));
+  }
   add(_weIrrigate, WaterRegime.irrigated, (m) {
     final before = wordsBefore(message, m.start, count: 2);
     return plain(m) && !before.any(_asking.contains);

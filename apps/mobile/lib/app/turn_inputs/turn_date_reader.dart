@@ -101,6 +101,7 @@ class TurnDateReader {
     final scan = _Scan(_normalise(question));
     final hits = <_Hit>[];
 
+    _priceDays(scan);
     _pastTimes(scan);
     _isoDates(scan, hits, start);
     _slashDates(scan, hits, start);
@@ -187,6 +188,22 @@ class TurnDateReader {
       return const DateNeedsClarification(DateProblem.tooFarAhead);
     }
     return DateRead(_format(date), source: source, onlyOneDayCovered: onlyOne);
+  }
+
+  /// The day of a price is not the day of a forecast: in "rain tomorrow, and
+  /// today's coconut price" only tomorrow is asked for.
+  void _priceDays(_Scan scan) {
+    const day = '(?:today|tonight|tomorrow|yesterday|this week|last week)';
+    const price = '(?:price|rate|market|cost)s?';
+    scan.consume(
+      RegExp(
+        "(?<![\\p{L}\\p{N}])(?:$day['’]?s(?:\\s+[\\p{L}]+){0,3}?\\s+$price"
+        '|$price(?:\\s+(?:of|for|in|at)(?:\\s+[\\p{L}]+){1,3}?)?\\s+$day)'
+        '(?![\\p{L}\\p{N}])',
+        unicode: true,
+      ),
+      (_) => true,
+    );
   }
 
   /// English times gone by. Alone they are a problem; beside a day to come

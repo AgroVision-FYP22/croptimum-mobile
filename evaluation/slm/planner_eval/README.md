@@ -66,3 +66,11 @@ cd apps/mobile && CROPTIMUM_LIVE_MODEL=http://127.0.0.1:8093 CROPTIMUM_LIVE_PACK
 ```
 
 `FOLDER` holds `packs/soil` and `packs/soil_map`, as on the phone. The test applies the adapter to the Planner only. It fails when a turn fails or says nothing; read the printed plans, answers and lost numbers yourself, because a passing run does not mean the answers are right.
+
+## The evaluation set through the app's code
+
+`apps/mobile/test/planner_eval_live_test.dart` plans each development question of the separate `planner_eval_v2` set three ways: with the labelled inputs, as a whole assistant turn that reads the inputs itself, and with the keyword plan. It records the model's reply, the Plan Validator's result and the reason for any fallback, and refuses the sealed test questions unless `CROPTIMUM_PLANNER_EVAL_FINAL=yes` is set and every label is reviewed. The set's own `final_run.py` does that, once, from a clean commit. The agents are fakes. The set lies outside this repository, with the scoring script and the report.
+
+```bash
+cd apps/mobile && CROPTIMUM_LIVE_MODEL=http://127.0.0.1:8096 CROPTIMUM_LIVE_PACKS=FOLDER CROPTIMUM_PLANNER_EVAL=dev.jsonl CROPTIMUM_PLANNER_EVAL_OUT=OUT.jsonl flutter test test/planner_eval_live_test.dart
+```

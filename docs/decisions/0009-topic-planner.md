@@ -39,7 +39,7 @@ The adapter was trained on lists of at most 10 lines. After adding an agent, mea
 - The whole message is sent once. Both operations go into one plan, also when one agent has both.
 - The list of choices is the same in every turn, so the prompt before the message can be cached. A choice without an operation, or whose operation this turn does not allow, is named to the farmer in the answer's notice, and an otherwise complete answer is shown as partial. The planner reports such choices through a callback, so `PlannerProposal` is unchanged. The notice is not stored with the turn, which the durable store records as completed.
 - An operation whose required input is empty, such as a photo or a crop, makes the app ask for it. Since [ADR 0010](0010-message-reader.md) that includes a soil test.
-- `none`, or only choices without an available operation, is final: the keyword rules do not overrule it. An attached photo is still identified, and a photo without words skips the model. A missing model, failure, timeout or invalid output still uses the keyword plan.
+- `none`, or only choices without an available operation, is final: the keyword rules do not overrule it. An attached photo is still identified, unless the words are about a plant disease, because the pest model would then name a pest. A photo without words skips the model. A missing model, failure, timeout or invalid output still uses the keyword plan.
 - Changing the prompt, or a label or the registration order, needs a new measurement and possibly a new adapter.
 
 Loading the adapter, for Planner calls only, is [ADR 0011](0011-role-lora-adapters.md).

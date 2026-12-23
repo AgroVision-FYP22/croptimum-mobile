@@ -4,7 +4,8 @@ When an SLM host is supplied to the Assistant, `SlmFinalizer` first obtains a
 checked template draft, then asks the shared model to produce an answer from
 that draft. Its fixed instructions are eligible for the Synthesizer checkpoint.
 The generated wording is not covered by the template's structured claim
-checks; the semantic Judge reviews it, and quality still requires evaluation.
+checks. When it loses a number or a sentence, the checked draft is delivered
+instead; otherwise the semantic Judge reviews it, and quality still requires evaluation.
 
 `TemplateSynthesizer` writes the answer from accepted findings using fixed templates. It uses no language model, and the same inputs always give the same text.
 
@@ -38,4 +39,4 @@ English, Sinhala and Tamil, chosen from the locale tag (`si-LK` gives `si`). A l
 
 ## Limits
 
-At most 1,200 characters and 12 claims. Optional lines (the area-forecast note and sensor lines) are dropped first, last first. If a draft is still too long, the Judge refuses it.
+At most 1,200 characters and 12 claims for each task in the plan, so a second question does not push out the first. Optional lines (the area-forecast note and sensor lines) are dropped first, last first. If a draft is still too long, the Judge refuses it.

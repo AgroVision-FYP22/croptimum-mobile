@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
+import 'lost_content.dart';
+
 /// Uses a checked, evidence-backed draft as the only source for two bounded
 /// language-model stages. The model never changes workflow state.
 class SlmFinalizer implements WorkflowFinalizer {
@@ -55,8 +57,13 @@ class SlmFinalizer implements WorkflowFinalizer {
         deadline: deadline,
         signal: signal,
       );
-      if (draft == null || draft.trim().isEmpty || draft.length > 4096) {
-        return _abstain();
+      if (draft == null) return _abstain();
+      // The checked text already passed the evidence gate, so it is safe to
+      // deliver as it is. The small Judge misses lost results; this does not.
+      if (draft.length > 4096 || losesContent(source, draft)) {
+        return signal.isCancelled || !DateTime.now().isBefore(deadline)
+            ? _abstain()
+            : gate;
       }
       final verdict = await _infer(
         role: SlmRole.judge,

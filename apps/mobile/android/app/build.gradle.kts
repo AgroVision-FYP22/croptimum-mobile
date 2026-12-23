@@ -53,6 +53,8 @@ android {
         if (includeLocalSlm) {
             externalNativeBuild.cmake {
                 abiFilters += listOf("arm64-v8a", "x86_64")
+                // The arm64 build has several C++ libraries, which must share one runtime.
+                arguments += "-DANDROID_STL=c++_shared"
                 providers.gradleProperty("localSlmLlamaSource").orNull?.let {
                     arguments += "-DFETCHCONTENT_SOURCE_DIR_LLAMA_CPP=$it"
                 }
@@ -70,6 +72,8 @@ android {
     }
 
     if (includeLocalSlm) {
+        // slm.cpp never loads the SVE and SME levels.
+        packaging.jniLibs.excludes += "**/libggml-cpu-android_armv9*.so"
         externalNativeBuild.cmake {
             path = file("src/main/cpp/slm/CMakeLists.txt")
             version = "3.22.1"

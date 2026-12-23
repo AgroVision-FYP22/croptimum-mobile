@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_mobile/app/turn_inputs/sri_lanka_places.dart';
+import 'package:croptimum_mobile/app/turn_inputs/sri_lanka_towns.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_location.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,6 +42,30 @@ void main() {
         expect(place.english, isNotEmpty, reason: place.id);
         expect(place.sinhala, isNotEmpty, reason: place.id);
         expect(place.tamil, isNotEmpty, reason: place.id);
+      }
+    });
+
+    test('every town has a known district and its own position', () async {
+      final districts = {for (final p in sriLankaDistrictPlaces) p.id: p};
+      final resolver = resolverWith(null);
+      final seen = <String>{};
+      for (final town in sriLankaTowns) {
+        final district = districts[town.district];
+        expect(district, isNotNull, reason: '${town.english}');
+        // The widest districts reach about 100 km from their capital.
+        final north = (town.latitude - district!.latitude) * 111;
+        final east = (town.longitude - district.longitude) * 110;
+        expect(
+          math.sqrt(north * north + east * east),
+          lessThan(100),
+          reason: '${town.english}',
+        );
+        for (final name in town.english) {
+          expect(seen.add(name), isTrue, reason: '$name is listed twice');
+          final result = found(await resolver.resolve('weather in $name'));
+          expect(result.location.latitude, town.latitude, reason: name);
+          expect(result.location.longitude, town.longitude, reason: name);
+        }
       }
     });
 
@@ -82,6 +109,35 @@ void main() {
 
         expect(result.placeName, id);
       });
+    });
+
+    test('a town is used, in any spelling, with its own position', () async {
+      for (final (question, id, words) in [
+        ('rain in Welimada?', 'welimada', 'Welimada'),
+        ('hali ela weather', 'hali_ela', 'hali ela'),
+        ('Haliela weather', 'hali_ela', 'Haliela'),
+        // The district only says where the town is.
+        ('Ella in Badulla district', 'ella', 'Ella'),
+        ('Rain in KANDY', 'kandy', 'KANDY'),
+      ]) {
+        final result = found(await resolverWith(null).resolve(question));
+        expect(result.placeName, id, reason: question);
+        expect(result.placeWords, words, reason: question);
+        expect(result.isApproximate, isTrue);
+      }
+    });
+
+    test('towns or a town and another district are not guessed', () async {
+      for (final question in [
+        'Ella or Welimada',
+        'Hatton or Kandy',
+        'Welimada or කොළඹ',
+      ]) {
+        expectMissing(
+          await resolverWith(null).resolve(question),
+          LocationProblem.ambiguousPlace,
+        );
+      }
     });
 
     test('Sinhala names match with or without joiners', () async {

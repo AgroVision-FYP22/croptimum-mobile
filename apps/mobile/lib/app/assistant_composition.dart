@@ -13,6 +13,7 @@ import 'android_local_model.dart';
 import 'android_residency_backend.dart';
 import 'android_slm_backend.dart';
 import 'assistant_turn.dart';
+import 'local_models.dart';
 import 'placement_observations.dart';
 import 'role_adapters.dart';
 import 'soil_packs.dart';
@@ -76,15 +77,22 @@ KvPolicyMode? resolveDebugKvMode(String name, {required bool debug}) {
   return null;
 }
 
-/// Selects the prompt of the Planner's LoRA adapter, with
-/// `--dart-define=CROPTIMUM_TRAINED_PLANNER=true`. It takes effect only when
-/// that adapter is usable: without it the prompt performs badly.
+/// Selects the prompt of the older adapter that names operations, with
+/// `--dart-define=CROPTIMUM_TRAINED_PLANNER=true`. That adapter is not
+/// downloaded, so its hash must be given too. Like the next one, the prompt is
+/// used only when its adapter is ready: without it, it performs badly.
 const _trainedPlanner = bool.fromEnvironment('CROPTIMUM_TRAINED_PLANNER');
 
-/// Selects the prompt of the adapter that writes whole plans, with
-/// `--dart-define=CROPTIMUM_WHOLE_PLAN_PLANNER=true`. The same warning holds,
-/// and it needs its own adapter: the two formats are different.
-const _wholePlanPlanner = bool.fromEnvironment('CROPTIMUM_WHOLE_PLAN_PLANNER');
+/// Selects the prompt of the adapter that writes whole plans. This is the
+/// default; `--dart-define=CROPTIMUM_WHOLE_PLAN_PLANNER=false` turns it off.
+const _wholePlanPlanner = bool.fromEnvironment(
+  'CROPTIMUM_WHOLE_PLAN_PLANNER',
+  defaultValue: !_trainedPlanner,
+);
+
+/// Whether the Planner uses the pinned download, not a file supplied by hand.
+const _downloadsPlannerAdapter =
+    _wholePlanPlanner && customPlannerAdapter == '';
 
 final class _DebugKvEventSink implements KvEventSink {
   @override
@@ -133,6 +141,9 @@ Future<AssistantTurnService> createAssistantService({
       : await usableRoleAdapters(
           modelPath,
           trainedPlanner: _trainedPlanner || _wholePlanPlanner,
+          plannerSha256: _downloadsPlannerAdapter
+              ? plannerAdapter.sha256
+              : customPlannerAdapter,
         );
   final hasPlannerAdapter = adapters.containsKey(SlmRole.planner);
   final backend = AndroidSlmBackend(adapters: adapters);
@@ -148,7 +159,12 @@ Future<AssistantTurnService> createAssistantService({
       soil: soil.packs?.knowledge,
     ),
     inference: modelPath == null ? null : _createHost(backend, monitor),
-    localModel: modelPath == null ? null : AndroidLocalModel(modelPath),
+    localModel: modelPath == null
+        ? null
+        : AndroidLocalModel(
+            modelPath,
+            adapter: _downloadsPlannerAdapter ? plannerAdapter : null,
+          ),
     observations: monitor == null
         ? const FixedPlacementObservations()
         : ResourceMonitorObservations(monitor),

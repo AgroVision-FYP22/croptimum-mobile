@@ -341,6 +341,28 @@ void main() {
       );
     });
 
+    test('the size limits grow with the number of tasks', () async {
+      final one = JudgeConfig(maxClaims: draft.claims.length - 1);
+      final snapshot = snapshotOf({
+        't1': await weatherResult(),
+        't2': await weatherResult(),
+      });
+      final issues = const DraftSizeRule().check(
+        JudgeInput(
+          draft: draft,
+          snapshot: snapshot,
+          gaps: const [],
+          now: testNow,
+          language: 'en',
+          config: one,
+        ),
+        issuesSoFar: const [],
+      );
+
+      expect(rulesOf(judgeDraft(draft, config: one)), contains('SHP-02'));
+      expect(issues, isEmpty);
+    });
+
     test('a shape fault stops the later checks', () {
       final broken = changeClaims(draft, {
         0: (c) => copyClaim(c, end: 9999, citations: []),

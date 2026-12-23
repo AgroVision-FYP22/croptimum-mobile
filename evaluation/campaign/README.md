@@ -28,7 +28,7 @@ cd ../../apps/mobile; flutter test test/research_readiness_test.dart test/assist
 ## Prerequisites
 
 * Android SDK platform-tools (`adb`, or pass `--adb PATH`); Flutter 3.50.3; Python 3.10+.
-* The LFM2-700M Q4_K_M model provisioned into the app by the app's normal mechanism (never committed). Its SHA-256 goes in the plan.
+* The Qwen3-0.6B Q4_K_M model provisioned into the app by the app's normal mechanism (never committed). Its SHA-256 goes in the plan.
 * A **debuggable** harness APK (the model hash is read with `run-as`).
 
 ## Clean build

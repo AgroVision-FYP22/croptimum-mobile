@@ -1,6 +1,6 @@
 # ADR 0012: the trained model writes the whole plan
 
-Status: implemented behind a switch, off by default. Its adapter has not been trained yet. Date: 22 December 2026.
+Status: implemented, and the default since [ADR 0013](0013-qwen3-and-planner-v1.md), which also describes its adapter, planner v1. Date: 22 December 2026.
 
 ## Context
 
@@ -29,13 +29,11 @@ An argument is an input name, `@n` for the result of the n-th operation in the r
 
 `PlanningInput.sourceText` is new and optional: the farmer's own words for a value, shown in quotes. They let the model tell two inputs of one type apart.
 
-Build with `--dart-define=CROPTIMUM_WHOLE_PLAN_PLANNER=true`. It cannot be combined with `CROPTIMUM_TRAINED_PLANNER`, because each adapter knows one format only. The mode takes effect only when the Planner's adapter is ready ([ADR 0011](0011-role-lora-adapters.md)). Nothing can tell which format an adapter file was trained on, so the switch must match the file.
+Turn it off with `--dart-define=CROPTIMUM_WHOLE_PLAN_PLANNER=false`. It cannot be combined with `CROPTIMUM_TRAINED_PLANNER`, because each adapter knows one format only. The mode takes effect only when the Planner's adapter is ready ([ADR 0011](0011-role-lora-adapters.md)). Nothing can tell which format an adapter file was trained on, so the switch must match the file.
 
 ## Prompt wording
 
-On 22 December 2026 the instructions and the operation summaries were compared on a Mac, using generated questions about the app's operations and the adapter of ADR 0009. Rewriting the instructions as rules, moving them before the list, shortening them or adding an example made no measurable difference, so the wording of `plan-v1` stays. Clearer summaries of the pest and soil operations got 37 of 60 plans right instead of 30, and 42 of 90 instead of 39 on a second set. That gain is small and may not hold for the new adapter.
-
-The remaining errors are mostly second operations left out and `pest.lookup` chosen for a pest nobody named. Those are for training to fix.
+On 22 December 2026 the instructions and the operation summaries were compared on a Mac, using generated questions about the app's operations and the adapter of ADR 0009. Rewriting the instructions as rules, moving them before the list, shortening them or adding an example made no measurable difference, so the wording of `plan-v1` stays. Clearer summaries of the pest and soil operations got 37 of 60 plans right instead of 30, and 42 of 90 instead of 39 on a second set. That gain is small and was not measured again for planner v1.
 
 ## Limits
 
@@ -44,7 +42,7 @@ The remaining errors are mostly second operations left out and `pest.lookup` cho
 - The date does not carry its words yet. The place, crop, area, conditions and soil test do.
 - A district also fills the fertilizer conditions. The prompt then shows that slot without words, as in training, because the location already shows them.
 - A turn holds one value for each slot, so a question about two places still asks which one.
-- A live run of twelve questions ([how to repeat it](../../evaluation/slm/planner_eval/README.md)) showed that the flow works from message to answer, but the Synthesizer, on the bare model, sometimes leaves findings out and the Judge still answers `PASS`. For a photo and a weather question the whole forecast was missing. See [ADR 0007](0007-slm-finalization.md) for that stage; this is not fixed.
+- A live run of twelve questions ([how to repeat it](../../evaluation/slm/planner_eval/README.md)) showed that the flow works from message to answer, but the Synthesizer, on the bare model, sometimes leaves findings out and the Judge still answers `PASS`. For a photo and a weather question the whole forecast was missing. See [ADR 0007](0007-slm-finalization.md) for that stage, which now delivers the checked text when the rewording loses something.
 - No agent in the app consumes another's result yet. The path is tested with a made-up agent.
 - `pest.lookup` needs a pest name, and nothing reads one from a message. The adapter is trained to choose `pest.identify` then.
 - The wording and grammar are the training format `plan-v1`. Changing them needs a new adapter. Changing an operation or adding an agent needs a new measurement.

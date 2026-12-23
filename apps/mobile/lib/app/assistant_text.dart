@@ -32,19 +32,30 @@ class AssistantText {
         _ => 'place_missing',
       },
       turnSlotPhoto => 'photo_missing',
+      turnSlotCrop => 'crop_missing',
+      turnSlotSoilTest => 'soil_test_missing',
       _ => 'input_missing',
     };
     return _render(language, key);
   }
 
-  static String notUnderstood(String locale) =>
-      _render(languageOf(locale).language, 'not_understood');
+  /// Says that the question was not understood or is outside what the app
+  /// does, and names the [topics] it can answer.
+  static String notUnderstood(Iterable<String> topics, String locale) =>
+      _withTopics('not_understood', topics, locale);
 
   /// Says which parts of the question this turn cannot answer. A choice without
   /// a `topic_` label here is shown by its Planner name.
-  static String notCovered(Iterable<String> topics, String locale) {
+  static String notCovered(Iterable<String> topics, String locale) =>
+      _withTopics('not_covered', topics, locale);
+
+  static String _withTopics(
+    String key,
+    Iterable<String> topics,
+    String locale,
+  ) {
     final language = languageOf(locale).language;
-    return _render(language, 'not_covered').replaceAll(
+    return _render(language, key).replaceAll(
       '{topics}',
       topics
           .map((name) => _messages[language]!['topic_$name'] ?? name)
@@ -82,10 +93,13 @@ class AssistantText {
           'A forecast covers only the next {days} days. Choose a nearer day.',
       'date_ambiguous': 'More than one day was named. Which day do you mean?',
       'photo_missing': 'Attach a photo to identify.',
+      'crop_missing': 'Which crop is it? Name one crop.',
+      'soil_test_missing':
+          'What did the soil test show? Give the pH, for example pH 5.5.',
       'input_missing': 'More information is needed to answer this.',
       'not_understood':
-          'It is not clear what you want to know. Ask about the weather, or '
-          'send a photo of a pest.',
+          'The question is not clear, or this app cannot answer it. You can '
+          'ask about: {topics}.',
       'not_covered': 'This app cannot answer about this yet: {topics}.',
       'topic_weather': 'the weather',
       'topic_pest': 'pests',
@@ -113,10 +127,13 @@ class AssistantText {
           'අනාවැකිය ආවරණය කරන්නේ ඉදිරි දින {days} ක් පමණි. ළඟ දිනයක් තෝරන්න.',
       'date_ambiguous': 'දින එකකට වඩා සඳහන් කර ඇත. ඔබ අදහස් කරන්නේ කුමන දිනයද?',
       'photo_missing': 'හඳුනාගැනීමට ඡායාරූපයක් අමුණන්න.',
+      'crop_missing': 'ඒ කුමන බෝගයද? එක් බෝගයක නම සඳහන් කරන්න.',
+      'soil_test_missing':
+          'පස් පරීක්ෂණයේ ප්‍රතිඵලය කුමක්ද? pH අගය සඳහන් කරන්න, උදා: pH 5.5.',
       'input_missing': 'මෙයට පිළිතුරු දීමට තවත් තොරතුරු අවශ්‍යයි.',
       'not_understood':
-          'ඔබ දැනගැනීමට කැමති දේ පැහැදිලි නැත. කාලගුණය ගැන අසන්න, නැතහොත් '
-          'පළිබෝධයක ඡායාරූපයක් එවන්න.',
+          'ප්‍රශ්නය පැහැදිලි නැත, නැතහොත් මෙම යෙදුමට එයට පිළිතුරු දිය නොහැක. '
+          'ඔබට මේවා ගැන ඇසිය හැක: {topics}.',
       'not_covered': 'මෙම යෙදුමට තවම මේ ගැන පිළිතුරු දිය නොහැක: {topics}.',
       'topic_weather': 'කාලගුණය',
       'topic_pest': 'පළිබෝධ',
@@ -145,10 +162,12 @@ class AssistantText {
       'date_far': 'முன்னறிவிப்பு அடுத்த {days} நாட்களை மட்டுமே உள்ளடக்கும். அருகிலுள்ள நாளைத் தேர்ந்தெடுங்கள்.',
       'date_ambiguous': 'ஒன்றுக்கு மேற்பட்ட நாட்கள் குறிப்பிடப்பட்டுள்ளன. எந்த நாளைக் குறிக்கிறீர்கள்?',
       'photo_missing': 'அடையாளம் காண ஒரு புகைப்படத்தை இணையுங்கள்.',
+      'crop_missing': 'அது எந்தப் பயிர்? ஒரு பயிரின் பெயரைக் குறிப்பிடுங்கள்.',
+      'soil_test_missing': 'மண் பரிசோதனை என்ன காட்டியது? pH மதிப்பைக் குறிப்பிடுங்கள், உதாரணம்: pH 5.5.',
       'input_missing': 'இதற்குப் பதிலளிக்க மேலும் தகவல் தேவை.',
       'not_understood':
-          'நீங்கள் என்ன அறிய விரும்புகிறீர்கள் என்பது தெளிவாக இல்லை. வானிலை பற்றிக் '
-          'கேளுங்கள், அல்லது பூச்சியின் புகைப்படத்தை அனுப்புங்கள்.',
+          'கேள்வி தெளிவாக இல்லை, அல்லது இந்தச் செயலியால் அதற்குப் பதிலளிக்க '
+          'முடியாது. நீங்கள் இவற்றைப் பற்றிக் கேட்கலாம்: {topics}.',
       'not_covered':
           'இந்தச் செயலியால் இதைப் பற்றி இன்னும் பதிலளிக்க முடியாது: {topics}.',
       'topic_weather': 'வானிலை',

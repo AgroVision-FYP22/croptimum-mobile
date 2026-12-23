@@ -90,6 +90,24 @@ void main() {
     }
   });
 
+  test('delivers the checked text when the rewording drops a result', () async {
+    final checked = FinalizationProposal(
+      decision: JudgeDecision.pass,
+      finalText: 'Forecast rain: 2.6 mm.\nBasal: Urea 75, TSP 100.',
+    );
+    for (final draft in ['Forecast rain: 2.6 mm.', '', 'x' * 5000]) {
+      final model = FakeInference([SlmSuccess(draft, metrics)]);
+      final result = await run(
+        SlmFinalizer(inference: model, evidenceGate: Gate(checked)),
+      );
+      expect(result.decision, JudgeDecision.pass);
+      expect(result.finalText, checked.finalText);
+      expect(model.requests.map((r) => r.role), [
+        SlmRole.synthesizer,
+      ], reason: 'nothing is left for the Judge to compare');
+    }
+  });
+
   test(
     'does not let the model override the deterministic evidence gate',
     () async {

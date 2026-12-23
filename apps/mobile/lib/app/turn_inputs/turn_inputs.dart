@@ -3,8 +3,7 @@ import 'package:croptimum_agents/croptimum_agents.dart'
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'input_reading.dart';
-import 'message_text.dart';
-import 'sri_lanka_places.dart';
+import 'named_places.dart';
 import 'turn_date_reader.dart';
 import 'turn_location.dart';
 
@@ -71,15 +70,15 @@ class TurnInputs {
   ];
 
   /// The farmer's words for a value, as the whole-plan Planner was trained to
-  /// see them: the first ones read, only the number of a pH, and no district
+  /// see them: the first ones read, only the number of a pH, and no place
   /// among the conditions, because the location already shows it.
   String? _words(String slot) {
-    if (slot == turnSlotLocation) return _placeWords;
+    if (slot == turnSlotLocation) return location?.placeWords;
     final reading = readings[slot];
     if (reading?.value == null) return null;
     final texts = reading!.spans.map((span) => span.text);
     if (slot == turnSlotConditions) {
-      return texts.where((text) => !_isDistrict(text)).firstOrNull;
+      return texts.where((text) => !_isPlace(text)).firstOrNull;
     }
     final text = texts.first;
     return slot == turnSlotSoilTest
@@ -87,22 +86,7 @@ class TurnInputs {
         : text;
   }
 
-  static bool _isDistrict(String text) => sriLankaDistrictPlaces.any(
-    (place) => place.english.any((name) => wholeWords(name).hasMatch(text)),
-  );
-
-  /// The named district as the farmer wrote it. Null when the place was not
-  /// named, or was written in another script than its identifier.
-  String? get _placeWords {
-    final id = location?.placeName;
-    final question = values[turnSlotQuestion]?.value;
-    if (id == null || question is! String) return null;
-    final name = id.split(RegExp(r'[\s_-]+')).map(RegExp.escape);
-    return RegExp(
-      '\\b${name.join(r'[\s_-]+')}\\b',
-      caseSensitive: false,
-    ).firstMatch(question)?[0];
-  }
+  static bool _isPlace(String text) => namedPlacesIn(text).isNotEmpty;
 
   bool has(String slot) => values.containsKey(slot);
 

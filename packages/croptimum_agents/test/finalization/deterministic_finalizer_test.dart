@@ -63,6 +63,19 @@ void main() {
     expect(tamil.finalText, contains('2026-12-19'));
   });
 
+  test('several full results fit in one answer', () async {
+    final proposal = await finalize(
+      at(),
+      over: snapshotOf({
+        for (var i = 1; i <= 4; i++) 't$i': await weatherResult(taskId: 't$i'),
+      }),
+    );
+
+    expect(proposal.decision, JudgeDecision.pass);
+    expect('Forecast rain'.allMatches(proposal.finalText!), hasLength(4));
+    expect(proposal.finalText!.split('\n').length, greaterThan(12));
+  });
+
   test('works through the executor port', () async {
     final WorkflowFinalizer port = at();
 

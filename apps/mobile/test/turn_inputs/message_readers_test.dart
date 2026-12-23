@@ -71,6 +71,14 @@ void main() {
       "it's not paddy, it's maize": 'maize',
       'I have not fertilized my maize': 'maize',
       'I stopped growing paddy, now it is okra': 'okra',
+      // Crops the pack does not list, so the agent can say so.
+      'fertilizer for sweet potato': 'sweet potato',
+      'winged beans': 'winged bean',
+      'my turmeric is yellow': 'turmeric',
+      'Leeks need water': 'leek',
+      'urea for 5 year old coconut trees': 'coconut',
+      'big onions or shallots': 'big onion',
+      'grow ginger in my paddy field': 'ginger',
     });
     refusals(crops.read, {
       '': null,
@@ -78,8 +86,8 @@ void main() {
       'okra and chilli': ReaderNote.severalCrops,
       'okra or beans, which is better': ReaderNote.severalCrops,
       // A longer name holds the shorter one, and is a different crop.
-      'fertilizer for sweet potato': ReaderNote.otherCrop,
-      'winged beans': ReaderNote.otherCrop,
+      // Two crops, one of them outside the pack.
+      'turmeric beside my paddy': ReaderNote.severalCrops,
       "I don't grow paddy": ReaderNote.cropRuledOut,
       'not paddy': ReaderNote.cropRuledOut,
       'what can I put after paddy': ReaderNote.cropRuledOut,
@@ -88,7 +96,12 @@ void main() {
       // "til" is a crop in the pack and "until" in a message.
       'wait til tomorrow': null,
       'pricey licorice': null,
-      'my turmeric is yellow': null,
+      // Words that are also something else.
+      'how much lime does the soil need': null,
+      'the leaves turned orange': null,
+      'I use rubber boots and cotton gloves': null,
+      'can I put coconut husks on the soil': null,
+      'mustard oil on the leaves': null,
     });
 
     test('a name two crops share is not guessed between', () {
@@ -97,6 +110,11 @@ void main() {
         (name: 'gram', cropId: 'black_gram'),
       ]);
       expect(reader.read('urea for gram').notes, {ReaderNote.severalCrops});
+    });
+
+    test('another name of a crop the pack lists gives the pack name', () {
+      final reader = CropReader(const [(name: 'cassava', cropId: 'cassava')]);
+      expect(reader.read('urea for manioc').value, 'cassava');
     });
 
     test('without names nothing is read', () {
@@ -214,6 +232,17 @@ void main() {
       ),
       '105 day variety': FertilizerConditions(varietyAgeTenthsMonths: 35),
       'near Nuwara Eliya': FertilizerConditions(district: 'nuwara eliya'),
+      'What will it be like in Galle?': FertilizerConditions(district: 'galle'),
+      // A town stands for its district.
+      'my field in Welimada': FertilizerConditions(district: 'badulla'),
+      'Ella, Badulla': FertilizerConditions(district: 'badulla'),
+      'I grow okra with the rain': FertilizerConditions(
+        water: WaterRegime.rainfed,
+      ),
+      'we cultivate with the maha rains': FertilizerConditions(
+        water: WaterRegime.rainfed,
+      ),
+      'we rely on rain water': FertilizerConditions(water: WaterRegime.rainfed),
       // One unclear fact does not take the others with it.
       'dry zone, irrigated or rainfed': FertilizerConditions(
         zone: ClimaticZone.dry,

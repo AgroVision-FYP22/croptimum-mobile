@@ -30,7 +30,7 @@ On the phone there is no language model after planning ([AGENTS.md](../../AGENTS
    - **Caveated.** Each schedule carries the source, its snapshot date and a line telling the farmer to confirm with their Agriculture Instructor.
    No language model produces, changes or chooses an amount.
 
-4. **Ambiguity is not guessed away.** If zone, water regime, district, variety age, growth habit or cropping system leaves more than one table variant, the agent does not print several schedules. It returns a partial result that lists the candidate tables by label (at most six, with the condition that tells same-named tables apart) and a limitation naming what the farmer can say to pick one. Printing every candidate's amounts would break the answer size limits (12 claims, 1,200 characters) and invite the farmer to pick the wrong one.
+4. **Ambiguity is not guessed away.** If zone, water regime, district, variety age, growth habit or cropping system leaves more than one table variant, the agent does not print several schedules. It returns a partial result that lists the candidate tables by label (at most six, with the condition that tells same-named tables apart) and a limitation naming what the farmer can say to pick one. Printing every candidate's amounts would break the answer size limits (12 claims, 1,200 characters per task) and invite the farmer to pick the wrong one.
 
 ## Alternatives considered
 

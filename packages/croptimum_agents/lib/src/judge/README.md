@@ -2,7 +2,9 @@
 
 With a configured SLM host, `SlmFinalizer` preserves the deterministic evidence
 gate and follows a passing draft with an SLM Synthesizer and a separate semantic
-Judge. Only an exact constrained `PASS` permits the generated answer; failure,
+Judge. If the generated answer loses a number or a sentence, the checked draft
+is delivered without asking the Judge. Otherwise only an exact constrained
+`PASS` permits the generated answer; failure,
 timeout or an invalid verdict abstains. The Judge has its own fixed prompt and
 checkpoint. Semantic review is fallible and has not yet been validated on
 physical devices or against independent human assessments. See ADR 0007.

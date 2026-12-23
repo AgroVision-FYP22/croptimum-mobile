@@ -1,6 +1,6 @@
 # ADR 0011: one optional LoRA adapter per role
 
-Status: implemented, off by default. The native code has not been built for Android yet; see [Evidence](#evidence). Date: 22 December 2026.
+Status: implemented. Since [ADR 0013](0013-qwen3-and-planner-v1.md) the app installs Qwen3-0.6B and downloads the Planner's adapter, which is on by default. The native code builds for Android, and the Planner's adapter has run on an emulator but not on a phone; see [Evidence](#evidence). Date: 22 December 2026.
 
 ## Context
 
@@ -23,28 +23,28 @@ Two properties of llama.cpp (pinned commit `09c1410`) shape the design:
 
 ## Supplying adapters
 
-Files sit beside the model in the app's private no-backup folder and are never bundled:
+Files sit beside the model in the app's private no-backup folder and are never bundled. The Planner's adapter is downloaded with the model (ADR 0013). To supply one by hand:
 
 | Role | File | Build setting |
 |---|---|---|
-| Planner | `planner-adapter.gguf` | `CROPTIMUM_PLANNER_ADAPTER_SHA256`, with the switch of its prompt: `CROPTIMUM_TRAINED_PLANNER=true`, or `CROPTIMUM_WHOLE_PLAN_PLANNER=true` for the adapter of [ADR 0012](0012-whole-plan-planner.md) |
+| Planner | `planner-adapter.gguf` | `CROPTIMUM_PLANNER_ADAPTER_SHA256`. The prompt is that of [ADR 0012](0012-whole-plan-planner.md); for an adapter of ADR 0009 add `CROPTIMUM_TRAINED_PLANNER=true` |
 | Judge | `judge-adapter.gguf` | `CROPTIMUM_JUDGE_ADAPTER_SHA256` |
 
 The [package README](../../packages/croptimum_local_ai/README.md#role-adapters) has the commands.
 
 ## Consequences
 
-- **The trained Planner adapter cannot be used with the model the app installs today.** It was trained for Qwen3-0.6B. The app downloads, and the native code accepts, only LFM2-700M. With LFM2 the adapter is reported as incompatible and the ordinary prompt is used. Changing the base model is a separate decision.
+- An adapter works only with the model it was trained for. The app installed LFM2-700M when this was written; ADR 0013 changed that.
 - The start-up check compares architectures, not tensor shapes. An adapter for another size of the same architecture passes it and is refused at model load. The Planner's calls then fail and the Assistant uses its keyword plan.
 - Readiness is decided when the Assistant is created. After installing the model or an adapter, restart the app.
 - Changing adapters makes llama.cpp plan its compute graph again before the next decode. On a busy Mac this took 5 ms at the median and 36 ms at most. It has not been measured on a phone.
-- There is no in-app download for adapters.
+- The Judge's adapter has no in-app download. The Planner's has one since ADR 0013.
 
 ## Evidence
 
-**The Android native build has not been done.** The pinned llama.cpp source and the Android Gradle plugin were not on the development machine and were not downloaded.
+On 23 December 2026 the native code was built for Android against the pinned llama.cpp source, and the Kotlin tests passed through Gradle (9 tests, 7 of them for `RoleAdapters`). The model and the Planner's adapter then ran on an arm64 emulator ([ADR 0013](0013-qwen3-and-planner-v1.md#emulator-check)). A Judge adapter, and so a swap between two adapters, has not been run there.
 
-Checked on a Mac:
+Checked earlier on a Mac, before that build:
 
 - The adapter functions' signatures and behaviour were read from the source at the pinned commit.
 - `slm.cpp` passes a syntax check with the Android NDK compiler, and `SlmChannel.kt` and `RoleAdapters.kt` compile against the Android and Flutter jars. The native check used the headers of Homebrew's llama.cpp 1.2.0, which is another version than the pinned one.

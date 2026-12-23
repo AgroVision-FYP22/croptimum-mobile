@@ -31,7 +31,7 @@ class _LocalModelSetupState extends State<LocalModelSetup> {
     });
     try {
       await widget.model.install((bytes) {
-        final progress = bytes * 100 ~/ AndroidLocalModel.sizeBytes;
+        final progress = bytes * 100 ~/ widget.model.sizeBytes;
         if (mounted && progress != _percent) {
           setState(() => _percent = progress);
         }
@@ -48,7 +48,14 @@ class _LocalModelSetupState extends State<LocalModelSetup> {
   Widget build(BuildContext context) => FutureBuilder<bool>(
     future: _installed,
     builder: (context, snapshot) {
-      if (_ready || snapshot.data == true) return const SizedBox.shrink();
+      if (_ready) {
+        // Which adapters are ready is decided when the Assistant is created.
+        return const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Text('Planner downloaded. Restart the app to use it.'),
+        );
+      }
+      if (snapshot.data == true) return const SizedBox.shrink();
       if (snapshot.connectionState != ConnectionState.done) {
         return const SizedBox.shrink();
       }
@@ -59,8 +66,9 @@ class _LocalModelSetupState extends State<LocalModelSetup> {
             onPressed: widget.enabled && !_downloading ? _install : null,
             child: Text(
               _downloading
-                  ? 'Downloading LFM2-700M ($_percent%)'
-                  : 'Download local Planner model (469 MB)',
+                  ? 'Downloading local Planner ($_percent%)'
+                  : 'Download local Planner '
+                        '(${(widget.model.sizeBytes / 1e6).round()} MB)',
             ),
           ),
           if (_failed)

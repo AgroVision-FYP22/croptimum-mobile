@@ -54,21 +54,23 @@ flutter test --tags model --run-skipped
 
 ## Local SLM Host implementation guide
 
-The Assistant uses **LFM2-700M Q4_K_M** for local planning on Android. The CPU backend uses llama.cpp b12780, two threads, a 2,048-token context and greedy decoding. A grammar constrains the Planner to compact versioned JSON proposals. The deterministic decoder and validator still check the operation catalog, bindings and graph. The template Synthesizer and Judge remain deterministic. [Official model card and license](https://huggingface.co/LiquidAI/LFM2-700M-GGUF) · [Pinned llama.cpp source and license](https://github.com/ggml-org/llama.cpp/tree/09c1410642fa0395ca234571980093bc5c7f2ef5) · [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)
+The Assistant uses **Qwen3-0.6B Q4_K_M** with the adapter **planner v1** for local planning on Android ([ADR 0013](../../docs/decisions/0013-qwen3-and-planner-v1.md)). The CPU backend uses llama.cpp b12780, two threads, a 2,048-token context and greedy decoding. A grammar built from the listed operations constrains the Planner to one-line plans ([ADR 0012](../../docs/decisions/0012-whole-plan-planner.md)). The deterministic decoder and validator still check the operation catalog, bindings and graph. The template Synthesizer and Judge remain deterministic. [Model card and license](https://huggingface.co/Qwen/Qwen3-0.6B) · [4-bit file](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF) · [Planner adapter](https://huggingface.co/croptimum/mobile-planner-lora) · [Pinned llama.cpp source and license](https://github.com/ggml-org/llama.cpp/tree/09c1410642fa0395ca234571980093bc5c7f2ef5) · [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)
 
 ### Install the model on Android
 
-Open **Ask Croptimum** and tap **Download local Planner model (469 MB)**. The app downloads the pinned GGUF to app-private no-backup storage. It verifies the byte count and SHA-256 before replacing the temporary download with the usable model. The next question can use LFM2 without a model download or a cloud planning request. Keyword planning remains available if the model is absent or local planning fails. The app uses the same Workflow Executor and validator for both paths.
+Open **Ask Croptimum** and tap **Download local Planner (504 MB)**. The app downloads the pinned model and the Planner's adapter to app-private no-backup storage. It verifies the byte count and SHA-256 of each before replacing the temporary download with the usable file. Restart the app afterwards; questions then use the local Planner without a cloud planning request. The files are named in `apps/mobile/lib/app/local_models.dart`. Keyword planning remains available if the model is absent or local planning fails. The app uses the same Workflow Executor and validator for both paths.
 
-Android builds fetch the pinned runtime source via CMake and verify its archive checksum. LFM2 uses 64-bit Android ABIs `arm64-v8a` and `x86_64`. The independent Pest build option still applies. To build a keyword-only debug APK from `apps/mobile/android`, run:
+Android builds fetch the pinned runtime source via CMake and verify its archive checksum. The local model uses 64-bit Android ABIs `arm64-v8a` and `x86_64`. The independent Pest build option still applies. To build a keyword-only debug APK from `apps/mobile/android`, run:
 
 ```powershell
 .\gradlew.bat :app:assembleDebug -PincludeLocalSlm=false -PincludePestBundle=false
 ```
 
+On arm64 the app picks the fastest CPU code the phone supports when it creates the host ([ADR 0013](../../docs/decisions/0013-qwen3-and-planner-v1.md#cpu-code-chosen-on-the-phone)). Record the `CroptimumSlm: CPU code` log line with every benchmark.
+
 For x86-64 emulator benchmarking, `-PlocalSlmEmulatorAvx2=true` enables AVX2, FMA and F16C. Use this option only when the emulator reports support for those instructions. Record it with benchmark results.
 
-The Assistant uses a provisional 60-second local planning deadline. One Weather smoke test completed in about 35 seconds end to end on the x86-64 Android emulator with AVX2 and the default deadline. The app reported that it used the local plan. Phone latency and model quality still need to be measured. Override the deadline for development comparisons with `--dart-define=CROPTIMUM_PLANNER_TIMEOUT_SECONDS=90` and record the setting with each result.
+The Assistant uses a provisional 60-second local planning deadline. One Weather smoke test with the earlier LFM2-700M model completed in about 35 seconds end to end on the x86-64 Android emulator with AVX2 and the default deadline. The app reported that it used the local plan. Phone latency and model quality still need to be measured. Override the deadline for development comparisons with `--dart-define=CROPTIMUM_PLANNER_TIMEOUT_SECONDS=90` and record the setting with each result.
 
 For phase measurements, build in debug or profile mode with `--dart-define=CROPTIMUM_TRACE_TIMINGS=true` and filter Android logs for `CroptimumTiming`. The JSON events report microseconds for model load, prefill, generation, worker execution and the turn. They omit the question and location. Weather HTTP requests can overlap. Restart the app for an unloaded model, then repeat the same question with the Assistant still open for a resident-model measurement. Restarting the app leaves the OS file cache uncontrolled.
 
@@ -80,18 +82,18 @@ The model file is hashed when loaded so that the checkpoint identity reflects th
 
 ### Role adapters
 
-The Planner and the Judge can each run with their own LoRA adapter on the shared model; the Synthesizer runs on the bare model. No adapter is configured by default. The native side applies exactly the calling role's adapter, or none, before it decodes anything, and the adapter's hash and scale are part of every checkpoint and resident-state identity. The reasons and limits are in [ADR 0011](../../docs/decisions/0011-role-lora-adapters.md).
+The Planner and the Judge can each run with their own LoRA adapter on the shared model; the Synthesizer runs on the bare model. The Planner's adapter is downloaded and used by default; the Judge has none unless configured. The native side applies exactly the calling role's adapter, or none, before it decodes anything, and the adapter's hash and scale are part of every checkpoint and resident-state identity. The reasons and limits are in [ADR 0011](../../docs/decisions/0011-role-lora-adapters.md).
 
-**The app installs LFM2-700M, and the trained Planner adapter is for Qwen3-0.6B, so the two do not work together yet.** The steps below apply once the base model matches the adapter.
+To try an adapter that is not the pinned one, supply it by hand. It must be trained for the installed model.
 
 1. Get the hash of the adapter file with `shasum -a 256 planner_general.gguf`, or `Get-FileHash` on Windows.
 2. Build a debug app with that hash:
 
    ```bash
-   flutter build apk --debug --dart-define=CROPTIMUM_TRAINED_PLANNER=true --dart-define=CROPTIMUM_PLANNER_ADAPTER_SHA256=<hash>
+   flutter build apk --debug --dart-define=CROPTIMUM_PLANNER_ADAPTER_SHA256=<hash>
    ```
 
-   For the adapter that writes whole plans, use `CROPTIMUM_WHOLE_PLAN_PLANNER=true` instead of `CROPTIMUM_TRAINED_PLANNER=true`. The switch must match the adapter's format.
+   This expects an adapter that writes whole plans. For one that only names operations (ADR 0009), add `CROPTIMUM_TRAINED_PLANNER=true`. The switch must match the adapter's format. The app does not download the pinned adapter in such a build.
 
    For a Judge adapter, set `CROPTIMUM_JUDGE_ADAPTER_SHA256`. The two are independent.
 3. Install the app and open the Assistant once, so that its folder exists. Then copy the file beside the model under its fixed name, `planner-adapter.gguf` or `judge-adapter.gguf`:
@@ -108,7 +110,7 @@ The Planner and the Judge can each run with their own LoRA adapter on the shared
 
 `usableRoleAdapters` in the app returns the adapters that are ready; a role is a key exactly when its adapter can be used. The Planner's trained prompt is on only when its adapter is ready.
 
-**Checked:** see the evidence section of ADR 0011. **Not checked:** an Android build of the native code, any emulator or phone, speed and memory on a device, and a real Judge adapter.
+**Checked:** see the evidence section of ADR 0011. The Planner's adapter has run on an arm64 emulator ([ADR 0013](../../docs/decisions/0013-qwen3-and-planner-v1.md#emulator-check)). **Not checked:** any phone, speed and memory on a phone, and a real Judge adapter.
 
 ### Shared model and chat lifecycle
 
@@ -139,7 +141,7 @@ The Android backend currently uses a fixed on-demand policy. It creates or resto
 ## Android implementation and evaluation order
 
 1. **Wire a fake host first.** Exercise serialization, bounded output, timeout and cancellation, and reuse of one loaded model across roles. Include a turn that continues after the chat closes and a chat that reopens during the idle grace period.
-2. **Run one physical-device baseline.** Use the selected LFM2-700M Q4_K_M build. Compare a cold model load with a second call using warm weights and fresh prefill. Record load, queue, prefill and decode time, token counts, peak whole-app memory, and whether the Planner selected the right operations and arguments.
+2. **Run one physical-device baseline.** Use the pinned Qwen3-0.6B Q4_K_M build. Compare a cold model load with a second call using warm weights and fresh prefill. Record load, queue, prefill and decode time, token counts, peak whole-app memory, and whether the Planner selected the right operations and arguments.
 3. **Qualify native KV operations.** Compare fresh prefill, verified RAM reuse, and static-prefix restore where supported. Hold model residency, prompts, and decoding settings constant across these comparisons. Test a changed prefix, a failed restore, and cancellation followed by a clean request. Measure memory during restore and after checkpoint release, and record physical memory separately from available KV slots. Measure energy when the setup supports it.
 4. **Select the runtime and cache policy from the pilot.** Keep the runtime build, model and quantization, context size, thread settings, and cache limits provisional. Compare a stronger model if the first candidate misses the task or language quality targets. Consider LiteRT-LM if the CPU baseline misses device targets, and check the cache operations required for the study before switching.
 

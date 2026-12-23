@@ -21,7 +21,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "croptimum/slm")
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    private val model = File(context.noBackupFilesDir, "LFM2-700M-Q4_K_M.gguf")
+    private val model = File(context.noBackupFilesDir, MODEL_FILE)
     private val probeFile = File(context.cacheDir, "planner-prefix-probe.bin")
     private val checkpointDir = File(context.noBackupFilesDir, "role-checkpoints")
     private val testCheckpointDir = File(context.cacheDir, "role-checkpoint-test")
@@ -569,7 +569,9 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
         const val RESIDENT_SEQUENCES = 4
         // Sequence 0 is the working sequence; each role keeps one resident id.
         val roleSequences = mapOf("planner" to 1, "synthesizer" to 2, "judge" to 3)
-        const val MODEL_BYTES = 468624320L
+        // The same values as `baseModel` in lib/app/local_models.dart.
+        const val MODEL_FILE = "Qwen_Qwen3-0.6B-Q4_K_M.gguf"
+        const val MODEL_BYTES = 484220320L
         val checkpointLock = ReentrantLock()
         val libraryAvailable = try {
             System.loadLibrary("croptimum_slm")

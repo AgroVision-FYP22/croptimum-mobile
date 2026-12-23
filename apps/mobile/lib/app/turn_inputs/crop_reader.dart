@@ -2,12 +2,15 @@ import 'package:croptimum_contracts/croptimum_contracts.dart' show SoilCropName;
 
 import 'input_reading.dart';
 import 'message_text.dart';
+import 'other_crops.dart';
 
-/// Reads the one crop a message is about, from the names the soil pack knows.
+/// Reads the one crop a message is about, from the names the soil pack knows
+/// and [otherCropNames].
 ///
-/// The value is the pack's own spelling of the name, so the agent resolves it
-/// to the same crop. A message that names two crops, or rules one out without
-/// naming another, gives no value. A crop the pack does not know is not seen.
+/// The value of a pack crop is the pack's own spelling of the name, so the
+/// agent resolves it to the same crop. For another crop the agent says that its
+/// guides do not list it. A message that names two crops, or rules one out
+/// without naming another, gives no value.
 class CropReader {
   CropReader(Iterable<SoilCropName> names) {
     for (final entry in names) {
@@ -16,11 +19,27 @@ class CropReader {
       (_cropIds[_key(name)] ??= {}).add(entry.cropId);
       _names[_key(name)] = name;
     }
-    final longestFirst = _names.values.toList()
+    if (_names.isNotEmpty) _addOtherCrops();
+    final longestFirst = _names.keys.toList()
       ..sort((a, b) => b.length.compareTo(a.length));
     _pattern = longestFirst.isEmpty
         ? null
         : wholeWords('(${longestFirst.map(_flexible).join('|')})(?:es|s)?');
+  }
+
+  /// A crop the pack knows by one name keeps the pack's name for the others.
+  void _addOtherCrops() {
+    for (final names in otherCropNames) {
+      final known = names.map(_key).where(_names.containsKey).firstOrNull;
+      for (final name in names) {
+        final key = _key(name);
+        if (_names.containsKey(key)) continue;
+        _names[key] = known == null ? name : _names[known]!;
+        _cropIds[key] = known == null
+            ? {'other:${names.first}'}
+            : _cropIds[known]!;
+      }
+    }
   }
 
   /// Names in the pack that are other words in an English message.
@@ -122,7 +141,8 @@ class CropReader {
   /// Something made of a crop, not the crop in the field.
   static final _material = justAfter(
     'straw|husks?|hulls?|bran|stubble|peels?|flour|ash|dust|spoons?|cups?'
-    '|bags?',
+    '|bags?|oil|extracts?|juice|powder|cake|meal|coir|pith|shells?|fronds?'
+    '|grounds|waste|residues?|starch',
   );
 
   static final _ruledOut = justBefore(

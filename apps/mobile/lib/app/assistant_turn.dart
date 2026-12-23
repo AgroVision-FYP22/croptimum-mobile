@@ -12,6 +12,7 @@ import 'assistant_text.dart';
 import 'fallback_plan.dart';
 import 'placement_observations.dart';
 import 'turn_composition.dart';
+import 'turn_inputs/message_text.dart';
 import 'turn_inputs/turn_input_builder.dart';
 import 'turn_inputs/turn_inputs.dart';
 import 'turn_timing.dart';
@@ -308,6 +309,10 @@ class AssistantTurnService {
     final turn = mode.turn;
     final catalog = catalogForTurn(registrations, turn);
 
+    final answerable = {
+      for (final operation in catalog.operations) _subject(operation),
+    };
+
     final planning = _planningCancel = Completer<void>();
     final planned = await _plan(request, turn, catalog, inputs, planning);
     _planningCancel = null;
@@ -317,7 +322,7 @@ class AssistantTurnService {
     if (planned == null) {
       return stop(
         AssistantStatus.needsInput,
-        AssistantText.notUnderstood(request.locale),
+        AssistantText.notUnderstood(answerable, request.locale),
       );
     }
     final notCovered = planned.notCovered.isEmpty
@@ -329,7 +334,7 @@ class AssistantTurnService {
         notCovered == null
             ? AssistantStatus.needsInput
             : AssistantStatus.abstained,
-        notCovered ?? AssistantText.notUnderstood(request.locale),
+        notCovered ?? AssistantText.notUnderstood(answerable, request.locale),
         source: planned.source,
       );
     }
@@ -378,6 +383,13 @@ class AssistantTurnService {
 
   /// The name the 'not covered' notice knows an operation by. One without a
   /// Planner label goes by its agent.
+  /// Words for a plant disease, in English.
+  static final _aboutDisease = wholeWords(
+    'diseas(?:es?|ed)|blights?|blast|mildew|rusts?|rot(?:s|ting)?|wilt(?:s|ing)?'
+    '|mosaic|canker|anthracnose|scab|smut|damping[\\s-]+off|leaf[\\s-]+spots?'
+    '|fung(?:us|al|i)|virus(?:es)?|viral|bacteri(?:a|al|um)|infect(?:ed|ion)',
+  );
+
   static String _subject(OperationSpec spec) =>
       spec.plannerLabel?.name ?? spec.id.value.split('.').first;
 
@@ -385,7 +397,9 @@ class AssistantTurnService {
   /// plan if the model is absent, fails or is rejected by validation.
   ///
   /// The trained Planner may also decline. That is its answer, so the keyword
-  /// rules do not overrule it; only an attached photo is still looked at.
+  /// rules do not overrule it. Only an attached photo is still looked at,
+  /// because the Planner also declines a vague "what is this?". A photo sent to
+  /// ask about a disease is not: the pest model would name a pest.
   Future<_Planned?> _plan(
     AssistantRequest request,
     ResolvedTurn turn,
@@ -479,6 +493,17 @@ class AssistantTurnService {
             usesAdapter && error.code == PlannerFailureCode.unsupportedRequest;
         // Any other planner failure falls through to the keyword plan.
       }
+    }
+
+    if (declined &&
+        request.photoReference != null &&
+        _aboutDisease.hasMatch(request.question) &&
+        !catalog.operations.any((spec) => _subject(spec) == 'disease')) {
+      return (
+        result: null,
+        source: PlanSource.languageModel,
+        notCovered: notCovered.isEmpty ? const ['disease'] : notCovered,
+      );
     }
 
     final proposal = fallbackProposal(

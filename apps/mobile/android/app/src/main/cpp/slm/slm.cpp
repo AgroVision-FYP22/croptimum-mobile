@@ -1,4 +1,6 @@
+#include <android/log.h>
 #include <cstring>
+#include <ggml-backend.h>
 #include <jni.h>
 #include <llama.h>
 
@@ -147,6 +149,23 @@ llama_token sample(Engine &e, llama_sampler *grammar, int vocabulary_size,
     llama_sampler_accept(grammar, token);
     return token;
 }
+
+// Loads ggml's CPU code for this processor, best first. ggml checks the
+// processor before it runs any code from a library and returns null when an
+// instruction is missing, so an older phone falls through to armv8.0. The
+// levels that need SVE or SME are not used: they have not been tested here.
+void load_cpu_backend() {
+#ifdef CROPTIMUM_SLM_CPU_VARIANTS
+    for (const char *level : {"armv8.6_1", "armv8.2_2", "armv8.2_1", "armv8.0_1"}) {
+        const auto library = std::string("libggml-cpu-android_") + level + ".so";
+        if (ggml_backend_load(library.c_str())) {
+            __android_log_print(ANDROID_LOG_INFO, "CroptimumSlm", "CPU code: %s", level);
+            return;
+        }
+    }
+    throw std::runtime_error("No CPU code for this processor");
+#endif
+}
 } // namespace
 
 #define JNI_SLM(name) Java_org_croptimum_croptimum_1mobile_SlmChannel_native##name
@@ -154,7 +173,10 @@ llama_token sample(Engine &e, llama_sampler *grammar, int vocabulary_size,
 extern "C" JNIEXPORT jlong JNICALL JNI_SLM(Create)(JNIEnv *env, jobject) {
     try {
         static std::once_flag initialized;
-        std::call_once(initialized, llama_backend_init);
+        std::call_once(initialized, [] {
+            load_cpu_backend();
+            llama_backend_init();
+        });
         return reinterpret_cast<jlong>(new Engine());
     } catch (const std::exception &error) { report(env, error); return 0; }
 }

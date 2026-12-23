@@ -1,4 +1,4 @@
-"""Collect the debug LFM2 multi-sequence and Android memory probe."""
+"""Collect the debug multi-sequence and Android memory probe."""
 
 import argparse
 from datetime import datetime, timezone
@@ -13,7 +13,7 @@ import time
 
 PACKAGE = "org.croptimum.croptimum_mobile"
 MARKER = "KvMultiProbe "
-MODEL_SHA = "684e8406dc13321452b3f6aeca432776e2a6a7e1ad6c23f7887b8fe3efbe2efa"
+MODEL_SHA = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
 
 
 def main():
@@ -41,9 +41,9 @@ def main():
         return result.stdout.strip()
 
     installed_hash = call("shell", "run-as", PACKAGE, "sha256sum",
-                          "no_backup/LFM2-700M-Q4_K_M.gguf").split()[0]
+                          "no_backup/Qwen_Qwen3-0.6B-Q4_K_M.gguf").split()[0]
     if installed_hash != MODEL_SHA:
-        raise SystemExit("Installed LFM2 model checksum does not match")
+        raise SystemExit("Installed model checksum does not match")
     with args.apk.open("rb") as apk:
         apk_hash = hashlib.file_digest(apk, "sha256").hexdigest()
     root = Path(__file__).resolve().parents[2]

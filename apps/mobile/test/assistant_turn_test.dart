@@ -445,7 +445,11 @@ void main() {
 
     test('a decline is final, whatever the keywords say', () async {
       for (final (output, status, notice) in [
-        ('none', AssistantStatus.needsInput, 'not clear what you want'),
+        (
+          'none',
+          AssistantStatus.needsInput,
+          'You can ask about: the weather; pests.',
+        ),
         ('price', AssistantStatus.abstained, 'market prices'),
       ]) {
         final r = await rig(
@@ -500,6 +504,27 @@ void main() {
         expect(answer.status, AssistantStatus.answered, reason: _why(answer));
         expect(answer.tasks.single.operation, 'pest.identify');
         expect(planning, hasLength(calls));
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+
+    test('a photo sent about a disease gets no pest name', () async {
+      for (final wholePlan in [false, true]) {
+        final r = await rig(
+          model: replying('none', []),
+          trained: !wholePlan,
+          wholePlan: wholePlan,
+        );
+        final answer = await r.service.ask(
+          const AssistantRequest(
+            question: 'Is this a disease on my chilli?',
+            photoReference: 'file:///photos/1.jpg',
+          ),
+        );
+        expect(answer.status, AssistantStatus.abstained);
+        expect(answer.tasks, isEmpty);
+        expect(answer.notice, contains('plant diseases'));
         await store.close();
         File(path).deleteSync();
       }
@@ -725,7 +750,7 @@ void main() {
       );
 
       expect(answer.status, AssistantStatus.needsInput);
-      expect(answer.notice, contains('not clear what you want to know'));
+      expect(answer.notice, contains('You can ask about: the weather; pests.'));
       expect(answer.tasks, isEmpty);
     });
 

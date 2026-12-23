@@ -1,6 +1,6 @@
 # ADR 0010: fixed rules read the farmer's facts into turn slots
 
-Status: accepted, English only. Date: 22 December 2026.
+Status: accepted, English only. Date: 22 December 2026, extended 23 December 2026.
 
 ## Context
 
@@ -12,7 +12,8 @@ Readers in `apps/mobile/lib/app/turn_inputs/` fill typed slots before planning. 
 
 | Slot | Reader | Reads |
 |---|---|---|
-| `crop` | `CropReader` | One crop, by the names in the soil pack |
+| `location` | `TurnLocationResolver` | One district, or one of 333 towns |
+| `crop` | `CropReader` | One crop, by the names in the soil pack and a list of other crops |
 | `area` | `readArea` | A number and an area unit |
 | `fertilizer_conditions` | `readConditions` | Zone, water, cropping, growth habit, variety age, district |
 | `soil_test` | `readSoilTest` | pH 3.0 to 10.0, and the texture if the lime table has it |
@@ -27,6 +28,17 @@ Readers in `apps/mobile/lib/app/turn_inputs/` fill typed slots before planning. 
 ### Dates
 
 An English time gone by ("three weeks ago", "yesterday", "last month", "last Monday", a past date) is background when the message also names a day to come. So is "now" beside another day. The farmer is still asked when the message asks about both ("did it rain yesterday, and will it rain tomorrow?") or joins them ("now or tomorrow"). "Last Monday" used to be read as next Monday. Sinhala and Tamil behave as before.
+
+### Towns, other crops and rain (23 December)
+
+The development questions of the Planner evaluation showed that a town, or a crop outside the soil pack, was asked for although the farmer had given it. The lists below were written for the whole country, not from the missed questions, and the sealed test questions were not read.
+
+- **Towns** (`sri_lanka_towns.dart`): 333 towns of the 25 districts, with positions from GeoNames (CC BY 4.0, looked up once through the Open-Meteo geocoding service). A town gives its own position and its district for the fertilizer tables. "Ella, Badulla" is Ella. Two towns are asked about. A town whose position could not be confirmed is not in the list, so its farmer is still asked for a place.
+- **Other crops** (`other_crops.dart`): about 100 crops the pack does not name. The soil agent then says that its guides do not list the crop. A name with another common meaning, such as lime or rubber, counts only as "lime tree" or "rubber plantation". "Turmeric beside my paddy" now names two crops and is asked about.
+- **Districts:** a district after "be", "if" or "when" ("what will it be like in Galle") was dropped from the conditions. That was a mistake.
+- **Rain:** "I grow maize with the rain" and "we rely on rain water" mean rainfed.
+- **Prices:** "today's coconut price" beside "rain tomorrow" is not a second forecast day.
+- **Asking:** a missing crop or soil test is asked for by name, and a declined question lists what the app can answer. The Sinhala and Tamil wording is a machine draft for a native speaker to review.
 
 ## Differences from the proposal
 
@@ -49,9 +61,10 @@ The 84 English originals of the evaluation kit, with the topic taken from the da
 
 Four of the five still asking are about turmeric (2), capsicum and cinnamon, which the pack does not name. The fifth is a follow-up that names no crop.
 
+These counts are from 22 December, before the lists above. On the 79 scored development questions of the Planner evaluation, the whole plan is now right for 75, from 68. Those questions pointed to the gaps, so this too is a development result.
+
 ## Consequences
 
-- A crop the pack does not know is invisible. If the message also names one it knows ("turmeric beside my paddy"), that one is read. Once profiles exist, the saved crop would be used for a turmeric question; this needs the names of other crops before profiles ship.
 - The default topic Planner has no entry for `soil.test`. The keyword plan and both trained-adapter modes ([ADR 0009](0009-topic-planner.md), [ADR 0012](0012-whole-plan-planner.md)) use the soil test.
 - The whole-plan Planner is shown the words each value was read from.
 - The keyword plan still selects every soil operation it can bind. With the crop now known, a disease question that mentions soil can get a fertilizer answer. Operation triggers (Stage B) are the fix.

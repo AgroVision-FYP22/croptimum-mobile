@@ -5,9 +5,10 @@ import 'package:croptimum_local_ai/croptimum_local_ai.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
-/// SHA-256 of the adapter each role should use, set at build time. An empty
-/// value, the default, means the role has no adapter.
-const _plannerAdapter = String.fromEnvironment(
+/// SHA-256 of an adapter supplied by hand, set at build time. Empty, the
+/// default, means the downloaded `plannerAdapter` for the Planner, and no
+/// adapter for the Judge.
+const customPlannerAdapter = String.fromEnvironment(
   'CROPTIMUM_PLANNER_ADAPTER_SHA256',
 );
 const _judgeAdapter = String.fromEnvironment('CROPTIMUM_JUDGE_ADAPTER_SHA256');
@@ -20,7 +21,7 @@ const _judgeAdapter = String.fromEnvironment('CROPTIMUM_JUDGE_ADAPTER_SHA256');
 Future<Map<SlmRole, RoleAdapter>> usableRoleAdapters(
   String modelPath, {
   required bool trainedPlanner,
-  String plannerSha256 = _plannerAdapter,
+  required String plannerSha256,
   String judgeSha256 = _judgeAdapter,
   void Function(String message)? onUnusable,
 }) async {
