@@ -77,6 +77,7 @@ WorkflowExecutor buildWorkflowExecutor({
   DateTime Function()? clock,
   Duration retryDelay = const Duration(seconds: 1),
   SlmInference? inference,
+  FinalizerPrompts finalizerPrompts = const FinalizerPrompts(),
   void Function(OperationId, Object, StackTrace)? onRunnerError,
 }) {
   final now = clock ?? DateTime.now;
@@ -113,7 +114,7 @@ WorkflowExecutor buildWorkflowExecutor({
       onRunnerError: onRunnerError,
     ),
     identityGenerator: identities ?? RandomIdentityGenerator(),
-    finalizer: _finalizer(registrations, now, inference),
+    finalizer: _finalizer(registrations, now, inference, finalizerPrompts),
     retryDelay: retryDelay,
   );
 }
@@ -122,6 +123,7 @@ WorkflowFinalizer _finalizer(
   List<AgentRegistration> registrations,
   DateTime Function() now,
   SlmInference? inference,
+  FinalizerPrompts prompts,
 ) {
   final gate = DeterministicFinalizer(
     synthesizer: TemplateSynthesizer(renderers: renderersFrom(registrations)),
@@ -130,7 +132,11 @@ WorkflowFinalizer _finalizer(
   );
   return inference == null
       ? gate
-      : SlmFinalizer(inference: inference, evidenceGate: gate);
+      : SlmFinalizer(
+          inference: inference,
+          evidenceGate: gate,
+          prompts: prompts,
+        );
 }
 
 OperationCatalog _catalogFor(

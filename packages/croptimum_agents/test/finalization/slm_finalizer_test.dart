@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
@@ -75,6 +77,36 @@ void main() {
       expect(model.requests.last.input, contains('Rain is 3 mm.'));
     },
   );
+
+  test('the trained prompts match the training code', () {
+    final file = jsonDecode(
+      File('test/finalization/trained_prompts.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    expect(file['synthesizer'], {
+      'short': synthesizerTrainedShortPrompt,
+      'long': synthesizerTrainedLongPrompt,
+    });
+    expect(file['judge'], {
+      'short': SlmFinalizer.judgeInstructions,
+      'long': judgeTrainedLongPrompt,
+    });
+  });
+
+  test('each stage uses the prompt it was given', () async {
+    final model = FakeInference([
+      const SlmSuccess('Rain is 3 mm.', metrics),
+      const SlmSuccess('PASS', metrics),
+    ]);
+    await run(
+      SlmFinalizer(
+        inference: model,
+        evidenceGate: Gate(pass),
+        prompts: const FinalizerPrompts(synthesizer: 's', judge: 'j'),
+      ),
+    );
+    expect(model.requests.map((r) => r.instructions), ['s', 'j']);
+    expect(model.requests.map((r) => r.fixedInstructionPrefix), ['s', 'j']);
+  });
 
   test('refuses invalid or negative semantic verdicts', () async {
     for (final verdict in ['ABSTAIN', 'PASS extra', '']) {

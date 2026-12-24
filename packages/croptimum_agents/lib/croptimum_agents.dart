@@ -14,6 +14,7 @@ export 'src/disease/disease_renderer.dart';
 export 'src/disease/disease_services.dart';
 export 'src/disease/disease_task_runner.dart';
 export 'src/finalization/deterministic_finalizer.dart';
+export 'src/finalization/finalizer_prompts.dart';
 export 'src/finalization/slm_finalizer.dart';
 export 'src/judge/deterministic_judge.dart';
 export 'src/judge/issue.dart';

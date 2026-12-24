@@ -5,13 +5,30 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'lost_content.dart';
 
+/// The instructions of both stages. Each must fit the adapter that
+/// [SlmFinalizer.inference] applies to its role; the defaults are for none.
+final class FinalizerPrompts {
+  const FinalizerPrompts({
+    this.synthesizer = SlmFinalizer.synthesisInstructions,
+    this.judge = SlmFinalizer.judgeInstructions,
+  });
+
+  final String synthesizer;
+  final String judge;
+}
+
 /// Uses a checked, evidence-backed draft as the only source for two bounded
 /// language-model stages. The model never changes workflow state.
 class SlmFinalizer implements WorkflowFinalizer {
-  SlmFinalizer({required this.inference, required this.evidenceGate});
+  SlmFinalizer({
+    required this.inference,
+    required this.evidenceGate,
+    this.prompts = const FinalizerPrompts(),
+  });
 
   final SlmInference inference;
   final WorkflowFinalizer evidenceGate;
+  final FinalizerPrompts prompts;
 
   static const synthesisInstructions =
       'You are the Croptimum answer synthesizer. Rewrite the supplied checked '
@@ -55,7 +72,7 @@ class SlmFinalizer implements WorkflowFinalizer {
       final source = gate.finalText!;
       final draft = await _infer(
         role: SlmRole.synthesizer,
-        instructions: synthesisInstructions,
+        instructions: prompts.synthesizer,
         input: jsonEncode({'locale': locale, 'checkedFindings': source}),
         limit: maxSynthesisTokens,
         deadline: deadline,
@@ -73,7 +90,7 @@ class SlmFinalizer implements WorkflowFinalizer {
       }
       final verdict = await _infer(
         role: SlmRole.judge,
-        instructions: judgeInstructions,
+        instructions: prompts.judge,
         input: jsonEncode({'checkedFindings': source, 'candidate': draft}),
         limit: 8,
         deadline: deadline,

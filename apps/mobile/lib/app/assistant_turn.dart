@@ -147,6 +147,7 @@ class AssistantTurnService {
     this.onRunnerError,
     this.trainedPrompt,
     this.wholePlanPrompt,
+    this.finalizerPrompts = const FinalizerPrompts(),
   }) : assert(
          trainedPrompt == null || wholePlanPrompt == null,
          'One adapter, one prompt.',
@@ -175,6 +176,9 @@ class AssistantTurnService {
 
   /// The same for the adapter that writes whole plans. Give at most one.
   final WholePlanPrompt? wholePlanPrompt;
+
+  /// Must fit the adapters that [inference] applies to those two roles.
+  final FinalizerPrompts finalizerPrompts;
   final DateTime Function() _clock;
 
   late final RequestIdentityGenerator _ids =
@@ -547,6 +551,7 @@ class AssistantTurnService {
       clock: _clock,
       retryDelay: retryDelay,
       inference: inference,
+      finalizerPrompts: finalizerPrompts,
       onRunnerError: onRunnerError,
     );
     _executor = executor;

@@ -20,6 +20,7 @@ import 'local_models.dart';
 import 'placement_observations.dart';
 import 'role_adapters.dart';
 import 'soil_packs.dart';
+import 'trained_prompts.dart';
 import 'turn_composition.dart';
 import 'turn_inputs/geolocator_phone_location.dart';
 import 'turn_inputs/turn_date_reader.dart';
@@ -228,6 +229,7 @@ Future<AssistantTurnService> createAssistantService({
     wholePlanPrompt: hasPlannerAdapter && _wholePlanPlanner
         ? WholePlanPrompt(declared, style: promptStyle)
         : null,
+    finalizerPrompts: trainedFinalizerPrompts(adapters.keys.toSet()),
     clock: clock,
   );
 }
