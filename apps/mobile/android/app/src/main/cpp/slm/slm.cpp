@@ -582,26 +582,46 @@ extern "C" JNIEXPORT void JNICALL JNI_SLM(MultiRelease)(
     e.context.reset();
 }
 
-// Save and restore the complete native sequence state for a verified prefix.
+// Decodes a fixed prefix alone into [sequence] and returns the size in bytes of
+// the complete state llama.cpp would save for it.
+extern "C" JNIEXPORT jlong JNICALL JNI_SLM(PrefillFixedPrefix)(
+    JNIEnv *env, jobject, jlong handle, jintArray tokens, jint sequence) {
+    try {
+        auto &e = engine(handle);
+        check_sequence(e, sequence);
+        const int count = env->GetArrayLength(tokens);
+        if (count < 1 || count >= static_cast<int>(llama_n_ctx(e.context.get())))
+            throw std::runtime_error("Invalid prefix length");
+        std::vector<llama_token> ids(count);
+        env->GetIntArrayRegion(tokens, 0, count, ids.data());
+        if (env->ExceptionCheck()) return 0;
+        if (!clear_sequence(e, sequence)) throw std::runtime_error("Cannot clear the prefix sequence");
+        for (int i = 0; i < count; i += batch_size)
+            decode(e, ids.data() + i, std::min(batch_size, count - i), i, false, sequence);
+        const auto size = llama_state_seq_get_size(e.context.get(), sequence);
+        if (!size) throw std::runtime_error("Cannot measure the prefix state");
+        return static_cast<jlong>(size);
+    } catch (const std::exception &error) { report(env, error); return 0; }
+}
+
+// Saves the complete state of the prefix that PrefillFixedPrefix left in
+// [sequence].
 extern "C" JNIEXPORT jlong JNICALL JNI_SLM(SaveFixedPrefix)(
     JNIEnv *env, jobject, jlong handle, jintArray tokens, jbyteArray path, jint sequence) {
     try {
         auto &e = engine(handle);
-        const int count = env->GetArrayLength(tokens);
-        if (count < 1 || count >= static_cast<int>(llama_n_ctx(e.context.get())))
-            throw std::runtime_error("Invalid prefix length");
         check_sequence(e, sequence);
+        const int count = env->GetArrayLength(tokens);
+        auto memory = llama_get_memory(e.context.get());
+        if (count < 1 || llama_memory_seq_pos_max(memory, sequence) != count - 1)
+            throw std::runtime_error("The prefix to save is not in the sequence");
         std::vector<llama_token> ids(count);
         env->GetIntArrayRegion(tokens, 0, count, ids.data());
         if (env->ExceptionCheck()) return 0;
-        if (!clear_sequence(e, sequence)) throw std::runtime_error("Cannot clear the save sequence");
-        for (int i = 0; i < count; i += batch_size)
-            decode(e, ids.data() + i, std::min(batch_size, count - i), i, false, sequence);
         const auto filename = bytes(env, path);
         const auto saved = llama_state_seq_save_file(
             e.context.get(), filename.c_str(), sequence, ids.data(), ids.size());
         if (!saved) throw std::runtime_error("Native state save failed");
-        auto memory = llama_get_memory(e.context.get());
         std::ofstream positions(filename + ".pos", std::ios::trunc);
         positions << llama_memory_seq_pos_min(memory, sequence) << " "
                   << llama_memory_seq_pos_max(memory, sequence);

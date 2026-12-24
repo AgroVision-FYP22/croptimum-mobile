@@ -118,6 +118,43 @@ void main() {
     expect(backend.residencyCapabilities.residencyBlocker, 'single_sequence_context');
   });
 
+  test('says why the phone could not hold the resident context', () async {
+    mock({
+      'load': (_) => null,
+      'residencyInfo': (_) => {
+        ...info(sequences: 1),
+        'limitation': 'low_memory_for_resident_context',
+      },
+    });
+    final backend = AndroidResidencyBackend();
+    await backend.load(SlmCancellation());
+    expect(backend.contextTokens, 2048);
+    expect(backend.residencyCapabilities.supportsResidency, isFalse);
+    expect(
+      backend.residencyCapabilities.residencyBlocker,
+      'low_memory_for_resident_context',
+    );
+  });
+
+  test('a fixed prompt over the limit fails with the native message', () async {
+    const message = 'The fixed planner prompt is too long to cache';
+    mock({
+      'generate': (_) =>
+          throw PlatformException(code: 'inference', message: message),
+    });
+    await expectLater(
+      AndroidResidencyBackend().generateWithPath(
+        request,
+        prompt,
+        SlmCancellation(),
+        KvExecutionPath.prefill,
+      ),
+      throwsA(
+        isA<PlatformException>().having((e) => e.message, 'message', message),
+      ),
+    );
+  });
+
   test('execution paths map to native paths and persistence', () async {
     mock({
       'load': (_) => null,

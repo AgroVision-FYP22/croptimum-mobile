@@ -303,6 +303,39 @@ void main() {
     await rig.close();
   });
 
+  // The sizes of the Android contexts, with prompts of realistic length.
+  for (final (contextTokens, kept) in [(5120, 3), (2048, 0)]) {
+    test('$contextTokens tokens keep $kept long prompts between calls', () async {
+      final rig = Rig(
+        KvPolicyMode.allResident,
+        backend: FakeBackend(
+          capabilities: RoleResidencyCapabilities(
+            sequenceCapacity: 4,
+            supportsSequenceCopy: true,
+            supportsDiskRestore: true,
+            contextTokens: contextTokens,
+            stateVerified: true,
+          ),
+          fixedLength: 1000,
+          promptLength: 1400,
+        ),
+      );
+      for (var turn = 0; turn < 2; turn++) {
+        for (final role in roles) {
+          expect(
+            await rig.host.infer(request(role, out: 512)),
+            isA<SlmSuccess>(),
+          );
+        }
+      }
+      final hits = rig.backend.calls.where((c) => c.endsWith(':resident'));
+      final released = rig.backend.calls.where((c) => c.startsWith('release'));
+      expect(hits, hasLength(kept));
+      expect(released, kept == 3 ? isEmpty : isNotEmpty);
+      await rig.close();
+    });
+  }
+
   test('events carry no prompt text and serialize as JSON lines', () async {
     final rig = Rig(KvPolicyMode.adaptive);
     await rig.run(SlmRole.planner);
