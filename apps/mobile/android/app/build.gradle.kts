@@ -4,17 +4,52 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val pestBundle = file("pest_bundle")
+// -PpestBundleDir=<absolute path> lets several checkouts share one prepared bundle.
+val pestBundle = file(providers.gradleProperty("pestBundleDir").orNull ?: "pest_bundle")
 val includeLocalSlm = providers.gradleProperty("includeLocalSlm")
     .orNull?.toBooleanStrictOrNull() ?: true
 // Local simulator/debug builds may opt out with -PincludePestBundle=false.
 val includePestBundle = providers.gradleProperty("includePestBundle")
     .orNull?.toBooleanStrictOrNull() ?: true
 if (includePestBundle) {
-    check(pestBundle.resolve("ready").isFile) {
-        "Android builds require the Pest Agent bundle. Run python ml/prepare_pest_bundle.py from the repository root."
+    // "ready" is written last, so a bundle without it is incomplete.
+    val missing = listOf(
+        "runtime.aar",
+        "sqlite.aar",
+        "assets/pest/vision.onnx",
+        "assets/pest/references.f16",
+        "assets/pest/order.txt",
+        "assets/pest/catalog.json",
+        "assets/pest/documents.sqlite",
+        "assets/pest/hashes.json",
+        "ready",
+    ).filterNot { pestBundle.resolve(it).isFile }
+    if (missing.isNotEmpty()) {
+        throw GradleException(
+            """
+            |The Pest Agent bundle in $pestBundle is incomplete. Missing: ${missing.joinToString()}.
+            |Get croptimum-pest-model-int8.zip (it contains vision.onnx) from the team, then run from the repository root:
+            |  python3 ml/prepare_pest_bundle.py --model-source PATH_TO_ZIP
+            |For a debug build without Pest, pass --android-project-arg=includePestBundle=false to flutter.
+            """.trimMargin(),
+        )
     }
 }
+
+// Flutter puts its own libraries in the APK only for the platforms it was asked
+// to build, but packages every plugin's libraries for all of its ABIs. An ABI
+// folder without libflutter.so installs on such a device and then crashes.
+val requestedAbis = providers.gradleProperty("target-platform").orNull
+    ?.split(",")
+    ?.mapNotNull {
+        mapOf(
+            "android-arm" to "armeabi-v7a",
+            "android-arm64" to "arm64-v8a",
+            "android-x64" to "x86_64",
+        )[it]
+    }
+    .orEmpty()
+val splitPerAbi = providers.gradleProperty("split-per-abi").orNull.toBoolean()
 
 // A Pest-disabled build is for local debug runs only. Disable the release
 // variant itself (rather than inspecting requested task names, which a task
@@ -50,9 +85,18 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
+        // Flutter's plugin has already set all three ABIs here. ABI splits reject filters.
+        if (requestedAbis.isNotEmpty() && !splitPerAbi) {
+            ndk {
+                abiFilters.clear()
+                abiFilters += requestedAbis
+            }
+        }
         if (includeLocalSlm) {
             externalNativeBuild.cmake {
-                abiFilters += listOf("arm64-v8a", "x86_64")
+                // The local language model has no 32-bit build.
+                val slmAbis = listOf("arm64-v8a", "x86_64")
+                abiFilters += slmAbis.filter { it in requestedAbis }.ifEmpty { slmAbis }
                 // The arm64 build has several C++ libraries, which must share one runtime.
                 arguments += "-DANDROID_STL=c++_shared"
                 providers.gradleProperty("localSlmLlamaSource").orNull?.let {
