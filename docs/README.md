@@ -1,5 +1,7 @@
 # Design and research notes
 
+**Taking over the work? Start with the [handover](handover.md).**
+
 Start with the [project architecture](../README.md), the [repository map](../REPO_STRUCTURE.md) and the README of the package you are working in. Use those guides to understand the component boundaries and the Planner decisions discussed so far.
 
 To connect a new agent to the workflow, follow [adding an agent](guides/adding-an-agent.md).
