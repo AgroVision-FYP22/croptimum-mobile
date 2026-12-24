@@ -10,6 +10,7 @@ import 'package:croptimum_mobile/app/turn_composition.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_date_reader.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_input_builder.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_location.dart';
+import 'package:croptimum_orchestration/croptimum_orchestration.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,7 +29,13 @@ void main() {
   late Directory root;
 
   setUp(() => root = Directory.systemTemp.createTempSync('disease_files'));
-  tearDown(() => root.deleteSync(recursive: true));
+  tearDown(() {
+    try {
+      root.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Windows cannot delete the pack while it is open.
+    }
+  });
 
   void place(String kind, String file, List<int> bytes) =>
       File('${root.path}/$kind/disease/$file')
@@ -101,11 +108,14 @@ void main() {
   }, skip: _needsPack);
 
   group('a whole question, with the real pack', () {
-    Future<AssistantAnswer> ask(String question, {String? photo}) async {
+    Future<AssistantAnswer> ask(
+      String question, {
+      String? photo,
+      String? plan,
+    }) async {
       placePack();
-      final registrations = [
-        diseaseRegistration(services: (await open()).services!),
-      ];
+      final services = (await open()).services!;
+      final registrations = [diseaseRegistration(services: services)];
       final store = await openWorkflowStore(
         path: '${root.path}/workflow.db',
         registrations: registrations,
@@ -120,6 +130,10 @@ void main() {
           soil: CropNamesOnly(),
         ),
         pollInterval: const Duration(milliseconds: 20),
+        inference: plan == null ? null : _PlansOnly(plan),
+        wholePlanPrompt: plan == null ? null : WholePlanPrompt(diseaseSpecs),
+        namesDisease: (question, crop) =>
+            namesDisease(services.knowledge, question, crop: crop),
       ).ask(AssistantRequest(question: question, photoReference: photo));
     }
 
@@ -130,10 +144,18 @@ void main() {
     });
 
     test('a section the guide lacks is said to be missing', () async {
-      final answer = await ask('How do I control early blight on my tomato?');
+      final answer = await ask('How do I prevent early blight on my tomato?');
 
       expect(answer.text, isNull);
       expect(answer.notice, contains('has nothing on this for Tomato early'));
+    });
+
+    test('a question about control gets the listed products', () async {
+      final answer = await ask('How do I control early blight on my tomato?');
+
+      expect(answer.text, contains('Mancozeb 75% WG: 32 g in 16 litres'));
+      expect(answer.text, contains('must be limited to three.'));
+      expect(answer.text, contains('DOA Pesticide Recommendations 2019'));
     });
 
     test('a photo without the model is said not to be checked', () async {
@@ -144,6 +166,56 @@ void main() {
 
       expect(answer.notice, contains('was not checked for plant diseases'));
       expect(answer.tasks.map((task) => task.operation), ['disease.identify']);
+    });
+
+    // What planner v1 writes for a disease question without a photo.
+    const asksForPhoto = 'disease.identify(?, crop, question)';
+
+    for (final (question, words) in [
+      ('What can I spray for anthracnose on my capsicum?', 'nthracnose'),
+      ('Is there a cure for spotted wilt on my tomato?', 'potted wilt'),
+      ('How do I control late blight on my potato?', 'ate blight'),
+    ]) {
+      test('no photo is asked for: $question', () async {
+        final answer = await ask(question, plan: asksForPhoto);
+
+        expect(answer.planSource, PlanSource.languageModel);
+        expect(answer.tasks.map((t) => t.operation), ['disease.lookup']);
+        expect(answer.missingSlot, isNull);
+        expect('${answer.text} ${answer.notice}', contains(words));
+      });
+    }
+
+    for (final question in [
+      'What is wrong with my tomato?',
+      'My tomato leaves are yellow with brown spots. What is it?',
+      'My tomato seedlings are falling over at the base.',
+    ]) {
+      test('a photo is still asked for: $question', () async {
+        final answer = await ask(question, plan: asksForPhoto);
+
+        expect(answer.status, AssistantStatus.needsInput);
+        expect(answer.missingSlot, 'photo');
+      });
+    }
+
+    test('a named disease without a crop asks for the crop', () async {
+      final answer = await ask(
+        'How do I stop late blight?',
+        plan: asksForPhoto,
+      );
+
+      expect(answer.missingSlot, 'crop');
+    });
+
+    test('an attached photo is checked even if a disease is named', () async {
+      final answer = await ask(
+        'Is this late blight on my tomato?',
+        photo: 'photo-1',
+        plan: 'disease.identify(photo, crop, question)',
+      );
+
+      expect(answer.tasks.map((t) => t.operation), ['disease.identify']);
     });
   }, skip: _needsPack);
 
@@ -183,4 +255,17 @@ void main() {
       await expectLater(AndroidPhotos().bytes('gone'), unavailable);
     });
   });
+}
+
+/// Plans what it is given. Its wording is refused, so the checked text is used.
+class _PlansOnly implements SlmInference {
+  _PlansOnly(this.plan);
+
+  final String plan;
+
+  @override
+  Future<SlmResult> infer(SlmRequest request) async => SlmSuccess(
+    request.role == SlmRole.planner ? plan : '',
+    const SlmMetrics(elapsed: Duration.zero, queue: Duration.zero),
+  );
 }

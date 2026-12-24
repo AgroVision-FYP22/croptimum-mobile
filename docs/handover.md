@@ -6,12 +6,14 @@ State on 24 December 2026, branch `feat/mobile-end-to-end`. Read this first, the
 
 **In short:** the whole workflow runs on an Android emulator with the real Pest and Disease models. It has not run on a phone. Two adapters are still being trained and a new Planner pack is ready to train.
 
+**Changed after this was written:** the app now uses the weather and disease agents only. Read [ADR 0016](decisions/0016-weather-and-disease-only.md) before the parts below on pest and soil. The disease pack was rebuilt from the cloud's latest version and now gives doses: read [ADR 0017](decisions/0017-doses-on-the-phone.md). The pack in `disease-assets.zip` no longer opens in the app. Planner v5 and the trained Synthesizer and Judge are now the defaults, but their files are not online yet: read [ADR 0018](decisions/0018-trained-adapters-by-default.md). Next steps 1 and 2 are done, and step 3 is done except for publishing the files and approving ADR 0015. Step 4 is not needed while the short Synthesizer prompt is used.
+
 ## How one question is answered
 
 | Step | What does it | Uses the language model |
 |---|---|---|
 | 1. Read place, day, crop, pest name and more from the message | Fixed rules, `apps/mobile/lib/app/turn_inputs/` | No |
-| 2. Write the plan | Planner: Qwen3-0.6B with the planner v1 adapter | Yes |
+| 2. Write the plan | Planner: Qwen3-0.6B with the planner v5 adapter | Yes |
 | 3. Check and run the plan | Validator and Workflow Executor | No |
 | 4. Find the facts | Weather, Soil, Pest and Disease agents | No |
 | 5. Write the checked text | Templates and the evidence gate | No |
@@ -28,7 +30,7 @@ Tested on 24 December 2026: 2,714 Dart and Flutter tests on a Mac, 19 Kotlin tes
 |---|---|
 | Weather, Soil, Pest by name | Work on the emulator |
 | Pest and disease photos | Run with the real models. **No real photo has been tried** |
-| Disease by name | **Often the wrong plan:** the app asks for a photo. Planner v1 never learned the disease operations |
+| Disease by name | Planner v1 never learned the disease operations and often plans a photo check. Without a photo, the app now looks the named disease up instead. Symptoms described without a name still ask for a photo |
 | "This is not a leaf" | Not detected. A colour pattern got three possible diseases, with low-confidence warnings |
 | Long prompts in the cache | Up to 150 MiB for each prompt. On the emulator, a saved prompt takes 8 to 9% of the time of a full read ([measurements](kv-residency-status.md)) |
 | Linked questions, such as fertilizer that depends on rain | Not built. See the open decisions |
@@ -46,7 +48,7 @@ Ask Vihanga for these. Do not commit them or share them outside the team: the ri
 | `planner_plan_pack_v5.zip`, `synthesizer_lora_pack_v2.zip`, `judge_lora_pack_v3.zip` | Training on the GPU server. Each has its own README and CLAUDE.md |
 | `planner_eval_v2/`, `planner_eval_v3/` | Test questions. Read the rules below first |
 
-The app downloads the language model and planner v1 itself (504 MB) when you tap the button.
+The app downloads the language model (484 MB) when you tap the button. The three adapters are not published yet: copy them by hand, as the [Local AI README](../packages/croptimum_local_ai/README.md#role-adapters) shows.
 
 ## Build and run
 

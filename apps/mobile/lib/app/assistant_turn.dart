@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'android_local_model.dart';
 import 'assistant_text.dart';
 import 'fallback_plan.dart';
+import 'named_disease_plan.dart';
 import 'placement_observations.dart';
 import 'turn_composition.dart';
 import 'turn_inputs/message_text.dart';
@@ -23,6 +24,7 @@ class AssistantRequest {
     required this.question,
     this.locale = 'en-LK',
     this.pickedDate,
+    this.pickedCrop,
     this.photoReference,
   });
 
@@ -31,6 +33,10 @@ class AssistantRequest {
 
   /// A day chosen on a date picker, `YYYY-MM-DD`.
   final String? pickedDate;
+
+  /// The crop given with the question, such as `tomato`. It is used instead of
+  /// any crop the question names.
+  final String? pickedCrop;
 
   /// The stored reference of an attached photo.
   final String? photoReference;
@@ -148,6 +154,7 @@ class AssistantTurnService {
     this.trainedPrompt,
     this.wholePlanPrompt,
     this.finalizerPrompts = const FinalizerPrompts(),
+    this.namesDisease,
   }) : assert(
          trainedPrompt == null || wholePlanPrompt == null,
          'One adapter, one prompt.',
@@ -179,6 +186,9 @@ class AssistantTurnService {
 
   /// Must fit the adapters that [inference] applies to those two roles.
   final FinalizerPrompts finalizerPrompts;
+
+  /// When given, a named disease is looked up when there is no photo to check.
+  final DiseaseNameCheck? namesDisease;
   final DateTime Function() _clock;
 
   late final RequestIdentityGenerator _ids =
@@ -252,6 +262,7 @@ class AssistantTurnService {
     final inputs = await inputBuilder.build(
       question: request.question,
       pickedDate: request.pickedDate,
+      pickedCrop: request.pickedCrop,
       photoReference: request.photoReference,
     );
 
@@ -412,10 +423,15 @@ class AssistantTurnService {
     Completer<void> cancellation,
   ) async {
     final slots = inputs.planningInputs;
-    PlanValidationResult validate(PlannerProposal proposal) =>
+    Future<PlanValidationResult> validate(PlannerProposal proposal) async =>
         PlanValidator().validate(
           ValidatePlanRequest(
-            proposal: proposal,
+            proposal: await _withNamedDisease(
+              proposal,
+              request.question,
+              catalog,
+              inputs,
+            ),
             turn: turn,
             catalog: catalog,
             inputs: slots,
@@ -469,7 +485,7 @@ class AssistantTurnService {
             cancellation: cancellation.future,
           ),
         );
-        final result = validate(proposal);
+        final result = await validate(proposal);
         if (result.status != PlanValidationStatus.invalid) {
           return (
             result: result,
@@ -520,10 +536,33 @@ class AssistantTurnService {
     );
     if (proposal == null && !declined) return null;
     return (
-      result: proposal == null ? null : validate(proposal),
+      result: proposal == null ? null : await validate(proposal),
       source: declined ? PlanSource.languageModel : PlanSource.keywords,
       notCovered: notCovered,
     );
+  }
+
+  /// See [lookUpNamedDisease]. If the guide cannot be read, [proposal] stays.
+  Future<PlannerProposal> _withNamedDisease(
+    PlannerProposal proposal,
+    String question,
+    OperationCatalog catalog,
+    TurnInputs inputs,
+  ) async {
+    final check = namesDisease;
+    if (check == null) return proposal;
+    try {
+      return await lookUpNamedDisease(
+        proposal,
+        catalog: catalog,
+        inputs: inputs,
+        question: question,
+        namesDisease: check,
+      );
+    } on PortException catch (error) {
+      debugPrint('Disease names not read: ${error.code.name}');
+      return proposal;
+    }
   }
 
   Future<AssistantAnswer> _execute(

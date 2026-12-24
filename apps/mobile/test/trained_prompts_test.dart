@@ -29,6 +29,20 @@ void main() {
     expect(short.judge, SlmFinalizer.judgeInstructions);
   });
 
+  test('the pinned adapters get the short prompts and no others', () {
+    final prompts = trainedFinalizerPrompts(both, pinned: both);
+    expect(prompts.synthesizer, synthesizerTrainedShortPrompt);
+    expect(prompts.judge, SlmFinalizer.judgeInstructions);
+    expect(
+      () => trainedFinalizerPrompts(both, pinned: both, synthesizer: 'long'),
+      throwsStateError,
+    );
+    expect(
+      () => trainedFinalizerPrompts(both, pinned: both, judge: 'long'),
+      throwsStateError,
+    );
+  });
+
   test('an adapter without a known prompt stops the start', () {
     expect(() => trainedFinalizerPrompts(both), throwsStateError);
     expect(

@@ -3,15 +3,28 @@
 final class PinnedFile {
   const PinnedFile({
     required this.name,
-    required this.url,
+    this.url,
     required this.sizeBytes,
     required this.sha256,
   });
 
   final String name;
-  final String url;
+
+  /// Null while the file is not published. It must then be copied to the phone
+  /// by hand, and the download stops with an [UnpublishedFile].
+  final String? url;
   final int sizeBytes;
   final String sha256;
+}
+
+/// The app needs [name], which cannot be downloaded yet.
+final class UnpublishedFile implements Exception {
+  const UnpublishedFile(this.name);
+
+  final String name;
+
+  @override
+  String toString() => 'UnpublishedFile: $name must be copied by hand.';
 }
 
 /// The model all roles share. `SlmChannel.kt` holds the same file name and
@@ -26,14 +39,26 @@ const baseModel = PinnedFile(
   sha256: '9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14',
 );
 
-/// The Planner's LoRA adapter for [baseModel]. It writes whole plans in the
-/// `plan-v1` format. For a new version, change these values together; if its
-/// format differs, `WholePlanPrompt` changes with it.
+/// The Planner's LoRA adapter for [baseModel]: planner v5, trained with the long
+/// instructions. It writes whole plans in the `plan-v1` format. For a new
+/// version, change these values together; if its format or its instructions
+/// differ, `WholePlanPrompt` or `resolvePlannerPromptStyle` changes with it.
 const plannerAdapter = PinnedFile(
-  name: 'planner-v1.gguf',
-  url:
-      'https://huggingface.co/croptimum/mobile-planner-lora/resolve/'
-      'be89e73de4b11da5ba9733c22950d6289f1a8a0e/planner-v1.gguf',
+  name: 'planner-v5-long.gguf',
   sizeBytes: 20212352,
-  sha256: 'd72b7ff522c797f528f736d0919094d147399caae1cba08fb214b833806a5eae',
+  sha256: 'bc7cceea3e5940f8f3f2aa3f9e667bb1f1760011a3d54797e4f92a7cc6bdaa57',
+);
+
+/// The Synthesizer's adapter, trained with its short prompt.
+const synthesizerAdapter = PinnedFile(
+  name: 'synthesizer-v2-short.gguf',
+  sizeBytes: 20212352,
+  sha256: '8d7f974d5ee34910dc91f2f56a9bec7b88262e511d0caef0c0bfbf86c17a18c0',
+);
+
+/// The Judge's adapter, trained with its short prompt.
+const judgeAdapter = PinnedFile(
+  name: 'judge-v3-short.gguf',
+  sizeBytes: 20212352,
+  sha256: '534952806255af6a9241e40c51b4a1806a3f9bf8d5c001dbd14d379021e2b9f9',
 );

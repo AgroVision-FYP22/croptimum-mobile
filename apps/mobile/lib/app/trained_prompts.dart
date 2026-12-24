@@ -2,7 +2,7 @@ import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 /// The prompt a hand-supplied adapter was trained with: `short` or `long`.
-/// Needed for a Synthesizer adapter; empty means `short` for the Judge.
+/// Needed for such a Synthesizer adapter; empty means `short` for the Judge.
 const _synthesizerPrompt = String.fromEnvironment(
   'CROPTIMUM_SYNTHESIZER_PROMPT',
 );
@@ -15,12 +15,13 @@ const _judgePrompt = String.fromEnvironment('CROPTIMUM_JUDGE_PROMPT');
 /// for a name that is not a prompt, which is a mistake in the build.
 FinalizerPrompts trainedFinalizerPrompts(
   Set<SlmRole> ready, {
+  Set<SlmRole> pinned = const {},
   String synthesizer = _synthesizerPrompt,
   String judge = _judgePrompt,
 }) => FinalizerPrompts(
   synthesizer: !ready.contains(SlmRole.synthesizer)
       ? SlmFinalizer.synthesisInstructions
-      : switch (synthesizer) {
+      : switch (_setting(SlmRole.synthesizer, synthesizer, pinned)) {
           'short' => synthesizerTrainedShortPrompt,
           'long' => synthesizerTrainedLongPrompt,
           _ => throw StateError(
@@ -29,9 +30,16 @@ FinalizerPrompts trainedFinalizerPrompts(
         },
   judge: !ready.contains(SlmRole.judge)
       ? SlmFinalizer.judgeInstructions
-      : switch (judge) {
+      : switch (_setting(SlmRole.judge, judge, pinned)) {
           '' || 'short' => SlmFinalizer.judgeInstructions,
           'long' => judgeTrainedLongPrompt,
           _ => throw StateError('Set CROPTIMUM_JUDGE_PROMPT to short or long.'),
         },
 );
+
+/// The adapters [pinned] in `local_models.dart` were trained with `short`.
+String _setting(SlmRole role, String setting, Set<SlmRole> pinned) {
+  if (!pinned.contains(role)) return setting;
+  if (setting == '' || setting == 'short') return 'short';
+  throw StateError('The pinned ${role.name} adapter needs the short prompt.');
+}

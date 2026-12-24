@@ -8,9 +8,9 @@ plugins {
 val pestBundle = file(providers.gradleProperty("pestBundleDir").orNull ?: "pest_bundle")
 val includeLocalSlm = providers.gradleProperty("includeLocalSlm")
     .orNull?.toBooleanStrictOrNull() ?: true
-// Local simulator/debug builds may opt out with -PincludePestBundle=false.
+// The app does not use the Pest agent. -PincludePestBundle=true still packages it.
 val includePestBundle = providers.gradleProperty("includePestBundle")
-    .orNull?.toBooleanStrictOrNull() ?: true
+    .orNull?.toBooleanStrictOrNull() ?: false
 if (includePestBundle) {
     // "ready" is written last, so a bundle without it is incomplete.
     val missing = listOf(
@@ -30,7 +30,7 @@ if (includePestBundle) {
             |The Pest Agent bundle in $pestBundle is incomplete. Missing: ${missing.joinToString()}.
             |Get croptimum-pest-model-int8.zip (it contains vision.onnx) from the team, then run from the repository root:
             |  python3 ml/prepare_pest_bundle.py --model-source PATH_TO_ZIP
-            |For a debug build without Pest, pass --android-project-arg=includePestBundle=false to flutter.
+            |The app does not need it: leave out includePestBundle=true to build without.
             """.trimMargin(),
         )
     }
@@ -50,18 +50,6 @@ val requestedAbis = providers.gradleProperty("target-platform").orNull
     }
     .orEmpty()
 val splitPerAbi = providers.gradleProperty("split-per-abi").orNull.toBoolean()
-
-// A Pest-disabled build is for local debug runs only. Disable the release
-// variant itself (rather than inspecting requested task names, which a task
-// such as `assemble` slips past) so no release artifact can be produced
-// without the Pest Agent bundle.
-androidComponents {
-    beforeVariants(selector().withBuildType("release")) { variantBuilder ->
-        if (!includePestBundle) {
-            variantBuilder.enable = false
-        }
-    }
-}
 
 android {
     namespace = "org.croptimum.croptimum_mobile"

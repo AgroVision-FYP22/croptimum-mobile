@@ -3,13 +3,11 @@ import 'package:flutter/material.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     required this.openAssistant,
-    required this.openPest,
     this.openOrchestratorSimulator,
     super.key,
   });
 
   final Widget Function() openAssistant;
-  final Widget Function() openPest;
 
   /// Debug/profile-only developer tool. `null` hides the tile (release
   /// builds), so the scripted-backend simulator is never offered to users.
@@ -43,24 +41,12 @@ class HomeScreen extends StatelessWidget {
                 leading: const Icon(Icons.chat_outlined),
                 title: const Text('Ask Croptimum'),
                 subtitle: const Text(
-                  'Ask about the weather, or send a photo of a pest.',
+                  'Ask about the weather, or send a photo of a leaf.',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => openAssistant()),
                 ),
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.pest_control),
-                title: const Text('Pest analysis'),
-                subtitle: const Text(
-                  'Identify a pest from a photo or search offline profiles.',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => openPest())),
               ),
             ),
           ],

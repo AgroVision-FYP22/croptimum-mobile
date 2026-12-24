@@ -1,8 +1,15 @@
-import 'package:croptimum_contracts/croptimum_contracts.dart' show SoilCropName;
+import 'package:croptimum_contracts/croptimum_contracts.dart'
+    show Crop, SoilCropName;
 
 import 'input_reading.dart';
 import 'message_text.dart';
 import 'other_crops.dart';
+
+/// The crops the disease agent covers, for an app without the soil pack. The
+/// other spellings and crops come from [otherCropNames].
+final diseaseCropNames = List<SoilCropName>.unmodifiable([
+  for (final crop in Crop.values) (name: crop.wireName, cropId: crop.wireName),
+]);
 
 /// Reads the one crop a message is about, from the names the soil pack knows
 /// and [otherCropNames].

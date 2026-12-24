@@ -20,22 +20,28 @@ class TurnInputBuilder {
     required this.locations,
     this.profiles,
     this.soil,
+    this.cropNames = const [],
   });
 
   final TurnDateReader dates;
   final TurnLocationResolver locations;
   final FieldProfileSource? profiles;
 
-  /// Where the crop names come from. Without it no crop is read from the
-  /// message.
+  /// Where the crop names come from. Without it, [cropNames] are used.
   final SoilKnowledge? soil;
+
+  /// Crop names for an app without the soil pack. With neither, no crop is
+  /// read from the message.
+  final List<SoilCropName> cropNames;
   CropReader? _cropReader;
 
-  /// [pickedDate] is `YYYY-MM-DD` from a date picker. [photoReference] is the
+  /// [pickedDate] is `YYYY-MM-DD` from a date picker. [pickedCrop] is a crop
+  /// given with the question, and is used instead of one read from it. [photoReference] is the
   /// stable reference of a photo already stored, never raw bytes.
   Future<TurnInputs> build({
     required String question,
     String? pickedDate,
+    String? pickedCrop,
     String? photoReference,
   }) async {
     final values = <String, TypedValue>{};
@@ -112,6 +118,12 @@ class TurnInputBuilder {
       values[turnSlotCrop] = TypedValue(type: cropValueType, value: saved);
     }
 
+    final picked = pickedCrop?.trim();
+    if (picked != null && picked.isNotEmpty) {
+      values[turnSlotCrop] = TypedValue(type: cropValueType, value: picked);
+      readings.remove(turnSlotCrop);
+    }
+
     final photo = photoReference?.trim();
     if (photo != null && photo.isNotEmpty) {
       values[turnSlotPhoto] = TypedValue(type: photoValueType, value: photo);
@@ -144,9 +156,11 @@ class TurnInputBuilder {
     required List<SourceSpan> pestSpans,
   }) async {
     final source = soil;
-    if (source == null || text.isEmpty) return InputReading.none();
+    if (text.isEmpty) return InputReading.none();
     try {
-      final reader = _cropReader ??= CropReader(await source.cropNames());
+      final reader = _cropReader ??= CropReader(
+        source == null ? cropNames : await source.cropNames(),
+      );
       return reader.read(text, pestSpans: pestSpans);
     } on PortException {
       // A question about the weather must still be answered. The soil agent

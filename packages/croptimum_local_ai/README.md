@@ -54,7 +54,7 @@ flutter test --tags model --run-skipped
 
 ## Local SLM Host implementation guide
 
-The Assistant uses **Qwen3-0.6B Q4_K_M** with the adapter **planner v1** for local planning on Android ([ADR 0013](../../docs/decisions/0013-qwen3-and-planner-v1.md)). The CPU backend uses llama.cpp b12780, two threads, a 2,048-token context and greedy decoding. The debug-only research modes use 5,120 tokens instead, so that three long role prompts can stay in memory ([sizes and measurements](../../docs/kv-residency-status.md)). A grammar built from the listed operations constrains the Planner to one-line plans ([ADR 0012](../../docs/decisions/0012-whole-plan-planner.md)). The deterministic decoder and validator still check the operation catalog, bindings and graph. The template Synthesizer and Judge remain deterministic. [Model card and license](https://huggingface.co/Qwen/Qwen3-0.6B) · [4-bit file](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF) · [Planner adapter](https://huggingface.co/croptimum/mobile-planner-lora) · [Pinned llama.cpp source and license](https://github.com/ggml-org/llama.cpp/tree/09c1410642fa0395ca234571980093bc5c7f2ef5) · [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)
+The Assistant uses **Qwen3-0.6B Q4_K_M** with a trained adapter for the Planner, the Synthesizer and the Judge on Android ([ADR 0013](../../docs/decisions/0013-qwen3-and-planner-v1.md), [ADR 0018](../../docs/decisions/0018-trained-adapters-by-default.md)). The CPU backend uses llama.cpp b12780, two threads, a 2,048-token context and greedy decoding. The debug-only research modes use 5,120 tokens instead, so that three long role prompts can stay in memory ([sizes and measurements](../../docs/kv-residency-status.md)). A grammar built from the listed operations constrains the Planner to one-line plans ([ADR 0012](../../docs/decisions/0012-whole-plan-planner.md)). The deterministic decoder and validator still check the operation catalog, bindings and graph. The template Synthesizer and Judge remain deterministic. [Model card and license](https://huggingface.co/Qwen/Qwen3-0.6B) · [4-bit file](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF) · [Planner adapter](https://huggingface.co/croptimum/mobile-planner-lora) · [Pinned llama.cpp source and license](https://github.com/ggml-org/llama.cpp/tree/09c1410642fa0395ca234571980093bc5c7f2ef5) · [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)
 
 ### Install the model on Android
 
@@ -84,7 +84,7 @@ The model file is hashed when loaded so that the checkpoint identity reflects th
 
 Each role can run with its own LoRA adapter on the shared model. The Planner's adapter is downloaded and used by default; the Synthesizer and the Judge have none unless configured. Using one for the Synthesizer is only proposed ([ADR 0015](../../docs/decisions/0015-synthesizer-adapter.md)). The native side applies exactly the calling role's adapter, or none, before it decodes anything, and the adapter's hash and scale are part of every checkpoint and resident-state identity. The reasons and limits are in [ADR 0011](../../docs/decisions/0011-role-lora-adapters.md).
 
-To try an adapter that is not the pinned one, supply it by hand. It must be trained for the installed model.
+The pinned adapters are not published yet, so copy them as in step 3, without a build setting. To try an adapter that is not the pinned one, supply it by hand. It must be trained for the installed model.
 
 1. Get the hash of the adapter file with `shasum -a 256 planner_general.gguf`, or `Get-FileHash` on Windows.
 2. Build a debug app with that hash:
@@ -97,7 +97,7 @@ To try an adapter that is not the pinned one, supply it by hand. It must be trai
 
    For a Judge adapter, set `CROPTIMUM_JUDGE_ADAPTER_SHA256`; for a Synthesizer adapter, `CROPTIMUM_SYNTHESIZER_ADAPTER_SHA256`. They are independent.
 
-   An adapter works only with the prompt it was trained on. Add `CROPTIMUM_LONG_PLANNER_PROMPT=true` for a Planner adapter trained with the long prompt, `CROPTIMUM_JUDGE_PROMPT=long` for such a Judge, and `CROPTIMUM_SYNTHESIZER_PROMPT=short` or `long` for any Synthesizer adapter. The app stops at start-up if the long Planner prompt is combined with the downloaded planner v1, or if a Synthesizer adapter has no prompt named.
+   An adapter works only with the prompt it was trained on. Add `CROPTIMUM_LONG_PLANNER_PROMPT=true` for a Planner adapter trained with the long prompt, `CROPTIMUM_JUDGE_PROMPT=long` for such a Judge, and `CROPTIMUM_SYNTHESIZER_PROMPT=short` or `long` for any Synthesizer adapter. The pinned adapters get their own prompts without a setting. The app stops at start-up if a pinned Synthesizer or Judge is combined with the long prompt, or if a Synthesizer adapter supplied by hand has no prompt named. `CROPTIMUM_FINALIZER_ADAPTERS=false` turns the pinned Synthesizer and Judge off.
 3. Install the app and open the Assistant once, so that its folder exists. Then copy the file beside the model under its fixed name, `planner-adapter.gguf`, `synthesizer-adapter.gguf` or `judge-adapter.gguf`:
 
    ```bash
@@ -112,7 +112,7 @@ To try an adapter that is not the pinned one, supply it by hand. It must be trai
 
 `usableRoleAdapters` in the app returns the adapters that are ready; a role is a key exactly when its adapter can be used. The Planner's trained prompt is on only when its adapter is ready.
 
-**Checked:** see the evidence section of ADR 0011. The Planner's adapter has run on an arm64 emulator ([ADR 0013](../../docs/decisions/0013-qwen3-and-planner-v1.md#emulator-check)). **Not checked:** any phone, speed and memory on a phone, and a real Judge adapter.
+**Checked:** see the evidence section of ADR 0011. The Planner's adapter has run on an arm64 emulator ([ADR 0013](../../docs/decisions/0013-qwen3-and-planner-v1.md#emulator-check)). The three pinned adapters have run on a Pixel 6 ([ADR 0018](../../docs/decisions/0018-trained-adapters-by-default.md#on-a-phone)). **Not checked:** memory on a phone.
 
 ### Shared model and chat lifecycle
 

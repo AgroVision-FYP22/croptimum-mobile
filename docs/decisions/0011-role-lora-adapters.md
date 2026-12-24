@@ -1,6 +1,6 @@
 # ADR 0011: one optional LoRA adapter per role
 
-Status: implemented. Since [ADR 0013](0013-qwen3-and-planner-v1.md) the app installs Qwen3-0.6B and downloads the Planner's adapter, which is on by default. The native code builds for Android, and the Planner's adapter has run on an emulator but not on a phone; see [Evidence](#evidence). Date: 22 December 2026.
+Status: implemented. Since [ADR 0018](0018-trained-adapters-by-default.md) all three roles have an adapter by default. Since [ADR 0013](0013-qwen3-and-planner-v1.md) the app installs Qwen3-0.6B and downloads the Planner's adapter, which is on by default. The native code builds for Android, and the Planner's adapter has run on an emulator but not on a phone; see [Evidence](#evidence). Date: 22 December 2026.
 
 ## Context
 

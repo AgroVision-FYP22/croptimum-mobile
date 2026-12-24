@@ -55,7 +55,9 @@ void main() {
       AndroidLocalModel(
         model.path,
         model: pin('/base', base),
-        adapter: withAdapter ? pin('/adapter', wanted ?? v1) : null,
+        adapters: {
+          if (withAdapter) SlmRole.planner: pin('/adapter', wanted ?? v1),
+        },
       );
 
   test('installs the model and the adapter, and reports the total', () async {
@@ -114,9 +116,56 @@ void main() {
     expect(requests, ['/base']);
   });
 
+  test('installs an adapter for each role beside the model', () async {
+    served['/judge'] = v2;
+    final files = AndroidLocalModel(
+      model.path,
+      model: pin('/base', base),
+      adapters: {
+        SlmRole.planner: pin('/adapter', v1),
+        SlmRole.judge: pin('/judge', v2),
+      },
+    );
+    expect(files.sizeBytes, 4000);
+    await files.install((_) {});
+    expect(await files.isInstalled(), isTrue);
+    expect(await roleAdapterFile(model.path, SlmRole.judge).readAsBytes(), v2);
+  });
+
+  test('says which file is not published, and accepts it by hand', () async {
+    final files = AndroidLocalModel(
+      model.path,
+      model: pin('/base', base),
+      adapters: {
+        SlmRole.planner: PinnedFile(
+          name: 'planner.gguf',
+          sizeBytes: v1.length,
+          sha256: crypto.sha256.convert(v1).toString(),
+        ),
+      },
+    );
+    await expectLater(
+      files.install((_) {}),
+      throwsA(
+        isA<UnpublishedFile>().having((e) => e.name, 'name', 'planner.gguf'),
+      ),
+    );
+    expect(await files.isInstalled(), isFalse);
+    await adapter.writeAsBytes(v1);
+    await files.install((_) {});
+    expect(await files.isInstalled(), isTrue);
+    expect(requests, ['/base']);
+  });
+
   test('the pinned files name one commit and a full hash', () {
-    for (final file in [baseModel, plannerAdapter]) {
+    for (final file in [
+      baseModel,
+      plannerAdapter,
+      synthesizerAdapter,
+      judgeAdapter,
+    ]) {
       expect(file.sha256, matches(RegExp(r'^[0-9a-f]{64}$')));
+      if (file.url == null) continue;
       expect(
         file.url,
         matches(

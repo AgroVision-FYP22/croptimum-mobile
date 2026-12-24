@@ -1,6 +1,6 @@
 # ADR 0013: Qwen3-0.6B as the local model, with planner v1
 
-Status: implemented. A debug build without the Pest Agent compiles for `arm64-v8a` and `x86_64`, and it was run with the model and planner v1 on an arm64 Android 14 emulator; see [Emulator check](#emulator-check). It has not run on a phone. Date: 23 December 2026.
+Status: implemented. [ADR 0018](0018-trained-adapters-by-default.md) replaces planner v1 with planner v5 as the default. A debug build without the Pest Agent compiles for `arm64-v8a` and `x86_64`, and it was run with the model and planner v1 on an arm64 Android 14 emulator; see [Emulator check](#emulator-check). It has not run on a phone. Date: 23 December 2026.
 
 ## Context
 

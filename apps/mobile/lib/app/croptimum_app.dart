@@ -1,16 +1,12 @@
 import 'dart:async';
 
 import 'package:croptimum_device_runtime/croptimum_device_runtime.dart';
-import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 
 import '../features/assistant/assistant_launcher.dart';
 import '../features/home/home_screen.dart';
 import '../features/orchestrator_simulator/orchestrator_simulator_screen.dart';
-import '../features/pest/android_pest_services.dart';
-import '../features/pest/pest_controller.dart';
-import '../features/pest/pest_screen.dart';
 import 'android_photos.dart';
 import 'assistant_composition.dart';
 import 'assistant_turn.dart';
@@ -92,12 +88,6 @@ class _CroptimumAppState extends State<CroptimumApp> {
             : () => OrchestratorSimulatorScreen(
                 resourceMonitor: widget.resourceMonitor,
               ),
-        openPest: () {
-          const device = AndroidPestServices();
-          return PestScreen(
-            controller: PestController(device, const PestAgent(device, device)),
-          );
-        },
       ),
     );
   }

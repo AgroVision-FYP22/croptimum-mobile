@@ -1,6 +1,6 @@
 # ADR 0015: a LoRA adapter for the Synthesizer
 
-Status: **Proposed**, for the project owner to approve. The runtime can already load such an adapter, but no build uses one: none is configured and none is downloaded. Date: 24 December 2026.
+Status: **Proposed**, for the project owner to approve. Since [ADR 0018](0018-trained-adapters-by-default.md) the app already uses a trained Synthesizer adapter by default, ahead of that approval. It has the short prompt, so the context limit described below for the long one does not apply. Date: 24 December 2026.
 
 ## Context
 

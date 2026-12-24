@@ -6,15 +6,16 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 /// SHA-256 of an adapter supplied by hand, set at build time. Empty, the
-/// default, means the downloaded `plannerAdapter` for the Planner, and no
-/// adapter for the other roles.
+/// default, means the adapter pinned in `local_models.dart`.
 const customPlannerAdapter = String.fromEnvironment(
   'CROPTIMUM_PLANNER_ADAPTER_SHA256',
 );
-const _synthesizerAdapter = String.fromEnvironment(
+const customSynthesizerAdapter = String.fromEnvironment(
   'CROPTIMUM_SYNTHESIZER_ADAPTER_SHA256',
 );
-const _judgeAdapter = String.fromEnvironment('CROPTIMUM_JUDGE_ADAPTER_SHA256');
+const customJudgeAdapter = String.fromEnvironment(
+  'CROPTIMUM_JUDGE_ADAPTER_SHA256',
+);
 
 /// The configured adapters that can be used now; a role is a key exactly when
 /// its adapter is ready. Any other is reported and left out.
@@ -25,8 +26,8 @@ Future<Map<SlmRole, RoleAdapter>> usableRoleAdapters(
   String modelPath, {
   required bool trainedPlanner,
   required String plannerSha256,
-  String synthesizerSha256 = _synthesizerAdapter,
-  String judgeSha256 = _judgeAdapter,
+  required String synthesizerSha256,
+  required String judgeSha256,
   void Function(String message)? onUnusable,
 }) async {
   final report = onUnusable ?? debugPrint;

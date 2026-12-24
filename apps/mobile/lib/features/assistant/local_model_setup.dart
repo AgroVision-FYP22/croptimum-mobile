@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/android_local_model.dart';
+import '../../app/local_models.dart';
 
 class LocalModelSetup extends StatefulWidget {
   const LocalModelSetup({
@@ -21,12 +22,14 @@ class _LocalModelSetupState extends State<LocalModelSetup> {
   bool _ready = false;
   bool _downloading = false;
   bool _failed = false;
+  bool _unpublished = false;
   int _percent = 0;
 
   Future<void> _install() async {
     setState(() {
       _downloading = true;
       _failed = false;
+      _unpublished = false;
       _percent = 0;
     });
     try {
@@ -37,6 +40,8 @@ class _LocalModelSetupState extends State<LocalModelSetup> {
         }
       });
       if (mounted) setState(() => _ready = true);
+    } on UnpublishedFile {
+      if (mounted) setState(() => _unpublished = true);
     } on Exception {
       if (mounted) setState(() => _failed = true);
     } finally {
@@ -73,6 +78,11 @@ class _LocalModelSetupState extends State<LocalModelSetup> {
           ),
           if (_failed)
             const Text('Model download failed. Keyword planning is available.'),
+          if (_unpublished)
+            const Text(
+              'Some model files are not online yet and must be copied to the '
+              'phone by hand. Keyword planning is available.',
+            ),
           const SizedBox(height: 12),
         ],
       );

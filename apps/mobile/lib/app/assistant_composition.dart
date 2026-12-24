@@ -9,7 +9,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../features/pest/android_pest_services.dart';
 import 'android_local_model.dart';
 import 'android_photos.dart';
 import 'android_residency_backend.dart';
@@ -19,9 +18,9 @@ import 'disease_files.dart';
 import 'local_models.dart';
 import 'placement_observations.dart';
 import 'role_adapters.dart';
-import 'soil_packs.dart';
 import 'trained_prompts.dart';
 import 'turn_composition.dart';
+import 'turn_inputs/crop_reader.dart';
 import 'turn_inputs/geolocator_phone_location.dart';
 import 'turn_inputs/turn_date_reader.dart';
 import 'turn_inputs/turn_input_builder.dart';
@@ -31,21 +30,19 @@ import 'turn_timing.dart';
 /// The agents the app registers. This is the one place an agent is added to
 /// the running app; see `docs/guides/adding-an-agent.md`.
 ///
-/// Pest analysis is registered only when the device has its model and
-/// knowledge pack ([pestAvailable]). Without them the agent is simply not
-/// there, so a photo question is not left waiting for it. The soil agent
-/// likewise needs both offline soil packs ([soilPacks]), and the disease agent
-/// its guidance ([disease]).
+/// The app uses the weather and disease agents. The pest and soil agents are
+/// still in `croptimum_agents` but are not registered (since 24 December 2026).
+/// The disease agent is registered only when its guidance is installed
+/// ([disease]).
 List<AgentRegistration> appRegistrations({
-  required AndroidPestServices pestServices,
-  required bool pestAvailable,
-  SoilPacks? soilPacks,
   DiseaseServices? disease,
   HttpGet? httpGet,
+  DateTime Function()? clock,
 }) {
   final get = httpGet ?? DartIoHttpClient().get;
   return defaultRegistrations(
     weather: WeatherForecastWorker(
+      clock: clock,
       forecastSource: OpenMeteoForecastSource(
         get: !traceTurnTiming
             ? get
@@ -62,12 +59,19 @@ List<AgentRegistration> appRegistrations({
               },
       ),
     ),
-    pest: pestAvailable ? PestAgent(pestServices, pestServices) : null,
-    soilKnowledge: soilPacks?.knowledge,
-    soilMap: soilPacks?.map,
     disease: disease,
   );
 }
+
+/// The operations the Planner chooses from: those of the agents the app uses,
+/// installed or not, so that a missing disease pack does not change the prompt.
+///
+/// Planner v5 was trained with the disease operations and measured with the pest
+/// and soil ones in this list as well. Its accuracy with this list is not known.
+final appOperations = List<OperationSpec>.unmodifiable([
+  ...weatherSpecs,
+  ...diseaseSpecs,
+]);
 
 /// Debug-only role KV policy selected with
 /// `--dart-define=CROPTIMUM_KV_MODE=<mode>`. Anything else, an unknown name and
@@ -95,28 +99,38 @@ const _wholePlanPlanner = bool.fromEnvironment(
   defaultValue: !_trainedPlanner,
 );
 
-/// Selects the long instructions, for an adapter trained with them. The pinned
-/// planner v1 was not, so this needs `CROPTIMUM_PLANNER_ADAPTER_SHA256` too.
+/// Says that the adapter named by `CROPTIMUM_PLANNER_ADAPTER_SHA256` was trained
+/// with the long instructions. The pinned one was, and always gets them.
 const _longPlannerPrompt = bool.fromEnvironment(
   'CROPTIMUM_LONG_PLANNER_PROMPT',
 );
 
-/// Which instructions the Planner's adapter gets. Throws [StateError] for the
-/// long ones with the downloaded adapter, which would run but plan badly.
+/// Which instructions the Planner's adapter gets: those it was trained with.
+/// With the others it would run but plan badly.
 WholePlanPromptStyle resolvePlannerPromptStyle({
   required bool long,
-  required bool downloadsAdapter,
-}) {
-  if (!long) return WholePlanPromptStyle.short;
-  if (downloadsAdapter) {
-    throw StateError('The long Planner prompt needs its own adapter.');
-  }
-  return WholePlanPromptStyle.long;
-}
+  required bool pinnedAdapter,
+}) => long || pinnedAdapter
+    ? WholePlanPromptStyle.long
+    : WholePlanPromptStyle.short;
 
-/// Whether the Planner uses the pinned download, not a file supplied by hand.
-const _downloadsPlannerAdapter =
-    _wholePlanPlanner && customPlannerAdapter == '';
+/// Turns the pinned Synthesizer and Judge adapters off, for comparisons, with
+/// `--dart-define=CROPTIMUM_FINALIZER_ADAPTERS=false`.
+const _finalizerAdapters = bool.fromEnvironment(
+  'CROPTIMUM_FINALIZER_ADAPTERS',
+  defaultValue: true,
+);
+
+/// The pinned adapters this build uses. A role is left out when its adapter is
+/// off or supplied by hand.
+const pinnedAdapters = <SlmRole, PinnedFile>{
+  if (_wholePlanPlanner && customPlannerAdapter == '')
+    SlmRole.planner: plannerAdapter,
+  if (_finalizerAdapters && customSynthesizerAdapter == '')
+    SlmRole.synthesizer: synthesizerAdapter,
+  if (_finalizerAdapters && customJudgeAdapter == '')
+    SlmRole.judge: judgeAdapter,
+};
 
 /// Prints what an agent could not handle. An entry holds no user content.
 final class _DebugDiagnostics implements DiagnosticSink {
@@ -136,10 +150,16 @@ final class _DebugKvEventSink implements KvEventSink {
 /// documents folder, the phone's location and the device's resource monitor.
 ///
 /// The Android model is loaded lazily by the shared host after installation.
+///
+/// [httpGet], [phone], [readPhoto], [clock] and [observeBackend] are for
+/// `query_trial.dart`, which replays recorded weather and photos.
+/// [observeBackend] is not used with a debug KV mode.
 Future<AssistantTurnService> createAssistantService({
   ResourceMonitor? monitor,
-  AndroidPestServices pestServices = const AndroidPestServices(),
-  AndroidPhotos? photos,
+  HttpGet? httpGet,
+  PhoneLocationSource phone = const GeolocatorPhoneLocation(),
+  SlmBackend Function(SlmBackend backend)? observeBackend,
+  PhotoBytes? readPhoto,
   DateTime Function()? clock,
 }) async {
   if (_trainedPlanner && _wholePlanPlanner) {
@@ -147,29 +167,22 @@ Future<AssistantTurnService> createAssistantService({
   }
   final promptStyle = resolvePlannerPromptStyle(
     long: _longPlannerPrompt,
-    downloadsAdapter: _downloadsPlannerAdapter,
+    pinnedAdapter: pinnedAdapters.containsKey(SlmRole.planner),
   );
   final directory = await getApplicationDocumentsDirectory();
-  final soil = await openSoilPacks(directory.path);
-  if (soil.outcome == SoilPacksOutcome.unusable) {
-    // Left out rather than read; the reason holds no user content.
-    debugPrint('Soil packs not used: ${soil.reason}');
-  }
   final disease = await openDiseaseFiles(
     directory.path,
-    readPhoto: (photos ?? AndroidPhotos()).bytes,
+    readPhoto: readPhoto ?? AndroidPhotos().bytes,
     diagnostics: const _DebugDiagnostics(),
   );
   for (final problem in disease.problems) {
     debugPrint('Disease files not used: $problem');
   }
   final registrations = appRegistrations(
-    pestServices: pestServices,
-    pestAvailable: await pestServices.available(),
-    soilPacks: soil.packs,
     disease: disease.services,
+    httpGet: httpGet,
+    clock: clock,
   );
-  final declared = declaredOperationsFor(registrations);
   final store = await openWorkflowStore(
     path: '${directory.path}${Platform.pathSeparator}croptimum_workflow.db',
     registrations: registrations,
@@ -189,9 +202,13 @@ Future<AssistantTurnService> createAssistantService({
       : await usableRoleAdapters(
           modelPath,
           trainedPlanner: _trainedPlanner || _wholePlanPlanner,
-          plannerSha256: _downloadsPlannerAdapter
-              ? plannerAdapter.sha256
-              : customPlannerAdapter,
+          plannerSha256:
+              pinnedAdapters[SlmRole.planner]?.sha256 ?? customPlannerAdapter,
+          synthesizerSha256:
+              pinnedAdapters[SlmRole.synthesizer]?.sha256 ??
+              customSynthesizerAdapter,
+          judgeSha256:
+              pinnedAdapters[SlmRole.judge]?.sha256 ?? customJudgeAdapter,
         );
   final hasPlannerAdapter = adapters.containsKey(SlmRole.planner);
   final backend = AndroidSlmBackend(adapters: adapters);
@@ -200,19 +217,15 @@ Future<AssistantTurnService> createAssistantService({
     store: store,
     inputBuilder: TurnInputBuilder(
       dates: TurnDateReader(clock: clock),
-      locations: TurnLocationResolver(
-        phone: const GeolocatorPhoneLocation(),
-        clock: clock,
-      ),
-      soil: soil.packs?.knowledge,
+      locations: TurnLocationResolver(phone: phone, clock: clock),
+      cropNames: diseaseCropNames,
     ),
-    inference: modelPath == null ? null : _createHost(backend, monitor),
+    inference: modelPath == null
+        ? null
+        : _createHost(backend, monitor, observeBackend),
     localModel: modelPath == null
         ? null
-        : AndroidLocalModel(
-            modelPath,
-            adapter: _downloadsPlannerAdapter ? plannerAdapter : null,
-          ),
+        : AndroidLocalModel(modelPath, adapters: pinnedAdapters),
     observations: monitor == null
         ? const FixedPlacementObservations()
         : ResourceMonitorObservations(monitor),
@@ -224,25 +237,43 @@ Future<AssistantTurnService> createAssistantService({
     ),
     // Each prompt works only with its adapter, so without one neither is used.
     trainedPrompt: hasPlannerAdapter && _trainedPlanner
-        ? TrainedPlannerPrompt(trainedPlannerChoices(declared))
+        ? TrainedPlannerPrompt(trainedPlannerChoices(appOperations))
         : null,
     wholePlanPrompt: hasPlannerAdapter && _wholePlanPlanner
-        ? WholePlanPrompt(declared, style: promptStyle)
+        ? WholePlanPrompt(appOperations, style: promptStyle)
         : null,
-    finalizerPrompts: trainedFinalizerPrompts(adapters.keys.toSet()),
+    finalizerPrompts: trainedFinalizerPrompts(
+      adapters.keys.toSet(),
+      pinned: pinnedAdapters.keys.toSet(),
+    ),
+    namesDisease: switch (disease.services) {
+      null => null,
+      final services => (question, crop) => namesDisease(
+        services.knowledge,
+        question,
+        crop: crop,
+      ),
+    },
     clock: clock,
   );
 }
 
 /// The shared host. A debug-selected KV mode wires the single device resource
 /// monitor into the controller; otherwise the original backend runs unchanged.
-LocalSlmHost _createHost(AndroidSlmBackend backend, ResourceMonitor? monitor) {
+LocalSlmHost _createHost(
+  AndroidSlmBackend backend,
+  ResourceMonitor? monitor,
+  SlmBackend Function(SlmBackend backend)? observe,
+) {
   void Function(Object, StackTrace)? onError = kDebugMode
       ? (error, _) => debugPrint('Local Planner runtime: $error')
       : null;
   final mode = resolveDebugKvMode(_kvModeSetting, debug: kDebugMode);
   if (mode == null || monitor == null) {
-    return LocalSlmHost(backend, onBackendError: onError);
+    return LocalSlmHost(
+      observe?.call(backend) ?? backend,
+      onBackendError: onError,
+    );
   }
   final residency = AndroidResidencyBackend(
     inner: backend,

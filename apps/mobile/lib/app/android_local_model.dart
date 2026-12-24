@@ -6,19 +6,19 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'local_models.dart';
 import 'role_adapters.dart';
 
-/// Downloads the shared model and the Planner's adapter to Android's private
+/// Downloads the shared model and the role adapters to Android's private
 /// no-backup area. Files already there are kept, so an interrupted
 /// installation continues with the first missing file.
 final class AndroidLocalModel {
-  /// [adapter] is null when the build uses an adapter supplied by hand.
+  /// [adapters] leaves out a role whose adapter is off or supplied by hand.
   AndroidLocalModel(
     String path, {
     PinnedFile model = baseModel,
-    PinnedFile? adapter = plannerAdapter,
+    Map<SlmRole, PinnedFile> adapters = const {},
   }) : _files = [
          (model, File(path), false),
-         if (adapter != null)
-           (adapter, roleAdapterFile(path, SlmRole.planner), true),
+         for (final MapEntry(key: role, value: adapter) in adapters.entries)
+           (adapter, roleAdapterFile(path, role), true),
        ];
 
   /// The third value says whether the content is checked too. Two versions of
@@ -62,11 +62,13 @@ final class AndroidLocalModel {
     File target,
     void Function(int bytes) onProgress,
   ) async {
+    final url = pinned.url;
+    if (url == null) throw UnpublishedFile(pinned.name);
     final file = File('${target.path}.part');
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 30);
     try {
-      final request = await client.getUrl(Uri.parse(pinned.url));
+      final request = await client.getUrl(Uri.parse(url));
       final response = await request.close().timeout(
         const Duration(seconds: 30),
       );

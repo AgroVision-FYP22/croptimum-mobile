@@ -1,5 +1,9 @@
+import 'package:croptimum_agents/croptimum_agents.dart' show PestAgent;
 import 'package:croptimum_mobile/app/croptimum_app.dart';
 import 'package:croptimum_mobile/features/home/home_screen.dart';
+import 'package:croptimum_mobile/features/pest/android_pest_services.dart';
+import 'package:croptimum_mobile/features/pest/pest_controller.dart';
+import 'package:croptimum_mobile/features/pest/pest_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,8 +25,7 @@ void main() {
       _pestChannel,
       (call) async => false,
     );
-    await tester.pumpWidget(const CroptimumApp());
-    await tester.tap(find.text('Pest analysis'));
+    await tester.pumpWidget(_pestApp());
     await tester.pumpAndSettle();
 
     expect(
@@ -35,16 +38,11 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: HomeScreen(
-          openAssistant: () => const SizedBox(),
-          openPest: () => const SizedBox(),
-        ),
-      ),
+      MaterialApp(home: HomeScreen(openAssistant: () => const SizedBox())),
     );
 
     expect(find.text('Orchestrator simulator'), findsNothing);
-    expect(find.text('Pest analysis'), findsOneWidget);
+    expect(find.text('Pest analysis'), findsNothing);
   });
 
   testWidgets('offers the simulator tile in non-release builds', (
@@ -127,8 +125,7 @@ void main() {
       throw MissingPluginException();
     });
     _pickPhotos(binding);
-    await tester.pumpWidget(const CroptimumApp());
-    await tester.tap(find.text('Pest analysis'));
+    await tester.pumpWidget(_pestApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choose a local photo'));
     await tester.pumpAndSettle();
@@ -164,8 +161,7 @@ void main() {
       fail('Unexpected call ${call.method}');
     });
     _pickPhotos(binding);
-    await tester.pumpWidget(const CroptimumApp());
-    await tester.tap(find.text('Pest analysis'));
+    await tester.pumpWidget(_pestApp());
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Choose a local photo'));
@@ -176,6 +172,16 @@ void main() {
     expect(find.textContaining('Identification uncertain'), findsOneWidget);
     expect(find.textContaining('Possible matches'), findsOneWidget);
   });
+}
+
+/// The pest screen on its own: the app no longer opens it.
+Widget _pestApp() {
+  const device = AndroidPestServices();
+  return MaterialApp(
+    home: PestScreen(
+      controller: PestController(device, const PestAgent(device, device)),
+    ),
+  );
 }
 
 void _pickPhotos(TestWidgetsFlutterBinding binding) =>
