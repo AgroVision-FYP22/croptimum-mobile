@@ -97,12 +97,25 @@ class RoleAdaptersTest {
     }
 
     @Test
-    fun cancellationStopsTheLoadAndTheSynthesizerTakesNoAdapter() {
+    fun cancellationStopsTheLoadAndAnUnknownRoleIsRefused() {
         misfits += "planner"
         cancelled = true
         assertThrows(IllegalStateException::class.java) { adapters.load(both) }
         assertThrows(IllegalArgumentException::class.java) {
-            adapters.load(mapOf("synthesizer" to planner))
+            adapters.load(mapOf("weather" to planner))
         }
+    }
+
+    @Test
+    fun allThreeRolesCanHaveTheirOwnAdapter() {
+        val synthesizer = AdapterSpec("c", 1.0)
+        files["synthesizer"] = "c"
+        adapters.load(both + ("synthesizer" to synthesizer))
+        for ((role, spec) in both + ("synthesizer" to synthesizer)) {
+            adapters.select(role, spec)
+            assertEquals(role, applied)
+        }
+        assertEquals(3, listOf("planner", "synthesizer", "judge").map(adapters::identity).toSet().size)
+        assertEquals(30L, adapters.bytes)
     }
 }

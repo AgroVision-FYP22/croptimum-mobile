@@ -92,6 +92,6 @@ internal class RoleAdapters(
         .joinToString(",") { "${it.key}=${it.value.identity}" }.ifEmpty { "none" }
 
     companion object {
-        val ADAPTER_ROLES = setOf("planner", "judge")
+        val ADAPTER_ROLES = setOf("planner", "synthesizer", "judge")
     }
 }
