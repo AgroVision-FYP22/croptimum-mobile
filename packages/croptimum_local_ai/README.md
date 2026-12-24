@@ -96,6 +96,8 @@ To try an adapter that is not the pinned one, supply it by hand. It must be trai
    This expects an adapter that writes whole plans. For one that only names operations (ADR 0009), add `CROPTIMUM_TRAINED_PLANNER=true`. The switch must match the adapter's format. The app does not download the pinned adapter in such a build.
 
    For a Judge adapter, set `CROPTIMUM_JUDGE_ADAPTER_SHA256`; for a Synthesizer adapter, `CROPTIMUM_SYNTHESIZER_ADAPTER_SHA256`. They are independent.
+
+   An adapter works only with the prompt it was trained on. Add `CROPTIMUM_LONG_PLANNER_PROMPT=true` for a Planner adapter trained with the long prompt, `CROPTIMUM_JUDGE_PROMPT=long` for such a Judge, and `CROPTIMUM_SYNTHESIZER_PROMPT=short` or `long` for any Synthesizer adapter. The app stops at start-up if the long Planner prompt is combined with the downloaded planner v1, or if a Synthesizer adapter has no prompt named.
 3. Install the app and open the Assistant once, so that its folder exists. Then copy the file beside the model under its fixed name, `planner-adapter.gguf`, `synthesizer-adapter.gguf` or `judge-adapter.gguf`:
 
    ```bash

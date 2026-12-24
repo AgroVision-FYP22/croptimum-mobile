@@ -97,10 +97,25 @@ flutter test test/disease_check --run-skipped --tags disease_check --dart-define
 
 Each identify or lookup run prints a summary and writes it, with the full `TaskResult` JSON, to `apps/mobile/build/disease_check/` (ignored by git). The file name holds the photo name, or the topic and the aspect (`all` when none is given). The summary shows the gate, the top three candidates with scores and display names, each guidance claim with its source and page, and the gaps. Scores are rankings from an uncalibrated public model, so every identify result is `partial` with the gap `disease.uncalibrated_scores`. Don't commit photos, models, packs or output.
 
+## Emulator check of 24 December 2026
+
+The merged app was run on an arm64 Android 14 emulator with 4 GB, with planner v1, the soil and disease packs, and the real Pest and Disease models. These are not phone results.
+
+| Question | Result |
+|---|---|
+| Rain in Kandy tomorrow | Forecast for the right place and day |
+| pH 5.2 for tomato | Range, lime table and sources |
+| How to control a named pest, and what to spray | Control advice for that pest |
+| A named disease (two questions) | **Wrong plan:** the app asked for a photo. Planner v1 was not trained on the disease operations |
+| A colour pattern as an "insect" | Refused: no close match |
+| The same pattern as a "tomato leaf" | Listed three possible diseases, with the warnings for low confidence and a poor photo |
+
+The app used up to 1.37 GB (PSS). No real pest or leaf photo has been tried, so nothing here says how often the photo checks are right. The disease check has no test for "this is not a leaf".
+
 ## Offline pest analysis
 
 Prepare the bundle first, as described in [Building and running](#building-and-running). It packages the model, the reference bank and the SQLite knowledge database.
 
 Open **Pest analysis**. Choose a local photo and tap **Analyze photo**, or enter an exact common or scientific name under **Pest name**. An optional English question ranks the selected pest's offline passages. Android 9 or later is required for this feature. The app's local bundle holds packaging copies of the versioned KB and the separately obtained model and libraries.
 
-The app uses the 102-class INT8 ConvNeXt-Tiny model, the 1,530-entry reference bank and the SQLite FTS5 pack from the measured standalone benchmark. The photo worker withholds evidence on uncertain results. Standalone RAM numbers cover the model and retrieval in isolation. Measure the combined footprint on a phone before admitting this worker alongside a loaded language model.
+The app uses the 102-class INT8 ConvNeXt-Tiny model, the 1,530-entry reference bank and the SQLite FTS5 pack from the measured standalone benchmark. The photo worker withholds evidence on uncertain results. In the Assistant, `pestSearchWords` turns the farmer's question into the profile section to quote, cultural control by default. The agent never quotes a passage that names a pesticide banned or severely restricted in Sri Lanka (`restricted_pesticides.dart`). Standalone RAM numbers cover the model and retrieval in isolation. Measure the combined footprint on a phone before admitting this worker alongside a loaded language model.
