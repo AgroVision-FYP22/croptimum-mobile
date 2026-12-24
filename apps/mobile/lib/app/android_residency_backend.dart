@@ -92,7 +92,10 @@ final class AndroidResidencyBackend
       supportsDiskRestore: true,
       contextTokens: info['contextTokens'] as int? ?? 2048,
       stateVerified: info['stateVerified'] == true,
-      unsupportedReason: sequences < 2 ? 'single_sequence_context' : null,
+      // Set when the phone had no room for the context that was asked for.
+      unsupportedReason:
+          info['limitation'] as String? ??
+          (sequences < 2 ? 'single_sequence_context' : null),
       adapterBytes: info['adapterBytes'] as int? ?? 0,
     );
     _resident = _roles(info['residentRoles']);

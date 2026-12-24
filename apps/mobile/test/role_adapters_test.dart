@@ -218,11 +218,13 @@ void main() {
     Future<Map<SlmRole, RoleAdapter>> usable({
       bool trainedPlanner = true,
       String planner = '',
+      String synthesizer = '',
       String judge = '',
     }) => usableRoleAdapters(
       model.path,
       trainedPlanner: trainedPlanner,
       plannerSha256: planner,
+      synthesizerSha256: synthesizer,
       judgeSha256: judge,
       onUnusable: messages.add,
     );
@@ -235,6 +237,17 @@ void main() {
       expect(ready[SlmRole.judge]!.sha256, judge);
       expect(ready.keys, isNot(contains(SlmRole.synthesizer)));
       expect(messages, isEmpty);
+    });
+
+    test('accepts a Synthesizer adapter only when one is configured', () async {
+      final hash = await put(SlmRole.synthesizer, lora('qwen3'));
+      expect(await usable(trainedPlanner: false), isEmpty);
+      final ready = await usable(trainedPlanner: false, synthesizer: hash);
+      expect(ready.keys, [SlmRole.synthesizer]);
+      expect(messages, isEmpty);
+      await put(SlmRole.synthesizer, lora('lfm2'));
+      expect(await usable(trainedPlanner: false, synthesizer: hash), isEmpty);
+      expect(messages.single, 'synthesizer adapter not used: corrupt');
     });
 
     test('nothing configured means no adapters and nothing reported', () async {

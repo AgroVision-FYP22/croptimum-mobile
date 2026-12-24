@@ -61,25 +61,31 @@ void main() {
     expect(backend.compatibilityIdentity, isEmpty);
   });
 
-  test('reads the cache identity of each role and the adapter memory', () async {
-    mock({
-      'load': (_) => null,
-      'residencyInfo': (_) => {
-        ...info(),
-        'identities': {'planner': 'm:adapter=a@1.0', 'judge': 'm:adapter=none'},
-        'adapterBytes': 20212352,
-      },
-    });
-    final backend = AndroidResidencyBackend();
-    expect(backend.compatibilityIdentityFor(SlmRole.planner), isEmpty);
-    await backend.load(SlmCancellation());
-    expect(
-      backend.compatibilityIdentityFor(SlmRole.planner),
-      'm:adapter=a@1.0',
-    );
-    expect(backend.compatibilityIdentityFor(SlmRole.judge), 'm:adapter=none');
-    expect(backend.residencyCapabilities.adapterBytes, 20212352);
-  });
+  test(
+    'reads the cache identity of each role and the adapter memory',
+    () async {
+      mock({
+        'load': (_) => null,
+        'residencyInfo': (_) => {
+          ...info(),
+          'identities': {
+            'planner': 'm:adapter=a@1.0',
+            'judge': 'm:adapter=none',
+          },
+          'adapterBytes': 20212352,
+        },
+      });
+      final backend = AndroidResidencyBackend();
+      expect(backend.compatibilityIdentityFor(SlmRole.planner), isEmpty);
+      await backend.load(SlmCancellation());
+      expect(
+        backend.compatibilityIdentityFor(SlmRole.planner),
+        'm:adapter=a@1.0',
+      );
+      expect(backend.compatibilityIdentityFor(SlmRole.judge), 'm:adapter=none');
+      expect(backend.residencyCapabilities.adapterBytes, 20212352);
+    },
+  );
 
   test('load requests the shared context and reads native capabilities', () async {
     mock({'load': (_) => null, 'residencyInfo': (_) => info()});
@@ -98,31 +104,76 @@ void main() {
     expect(backend.compatibilityIdentity, 'model:llama:ctx2048:seq4');
   });
 
-  test('a verified native marker enables residency and lists resident roles', () async {
-    mock({
-      'load': (_) => null,
-      'residencyInfo': (_) => info(verified: true, resident: ['planner', 'judge']),
-    });
-    final backend = AndroidResidencyBackend();
-    await backend.load(SlmCancellation());
-    expect(backend.residencyCapabilities.supportsResidency, isTrue);
-    expect(backend.residencyCapabilities.residentSlots, 3);
-    expect(backend.residentRoles, {SlmRole.planner, SlmRole.judge});
-  });
+  test(
+    'a verified native marker enables residency and lists resident roles',
+    () async {
+      mock({
+        'load': (_) => null,
+        'residencyInfo': (_) =>
+            info(verified: true, resident: ['planner', 'judge']),
+      });
+      final backend = AndroidResidencyBackend();
+      await backend.load(SlmCancellation());
+      expect(backend.residencyCapabilities.supportsResidency, isTrue);
+      expect(backend.residencyCapabilities.residentSlots, 3);
+      expect(backend.residentRoles, {SlmRole.planner, SlmRole.judge});
+    },
+  );
 
   test('a single-sequence native context reports its blocker', () async {
     mock({'load': (_) => null, 'residencyInfo': (_) => info(sequences: 1)});
     final backend = AndroidResidencyBackend();
     await backend.load(SlmCancellation());
     expect(backend.residencyCapabilities.supportsResidency, isFalse);
-    expect(backend.residencyCapabilities.residencyBlocker, 'single_sequence_context');
+    expect(
+      backend.residencyCapabilities.residencyBlocker,
+      'single_sequence_context',
+    );
+  });
+
+  test('says why the phone could not hold the resident context', () async {
+    mock({
+      'load': (_) => null,
+      'residencyInfo': (_) => {
+        ...info(sequences: 1),
+        'limitation': 'low_memory_for_resident_context',
+      },
+    });
+    final backend = AndroidResidencyBackend();
+    await backend.load(SlmCancellation());
+    expect(backend.contextTokens, 2048);
+    expect(backend.residencyCapabilities.supportsResidency, isFalse);
+    expect(
+      backend.residencyCapabilities.residencyBlocker,
+      'low_memory_for_resident_context',
+    );
+  });
+
+  test('a fixed prompt over the limit fails with the native message', () async {
+    const message = 'The fixed planner prompt is too long to cache';
+    mock({
+      'generate': (_) =>
+          throw PlatformException(code: 'inference', message: message),
+    });
+    await expectLater(
+      AndroidResidencyBackend().generateWithPath(
+        request,
+        prompt,
+        SlmCancellation(),
+        KvExecutionPath.prefill,
+      ),
+      throwsA(
+        isA<PlatformException>().having((e) => e.message, 'message', message),
+      ),
+    );
   });
 
   test('execution paths map to native paths and persistence', () async {
     mock({
       'load': (_) => null,
-      'generate': (call) =>
-          generated(call.arguments['path'] == 'resident' ? 'resident' : 'prefill'),
+      'generate': (call) => generated(
+        call.arguments['path'] == 'resident' ? 'resident' : 'prefill',
+      ),
       'residencyInfo': (_) => info(verified: true),
     });
     final backend = AndroidResidencyBackend();
@@ -159,17 +210,20 @@ void main() {
     );
   });
 
-  test('the full-prefill arm never asks for a checkpoint to be written', () async {
-    mock({'generate': (_) => generated('prefill')});
-    final backend = AndroidResidencyBackend(persistCheckpoints: false);
-    await backend.generateWithPath(
-      request,
-      prompt,
-      SlmCancellation(),
-      KvExecutionPath.prefill,
-    );
-    expect(calls.single.arguments.containsKey('persist'), isFalse);
-  });
+  test(
+    'the full-prefill arm never asks for a checkpoint to be written',
+    () async {
+      mock({'generate': (_) => generated('prefill')});
+      final backend = AndroidResidencyBackend(persistCheckpoints: false);
+      await backend.generateWithPath(
+        request,
+        prompt,
+        SlmCancellation(),
+        KvExecutionPath.prefill,
+      );
+      expect(calls.single.arguments.containsKey('persist'), isFalse);
+    },
+  );
 
   test('only restored and resident states count as reused tokens', () {
     SlmGeneration raw(String path, int reused) => SlmGeneration(
@@ -180,10 +234,26 @@ void main() {
       checkpointTime: const Duration(milliseconds: 2),
       reusedPromptTokens: reused,
     );
-    expect(AndroidResidencyBackend.mapGeneration(raw('restored', 2)).reusedPromptTokens, 2);
-    expect(AndroidResidencyBackend.mapGeneration(raw('resident', 2)).reusedPromptTokens, 2);
-    expect(AndroidResidencyBackend.mapGeneration(raw('fallback', 0)).reusedPromptTokens, 0);
-    expect(AndroidResidencyBackend.mapGeneration(raw('prefill', 0)).reusedPromptTokens, 0);
+    expect(
+      AndroidResidencyBackend.mapGeneration(raw('restored', 2))
+          .reusedPromptTokens,
+      2,
+    );
+    expect(
+      AndroidResidencyBackend.mapGeneration(raw('resident', 2))
+          .reusedPromptTokens,
+      2,
+    );
+    expect(
+      AndroidResidencyBackend.mapGeneration(raw('fallback', 0))
+          .reusedPromptTokens,
+      0,
+    );
+    expect(
+      AndroidResidencyBackend.mapGeneration(raw('prefill', 0))
+          .reusedPromptTokens,
+      0,
+    );
     // A just-created checkpoint prefilled the prefix: no reuse, time counted.
     final created = AndroidResidencyBackend.mapGeneration(raw('created', 2));
     expect(created.reusedPromptTokens, 0);
@@ -205,49 +275,59 @@ void main() {
     expect(await backend.persistedCheckpoint(SlmRole.judge), isNull);
   });
 
-  test('retain and release send the role and update the resident set', () async {
-    var resident = <String>[];
-    mock({
-      'retainRole': (_) {
-        resident = ['synthesizer'];
-        return true;
-      },
-      'releaseRole': (_) => null,
-      'residencyInfo': (_) => info(verified: true, resident: resident),
-    });
-    final backend = AndroidResidencyBackend();
-    final kept = await backend.retainRole(
-      SlmRole.synthesizer,
-      KvRoleCheckpoint(
-        role: SlmRole.synthesizer,
-        compatibilityIdentity: 'model:llama:ctx2048:seq4',
-        tokenIds: [5, 6, 7],
-      ),
-    );
-    expect(kept, isTrue);
-    expect(calls.first.arguments['role'], 'synthesizer');
-    expect(calls.first.arguments['tokens'], [5, 6, 7]);
-    expect(backend.residentRoles, {SlmRole.synthesizer});
-    await backend.releaseRole(SlmRole.synthesizer);
-    expect(calls.last.method, 'releaseRole');
-    expect(backend.residentRoles, isEmpty);
-  });
+  test(
+    'retain and release send the role and update the resident set',
+    () async {
+      var resident = <String>[];
+      mock({
+        'retainRole': (_) {
+          resident = ['synthesizer'];
+          return true;
+        },
+        'releaseRole': (_) => null,
+        'residencyInfo': (_) => info(verified: true, resident: resident),
+      });
+      final backend = AndroidResidencyBackend();
+      final kept = await backend.retainRole(
+        SlmRole.synthesizer,
+        KvRoleCheckpoint(
+          role: SlmRole.synthesizer,
+          compatibilityIdentity: 'model:llama:ctx2048:seq4',
+          tokenIds: [5, 6, 7],
+        ),
+      );
+      expect(kept, isTrue);
+      expect(calls.first.arguments['role'], 'synthesizer');
+      expect(calls.first.arguments['tokens'], [5, 6, 7]);
+      expect(backend.residentRoles, {SlmRole.synthesizer});
+      await backend.releaseRole(SlmRole.synthesizer);
+      expect(calls.last.method, 'releaseRole');
+      expect(backend.residentRoles, isEmpty);
+    },
+  );
 
-  test('a retain the native layer refused is not reported as resident', () async {
-    mock({
-      'retainRole': (_) => false,
-      'residencyInfo': (_) => info(verified: true),
-    });
-    final backend = AndroidResidencyBackend();
-    expect(
-      await backend.retainRole(
-        SlmRole.planner,
-        KvRoleCheckpoint(role: SlmRole.planner, compatibilityIdentity: 'i', tokenIds: [1]),
-      ),
-      isFalse,
-    );
-    expect(backend.residentRoles, isEmpty);
-  });
+  test(
+    'a retain the native layer refused is not reported as resident',
+    () async {
+      mock({
+        'retainRole': (_) => false,
+        'residencyInfo': (_) => info(verified: true),
+      });
+      final backend = AndroidResidencyBackend();
+      expect(
+        await backend.retainRole(
+          SlmRole.planner,
+          KvRoleCheckpoint(
+            role: SlmRole.planner,
+            compatibilityIdentity: 'i',
+            tokenIds: [1],
+          ),
+        ),
+        isFalse,
+      );
+      expect(backend.residentRoles, isEmpty);
+    },
+  );
 
   test('process memory keeps every reported figure separate', () async {
     mock({
@@ -275,6 +355,9 @@ void main() {
     expect(resolveDebugKvMode('off', debug: true), isNull);
     expect(resolveDebugKvMode('nonsense', debug: true), isNull);
     expect(resolveDebugKvMode('adaptive', debug: true), KvPolicyMode.adaptive);
-    expect(resolveDebugKvMode('fullPrefill', debug: true), KvPolicyMode.fullPrefill);
+    expect(
+      resolveDebugKvMode('fullPrefill', debug: true),
+      KvPolicyMode.fullPrefill,
+    );
   });
 }

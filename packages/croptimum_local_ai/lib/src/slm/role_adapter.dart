@@ -1,6 +1,5 @@
 /// A LoRA adapter for one role of the shared model, named by the content of
-/// its file. The Planner and the Judge may each have one; the Synthesizer runs
-/// on the bare model.
+/// its file. Each role may have one; a role without one runs on the bare model.
 final class RoleAdapter {
   RoleAdapter({required String sha256, this.scale = 1})
     : sha256 = sha256.trim().toLowerCase() {

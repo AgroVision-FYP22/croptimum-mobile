@@ -7,9 +7,12 @@ import 'package:flutter/foundation.dart';
 
 /// SHA-256 of an adapter supplied by hand, set at build time. Empty, the
 /// default, means the downloaded `plannerAdapter` for the Planner, and no
-/// adapter for the Judge.
+/// adapter for the other roles.
 const customPlannerAdapter = String.fromEnvironment(
   'CROPTIMUM_PLANNER_ADAPTER_SHA256',
+);
+const _synthesizerAdapter = String.fromEnvironment(
+  'CROPTIMUM_SYNTHESIZER_ADAPTER_SHA256',
 );
 const _judgeAdapter = String.fromEnvironment('CROPTIMUM_JUDGE_ADAPTER_SHA256');
 
@@ -22,6 +25,7 @@ Future<Map<SlmRole, RoleAdapter>> usableRoleAdapters(
   String modelPath, {
   required bool trainedPlanner,
   required String plannerSha256,
+  String synthesizerSha256 = _synthesizerAdapter,
   String judgeSha256 = _judgeAdapter,
   void Function(String message)? onUnusable,
 }) async {
@@ -29,6 +33,7 @@ Future<Map<SlmRole, RoleAdapter>> usableRoleAdapters(
   final usable = <SlmRole, RoleAdapter>{};
   for (final (role, hash) in [
     if (trainedPlanner) (SlmRole.planner, plannerSha256),
+    (SlmRole.synthesizer, synthesizerSha256),
     (SlmRole.judge, judgeSha256),
   ]) {
     if (hash.isEmpty) {

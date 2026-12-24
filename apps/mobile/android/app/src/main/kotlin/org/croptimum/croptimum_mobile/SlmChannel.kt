@@ -1,5 +1,6 @@
 package org.croptimum.croptimum_mobile
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Handler
@@ -17,17 +18,17 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 
-internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
+internal class SlmChannel(private val application: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "croptimum/slm")
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    private val model = File(context.noBackupFilesDir, MODEL_FILE)
-    private val probeFile = File(context.cacheDir, "planner-prefix-probe.bin")
-    private val checkpointDir = File(context.noBackupFilesDir, "role-checkpoints")
-    private val testCheckpointDir = File(context.cacheDir, "role-checkpoint-test")
-    private val installationIdentity = context.packageManager
-        .getPackageInfo(context.packageName, 0).lastUpdateTime
-    private val debugBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    private val model = File(application.noBackupFilesDir, MODEL_FILE)
+    private val probeFile = File(application.cacheDir, "planner-prefix-probe.bin")
+    private val checkpointDir = File(application.noBackupFilesDir, "role-checkpoints")
+    private val testCheckpointDir = File(application.cacheDir, "role-checkpoint-test")
+    private val installationIdentity = application.packageManager
+        .getPackageInfo(application.packageName, 0).lastUpdateTime
+    private val debugBuild = application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     private val handle = if (libraryAvailable) nativeCreate() else 0L
     private var busy = false
     private var closed = false
@@ -38,7 +39,8 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     private var checkpointTestMode = false
     // Role residency (worker only). Sequence 0 is the working sequence; roles
     // own fixed sequence ids and stay resident next to it in one unified cache.
-    private var sequences = 1
+    private var context = ContextPlan.SINGLE
+    private val sequences get() = context.sequences
     private val residentRoles = linkedSetOf<String>()
     // Which cache identity each resident role was built under (worker only).
     private val residentIdentities = mutableMapOf<String, String>()
@@ -53,7 +55,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
         apply = { role -> nativeSelectAdapter(handle, role?.let(roleSequences::getValue) ?: 0) },
         checkCancelled = { check(!cancelled.get()) { "Inference cancelled" } },
     )
-    private val verifiedFile = File(context.noBackupFilesDir, "residency-verified.json")
+    private val verifiedFile = File(application.noBackupFilesDir, "residency-verified.json")
 
     init {
         channel.setMethodCallHandler(::onCall)
@@ -106,6 +108,33 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
         }
     }
 
+    /**
+     * Load the model with the context [call] asks for. If the phone has too
+     * little memory for resident roles, or the allocation fails, load the
+     * single-role context instead and keep the reason.
+     */
+    private fun loadContext(call: MethodCall) {
+        var wanted = if (call.argument<Boolean>("residency") == true) ContextPlan.RESIDENT else ContextPlan.SINGLE
+        // The debug probe also measures other sizes.
+        if (debugBuild) call.argument<Int>("contextTokens")?.let { wanted = wanted.copy(tokens = it) }
+        val checked = !debugBuild || call.argument<Boolean>("skipMemoryCheck") != true
+        context = if (checked) ContextPlan.choose(wanted, freeBytes()) else wanted
+        try {
+            nativeLoad(handle, model.path.toByteArray(), context.tokens, context.sequences)
+        } catch (error: IllegalStateException) {
+            if (context.sequences == 1 || cancelled.get()) throw error
+            context = ContextPlan.SINGLE.copy(limitation = "resident_context_allocation_failed")
+            nativeLoad(handle, model.path.toByteArray(), context.tokens, context.sequences)
+        }
+    }
+
+    /** What the system can give before it counts as low on memory. */
+    private fun freeBytes(): Long {
+        val info = ActivityManager.MemoryInfo()
+        application.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
+        return if (info.lowMemory) 0 else info.availMem - info.threshold
+    }
+
     private fun perform(call: MethodCall): Any? {
         if (call.method == "load") {
             check(model.length() == MODEL_BYTES) { "Local model file is missing or incomplete" }
@@ -114,9 +143,9 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
                 .mapValues { AdapterSpec.from(it.value) }
             loaded = false
             modelHash = sha256(model)
-            sequences = if (call.argument<Boolean>("residency") == true) RESIDENT_SEQUENCES else 1
             residentRoles.clear()
-            nativeLoad(handle, model.path.toByteArray(), CONTEXT_TOKENS, sequences)
+            nativeUnload(handle)  // its memory counts as free for the new context
+            loadContext(call)
             try {
                 adapters.load(requested)
             } catch (error: Exception) {
@@ -201,7 +230,8 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
             "multiMemory" -> memorySample()
             "residencyInfo" -> mapOf(
                 "sequenceCapacity" to sequences,
-                "contextTokens" to CONTEXT_TOKENS,
+                "contextTokens" to context.tokens,
+                "limitation" to context.limitation,
                 "supportsSequenceCopy" to (sequences > 1),
                 "stateVerified" to residencyVerified(),
                 "identity" to configurationIdentity(),
@@ -230,10 +260,11 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
                 probeFile.outputStream().use { it.write(byteArrayOf(0, 1, 2, 3)) }
                 null
             }
-            "probeSave" -> nativeSaveFixedPrefix(
-                handle, requireNotNull(call.argument<IntArray>("tokens")),
-                probeFile.path.toByteArray(), 0,
-            )
+            "probeSave" -> {
+                val tokens = requireNotNull(call.argument<IntArray>("tokens"))
+                nativePrefillFixedPrefix(handle, tokens, 0)
+                nativeSaveFixedPrefix(handle, tokens, probeFile.path.toByteArray(), 0)
+            }
             "probeRestore" -> nativeRestoreFixedPrefix(
                 handle, requireNotNull(call.argument<IntArray>("tokens")),
                 probeFile.path.toByteArray(), 0,
@@ -340,7 +371,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
 
     /** Everything a cached state of any role depends on, except its adapter. */
     private fun runtimeIdentity() = "${modelHash}:llama-09c1410642fa0395ca234571980093bc5c7f2ef5:" +
-        "ctx$CONTEXT_TOKENS:batch128:seq$sequences${if (sequences > 1) ":unified" else ""}:" +
+        "ctx${context.tokens}:batch128:seq$sequences${if (sequences > 1) ":unified" else ""}:" +
         "${Build.SUPPORTED_ABIS.joinToString(",")}:$installationIdentity:v2"
 
     /**
@@ -428,12 +459,13 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
                 return CheckpointUse(0, "incompatible")
             }
             check(directory.isDirectory || directory.mkdirs()) { "Cannot create checkpoint directory" }
+            checkPrefixState(role!!, prefix.size, nativePrefillFixedPrefix(handle, prefix, 0))
             val size = nativeSaveFixedPrefix(handle, prefix, temporary.path.toByteArray(), 0)
             check(size > 0 && size == temporary.length() && temporaryPositions.isFile) {
                 "Checkpoint save failed"
             }
             val info = JSONObject()
-                .put("identity", identity(role!!))
+                .put("identity", identity(role))
                 .put("prefixHash", prefixHash(prefix))
                 .put("bytes", size)
                 .put("stateHash", sha256(temporary))
@@ -444,6 +476,10 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
             check(temporaryPositions.renameTo(positions)) { "Cannot install checkpoint positions" }
             check(temporaryMetadata.renameTo(metadata)) { "Cannot install checkpoint metadata" }
             return CheckpointUse(prefix.size, "created")
+        } catch (error: PrefixTooLargeException) {
+            // The prompt must be shortened, so do not hide this behind a prefill.
+            nativeReset(handle)
+            throw error
         } catch (_: Exception) {
             nativeReset(handle)
             if (!cancelled.get()) metadata.delete()
@@ -462,12 +498,15 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     /**
      * Keep [prefix] resident in the role's own sequence. The state comes from the
      * verified disk checkpoint when one exists, otherwise from a fresh prefill of
-     * the prefix alone. Generated suffixes are never trimmed.
+     * the prefix alone. Generated suffixes are never trimmed. The finished
+     * working sequence is cleared first: the new state is a second copy of the
+     * prefix, and the context is not sized for both.
      */
     private fun retainRole(role: String, prefix: IntArray): Boolean {
         val sequence = roleSequences[role]
         if (sequences < 2 || sequence == null || prefix.isEmpty()) return false
         try {
+            nativeReset(handle)
             nativeMultiEvict(handle, sequence)
             residentRoles.remove(role)
             adapters.select(role)
@@ -479,8 +518,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
                 if (checkpointLock.isHeldByCurrentThread) checkpointLock.unlock()
             }
             if (!restored) {
-                nativeMultiEvict(handle, sequence)
-                nativeMultiPrefill(handle, sequence, prefix)
+                checkPrefixState(role, prefix.size, nativePrefillFixedPrefix(handle, prefix, sequence))
             }
             val positions = nativeMultiPositions(handle, sequence)
             if (positions[1] != prefix.size - 1) {
@@ -493,7 +531,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
         } catch (error: Exception) {
             nativeMultiEvict(handle, sequence)
             residentRoles.remove(role)
-            if (cancelled.get()) throw error
+            if (cancelled.get() || error is PrefixTooLargeException) throw error
             return false
         }
     }
@@ -545,6 +583,7 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     private external fun nativeLoadAdapter(handle: Long, slot: Int, path: ByteArray, scale: Float)
     private external fun nativeSelectAdapter(handle: Long, slot: Int)
     private external fun nativePrepare(handle: Long, instructions: ByteArray, examples: Array<ByteArray>, input: ByteArray): IntArray
+    private external fun nativePrefillFixedPrefix(handle: Long, tokens: IntArray, sequence: Int): Long
     private external fun nativeSaveFixedPrefix(handle: Long, tokens: IntArray, path: ByteArray, sequence: Int): Long
     private external fun nativeRestoreFixedPrefix(handle: Long, tokens: IntArray, path: ByteArray, sequence: Int): Long
     private external fun nativeProbeGenerate(handle: Long, tokens: IntArray, prefix: Int, restored: Boolean, limit: Int): IntArray
@@ -565,8 +604,6 @@ internal class SlmChannel(context: Context, messenger: BinaryMessenger) {
     private external fun nativeDestroy(handle: Long)
 
     private companion object {
-        const val CONTEXT_TOKENS = 2048
-        const val RESIDENT_SEQUENCES = 4
         // Sequence 0 is the working sequence; each role keeps one resident id.
         val roleSequences = mapOf("planner" to 1, "synthesizer" to 2, "judge" to 3)
         // The same values as `baseModel` in lib/app/local_models.dart.
