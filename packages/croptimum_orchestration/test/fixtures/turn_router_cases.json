@@ -1,0 +1,159 @@
+[
+  {
+    "text": "What is this mark on my capsicum leaf?",
+    "hasPhoto": true,
+    "placeCount": 0,
+    "site": "phone",
+    "signs": [],
+    "kind": "photo",
+    "phonePoints": 0.793,
+    "cloudPoints": 1.195
+  },
+  {
+    "text": "Will it rain in Galle on Friday?",
+    "hasPhoto": false,
+    "placeCount": 1,
+    "site": "phone",
+    "signs": [],
+    "kind": "weather",
+    "phonePoints": 0.9,
+    "cloudPoints": 0.936
+  },
+  {
+    "text": "Is it going to be windy in Jaffna today?",
+    "hasPhoto": false,
+    "placeCount": 1,
+    "site": "phone",
+    "signs": [],
+    "kind": "weather",
+    "phonePoints": 0.9,
+    "cloudPoints": 0.936
+  },
+  {
+    "text": "How do I treat anthracnose on capsicum?",
+    "hasPhoto": false,
+    "placeCount": 0,
+    "site": "phone",
+    "signs": [],
+    "kind": "namedDisease",
+    "phonePoints": 0.807,
+    "cloudPoints": 1.195
+  },
+  {
+    "text": "What can I spray against target spot on tomato?",
+    "hasPhoto": false,
+    "placeCount": 0,
+    "site": "phone",
+    "signs": [],
+    "kind": "namedDisease",
+    "phonePoints": 0.807,
+    "cloudPoints": 1.195
+  },
+  {
+    "text": "Name this potato disease and give me Matara's rain for Sunday.",
+    "hasPhoto": true,
+    "placeCount": 1,
+    "site": "cloud",
+    "signs": [],
+    "kind": "photoAndWeather",
+    "phonePoints": 1.92,
+    "cloudPoints": 1.375
+  },
+  {
+    "text": "Will Galle or Matara be hotter on Friday?",
+    "hasPhoto": false,
+    "placeCount": 2,
+    "site": "cloud",
+    "signs": [
+      "severalPlaces"
+    ],
+    "kind": "weather",
+    "phonePoints": 2.173,
+    "cloudPoints": 1.613
+  },
+  {
+    "text": "How much rain is expected in Kandy over the next four days?",
+    "hasPhoto": false,
+    "placeCount": 1,
+    "site": "cloud",
+    "signs": [
+      "severalDays"
+    ],
+    "kind": "weather",
+    "phonePoints": 2.173,
+    "cloudPoints": 1.613
+  },
+  {
+    "text": "What is the difference between ring rot and brown rot?",
+    "hasPhoto": false,
+    "placeCount": 0,
+    "site": "cloud",
+    "signs": [
+      "severalDiseases"
+    ],
+    "kind": "namedDisease",
+    "phonePoints": 2.173,
+    "cloudPoints": 1.613
+  },
+  {
+    "text": "My potato leaves have brown patches. What is wrong?",
+    "hasPhoto": false,
+    "placeCount": 0,
+    "site": "cloud",
+    "signs": [
+      "symptomsWithoutPhoto"
+    ],
+    "kind": "namedDisease",
+    "phonePoints": 2.173,
+    "cloudPoints": 1.613
+  },
+  {
+    "text": "Should I harvest in Galle tomorrow?",
+    "hasPhoto": false,
+    "placeCount": 1,
+    "site": "cloud",
+    "signs": [
+      "decision"
+    ],
+    "kind": "namedDisease",
+    "phonePoints": 2.173,
+    "cloudPoints": 1.613
+  },
+  {
+    "text": "How long after spraying Mancozeb can I pick my tomatoes?",
+    "hasPhoto": false,
+    "placeCount": 0,
+    "site": "cloud",
+    "signs": [
+      "decision",
+      "calculation"
+    ],
+    "kind": "namedDisease",
+    "phonePoints": 2.173,
+    "cloudPoints": 1.613
+  },
+  {
+    "text": "And how do I prevent it?",
+    "hasPhoto": false,
+    "placeCount": 0,
+    "site": "cloud",
+    "signs": [
+      "followUp"
+    ],
+    "kind": "namedDisease",
+    "phonePoints": 2.173,
+    "cloudPoints": 1.613
+  },
+  {
+    "text": "Is that okay?",
+    "hasPhoto": false,
+    "placeCount": 0,
+    "site": "cloud",
+    "signs": [
+      "decision"
+    ],
+    "kind": "namedDisease",
+    "phonePoints": 2.173,
+    "cloudPoints": 1.613
+  }
+]
