@@ -54,7 +54,7 @@ flutter test --tags model --run-skipped
 
 ## Local SLM Host implementation guide
 
-The Assistant uses **Qwen3-0.6B Q4_K_M** with the adapter **planner v1** for local planning on Android ([ADR 0013](../../docs/decisions/0013-qwen3-and-planner-v1.md)). The CPU backend uses llama.cpp b12780, two threads, a 2,048-token context and greedy decoding. A grammar built from the listed operations constrains the Planner to one-line plans ([ADR 0012](../../docs/decisions/0012-whole-plan-planner.md)). The deterministic decoder and validator still check the operation catalog, bindings and graph. The template Synthesizer and Judge remain deterministic. [Model card and license](https://huggingface.co/Qwen/Qwen3-0.6B) · [4-bit file](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF) · [Planner adapter](https://huggingface.co/croptimum/mobile-planner-lora) · [Pinned llama.cpp source and license](https://github.com/ggml-org/llama.cpp/tree/09c1410642fa0395ca234571980093bc5c7f2ef5) · [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)
+The Assistant uses **Qwen3-0.6B Q4_K_M** with the adapter **planner v1** for local planning on Android ([ADR 0013](../../docs/decisions/0013-qwen3-and-planner-v1.md)). The CPU backend uses llama.cpp b12780, two threads, a 2,048-token context and greedy decoding. The debug-only research modes use 5,120 tokens instead, so that three long role prompts can stay in memory ([sizes and measurements](../../docs/kv-residency-status.md)). A grammar built from the listed operations constrains the Planner to one-line plans ([ADR 0012](../../docs/decisions/0012-whole-plan-planner.md)). The deterministic decoder and validator still check the operation catalog, bindings and graph. The template Synthesizer and Judge remain deterministic. [Model card and license](https://huggingface.co/Qwen/Qwen3-0.6B) · [4-bit file](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF) · [Planner adapter](https://huggingface.co/croptimum/mobile-planner-lora) · [Pinned llama.cpp source and license](https://github.com/ggml-org/llama.cpp/tree/09c1410642fa0395ca234571980093bc5c7f2ef5) · [Shared inference contract](../croptimum_contracts/lib/src/inference/slm_inference.dart)
 
 ### Install the model on Android
 
@@ -76,13 +76,13 @@ For phase measurements, build in debug or profile mode with `--dart-define=CROPT
 
 The Dart adapter hands off UTF-8 prompt parts to the Android worker and receives token counts and inference timings. The worker keeps model weights resident through active turns and while the Assistant is open. The Planner marks its fixed, user-free instruction prefix. The adapter derives a conservative token boundary from the rendered prompt and two divergent renderings. The Android worker creates a role checkpoint on first use, then restores it for later compatible calls. It processes the remaining tokens and clears the active sequence after each request. Adaptive in-memory retention is a separate milestone.
 
-Checkpoints are stored in the app's private no-backup directory. The worker validates the actual model hash, runtime and installation identity, prefix-token hash, checkpoint size, state and position checksums, native embedded tokens and saved position bounds. A mismatch or read error clears the partial state and uses full prefill for that call; a later call can create a new checkpoint. Temporary files and metadata are installed in the same directory, and checksum validation protects against interrupted partial updates. One model runs at a time. Only callers that explicitly supply fixed user-free instructions opt in.
+Checkpoints are stored in the app's private no-backup directory. The worker validates the actual model hash, runtime and installation identity, prefix-token hash, checkpoint size, state and position checksums, native embedded tokens and saved position bounds. A mismatch or read error clears the partial state and uses full prefill for that call; a later call can create a new checkpoint. Temporary files and metadata are installed in the same directory, and checksum validation protects against interrupted partial updates. The saved state of one role's fixed prompt may be at most 150 MiB, about 1,370 tokens. A longer prompt fails the call with a message that names the role and the size; it is never cached partly or silently. One model runs at a time. Only callers that explicitly supply fixed user-free instructions opt in.
 
 The model file is hashed when loaded so that the checkpoint identity reflects the installed bytes. Checkpoint preparation time, the selected path and reused-token count are returned with inference metrics. Prefill and time-to-first-token measurements from the native generation start after checkpoint preparation, so include the checkpoint duration when calculating a complete cache-path cost.
 
 ### Role adapters
 
-The Planner and the Judge can each run with their own LoRA adapter on the shared model; the Synthesizer runs on the bare model. The Planner's adapter is downloaded and used by default; the Judge has none unless configured. The native side applies exactly the calling role's adapter, or none, before it decodes anything, and the adapter's hash and scale are part of every checkpoint and resident-state identity. The reasons and limits are in [ADR 0011](../../docs/decisions/0011-role-lora-adapters.md).
+Each role can run with its own LoRA adapter on the shared model. The Planner's adapter is downloaded and used by default; the Synthesizer and the Judge have none unless configured. Using one for the Synthesizer is only proposed ([ADR 0015](../../docs/decisions/0015-synthesizer-adapter.md)). The native side applies exactly the calling role's adapter, or none, before it decodes anything, and the adapter's hash and scale are part of every checkpoint and resident-state identity. The reasons and limits are in [ADR 0011](../../docs/decisions/0011-role-lora-adapters.md).
 
 To try an adapter that is not the pinned one, supply it by hand. It must be trained for the installed model.
 
@@ -95,8 +95,8 @@ To try an adapter that is not the pinned one, supply it by hand. It must be trai
 
    This expects an adapter that writes whole plans. For one that only names operations (ADR 0009), add `CROPTIMUM_TRAINED_PLANNER=true`. The switch must match the adapter's format. The app does not download the pinned adapter in such a build.
 
-   For a Judge adapter, set `CROPTIMUM_JUDGE_ADAPTER_SHA256`. The two are independent.
-3. Install the app and open the Assistant once, so that its folder exists. Then copy the file beside the model under its fixed name, `planner-adapter.gguf` or `judge-adapter.gguf`:
+   For a Judge adapter, set `CROPTIMUM_JUDGE_ADAPTER_SHA256`; for a Synthesizer adapter, `CROPTIMUM_SYNTHESIZER_ADAPTER_SHA256`. They are independent.
+3. Install the app and open the Assistant once, so that its folder exists. Then copy the file beside the model under its fixed name, `planner-adapter.gguf`, `synthesizer-adapter.gguf` or `judge-adapter.gguf`:
 
    ```bash
    adb push planner_general.gguf /data/local/tmp/planner-adapter.gguf
