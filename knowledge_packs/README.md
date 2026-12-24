@@ -21,19 +21,20 @@ The app-side loader, retrieval and evidence management belong in [croptimum_know
 **Build command**, run from `tools/` after the setup and input copy in [tools/README.md](tools/README.md):
 
 ```powershell
-.venv\Scripts\python.exe build_disease_pack.py --ontology ..\sources\disease\inputs\diseases.yaml --chunks ..\sources\disease\inputs\chunks.jsonl --sources ..\sources\disease\sources.json --out-dir ..\build\disease --pack-version 0.1.0 --created-at 2026-12-14T00:00:00Z --source-commit <commit>
+.venv\Scripts\python.exe build_disease_pack.py --ontology ..\sources\disease\inputs\diseases.yaml --chunks ..\sources\disease\inputs\chunks.jsonl --treatments ..\sources\disease\inputs\treatments.json --sources ..\sources\disease\sources.json --out-dir ..\build\disease --pack-version 0.2.0 --created-at 2026-12-24T00:00:00Z --source-commit <commit>
 ```
 
 **Inputs**, both from `product-agrovision`:
 
+- `treatments.json`: the spray table rows, exported by `export_cloud_treatments.py`.
 - `diseases.yaml`: the disease ontology, which joins classifier labels to text.
 - `chunks.jsonl`: passages scraped from the Department of Agriculture crop pages for tomato, potato and capsicum.
 
-**Outputs:** `disease_pack.sqlite` (schema: [disease_pack_v1.sql](schema/disease_pack_v1.sql)) and `manifest.json`, which records the pack's hash, what it covers, the `product-agrovision` commit and the SHA-256 of each input file.
+**Outputs:** `disease_pack.sqlite` (schema: [disease_pack_v2.sql](schema/disease_pack_v2.sql)) and `manifest.json`, which records the pack's hash, what it covers, the `product-agrovision` commit and the SHA-256 of each input file.
 
 **What is left out**
 
-- Every `chemical_control` passage. Regulated pesticide advice stays off the phone.
+- Every `chemical_control` passage. The same spray tables are stored as rows instead (`treatment`), as [ADR 0017](../docs/decisions/0017-doses-on-the-phone.md) decides.
 - Passages that only say the source page gives nothing, such as a missing conditions section. A missing section is then reported as a gap instead of being shown as guidance.
 - The ontology's free-text notes and pesticide table keys.
 

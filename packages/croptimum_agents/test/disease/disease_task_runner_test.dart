@@ -187,14 +187,41 @@ void main() {
       expect(text, isNot(contains('Early blight')));
     });
 
-    test('with a question about a chemical gets no chemical', () async {
-      final result = await DiseaseRig().run(
+    test('with a question about a chemical gets the listed ones', () async {
+      final rig = DiseaseRig()..pack.sprays = [spray('Testazole 10% WP')];
+      final result = await rig.run(
         photoTask(question: 'Which fungicide should I spray?'),
       );
       final (:text, :verdict) = answer(result);
 
       expect(verdict.decision, JudgeDecision.pass);
-      expect(text, contains('does not name chemicals or amounts'));
+      expect(
+        text,
+        contains(
+          'Testazole 10% WP: 20 g in 16 litres of water; repeat after 7-10 '
+          'days; wait 05 days before harvest.',
+        ),
+      );
+      expect(text, contains('At most three times a season.'));
+      expect(text, contains('ask your Agriculture Instructor'));
+    });
+
+    test('that is undecided gets no product, and is told why', () async {
+      final rig = DiseaseRig()
+        ..pack.sprays = [spray('Testazole 10% WP')]
+        ..analyzer.scores = labelScores([
+          (earlyBlightLabel, 0.5),
+          (lateBlightLabel, 0.45),
+        ]);
+      final result = await rig.run(
+        photoTask(question: 'Which fungicide should I spray?'),
+      );
+      final (:text, :verdict) = answer(result);
+
+      expect(verdict.decision, JudgeDecision.pass);
+      expect(findingOf(result).treatments, isNull);
+      expect(text, isNot(contains('Testazole')));
+      expect(text, contains('not certain which disease this is'));
     });
 
     test('carries dated model evidence and unknown-age guidance', () async {
@@ -256,16 +283,82 @@ void main() {
       expect(answer(result).verdict.decision, JudgeDecision.pass);
     });
 
-    test('with a question about a dose never gets one', () async {
+    test('without a listed product says so, and does not advise against '
+        'treating', () async {
+      final result = await DiseaseRig().run(
+        nameTask('What dose of fungicide for early blight?'),
+      );
+      final (:text, :verdict) = answer(result);
+
+      expect(verdict.decision, JudgeDecision.pass);
+      expect(result.gaps, contains(DiseaseGaps.noTreatment));
+      expect(text, contains('no Department of Agriculture product'));
+      expect(text, contains('does not mean it cannot be treated'));
+      expect(text, contains('Farm practices:'));
+    });
+
+    test('gets products only when a treatment is asked for', () async {
+      final rig = DiseaseRig()..pack.sprays = [spray('Testazole 10% WP')];
+      final result = await rig.run(nameTask('symptoms of early blight'));
+
+      expect(findingOf(result).treatments, isNull);
+      expect(rig.pack.calls, isNot(contains('treatments')));
+    });
+
+    test('shows three products and says how many there are', () async {
+      final rig = DiseaseRig()
+        ..pack.sprays = [for (var i = 1; i <= 5; i++) spray('Test$i WP')];
       final (:text, :verdict) = answer(
-        await DiseaseRig().run(
-          nameTask('What dose of fungicide for early blight?'),
-        ),
+        await rig.run(nameTask('How do I treat early blight?')),
       );
 
       expect(verdict.decision, JudgeDecision.pass);
-      expect(text, contains('does not name chemicals or amounts'));
-      expect(text, contains('Farm practices:'));
+      expect(text, contains('(showing 3 of 5)'));
+      expect(text, contains('Test3 WP'));
+      expect(text, isNot(contains('Test4 WP')));
+      expect(text.indexOf('Farm practices'), lessThan(text.indexOf('Test1')));
+    });
+
+    test('never shows a banned product a wrong pack holds', () async {
+      final rig = DiseaseRig()
+        ..pack.sprays = [
+          spray('Brand X', actives: ['Carbofuran']),
+          spray('Testazole 10% WP'),
+        ];
+      final (:text, :verdict) = answer(
+        await rig.run(nameTask('How do I treat early blight?')),
+      );
+
+      expect(verdict.decision, JudgeDecision.pass);
+      expect(text, isNot(contains('Brand X')));
+      expect(text, contains('(showing 1 of 1)'));
+    });
+
+    test('says when a product is for the insect, not the virus', () async {
+      final rig = DiseaseRig()
+        ..pack.sprays = [spray('Testathrin', vectorOf: 'Early blight')];
+      final (:text, :verdict) = answer(
+        await rig.run(nameTask('How do I treat early blight?')),
+      );
+
+      expect(verdict.decision, JudgeDecision.pass);
+      expect(text, contains('act on the insect that spreads'));
+      expect(text, contains('not on the virus'));
+    });
+
+    test('keeps its products when it is stored and read back', () async {
+      final rig = DiseaseRig()..pack.sprays = [spray('Testazole 10% WP')];
+      final result = await rig.run(nameTask('How do I treat early blight?'));
+      final finding = findingOf(result);
+      final stored = const DiseaseFindingCodec().encode(finding);
+
+      expect(
+        (const DiseaseFindingCodec().decode(
+          stored,
+        ) as DiseaseFinding).verbatimLines,
+        finding.verbatimLines,
+      );
+      expect(finding.verbatimLines, hasLength(2));
     });
 
     test('that could be several lists them', () async {

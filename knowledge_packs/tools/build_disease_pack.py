@@ -20,15 +20,16 @@ from pathlib import Path
 import yaml
 
 PACK_ID = "croptimum.disease"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 PACK_FILE = "disease_pack.sqlite"
 MANIFEST_FILE = "manifest.json"
 SOURCE_REPOSITORY = "product-agrovision"
-SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schema" / "disease_pack_v1.sql"
+SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schema" / "disease_pack_v2.sql"
 
-CROPS = ("capsicum", "potato", "tomato")
-# Regulated pesticide advice. It never reaches the phone.
+CROPS = ("capsicum", "paddy", "potato", "tomato")
+# Left out as text: the same rows are stored as spray table rows (treatment).
 EXCLUDED_SECTION = "chemical_control"
+KINDS = ("page", "ontology", "book")
 SECTIONS = (
     "symptoms",
     "cause",
@@ -70,6 +71,30 @@ PLACEHOLDER_NOTES = frozenset(
         ),
     }
 )
+
+# Ontology fields kept as JSON, for the same knowledge as the cloud agent.
+DETAIL_FIELDS = (
+    "confirmation_test",
+    "cultural_controls",
+    "distinguishing_question",
+    "distinguishing_signs",
+    "spread_speed",
+    "symptom_features",
+    "vector",
+)
+# Exported field -> column of the treatment table.
+TREATMENT_COLUMNS = {
+    "moa_group": "moa_group",
+    "dilution_per_16l": "dilution_per_16l",
+    "dilution_or_treatment": "dilution_or_treatment",
+    "rate_single": "rate_single",
+    "rate_low_foliage": "rate_low_per_ha",
+    "rate_high_foliage": "rate_high_per_ha",
+    "application_interval_days": "interval_days",
+    "phi_days": "phi_days",
+    "remarks": "remarks",
+    "vector_of": "vector_of",
+}
 
 _SEMVER = re.compile(r"(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}(-[0-9A-Za-z.-]+)?")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -166,7 +191,7 @@ def load_sources(data: bytes) -> list[dict]:
         sources.append(
             {
                 "source_id": _text(entry, "sourceId", where),
-                "kind": _choice(entry, "kind", ("page", "ontology"), where),
+                "kind": _choice(entry, "kind", ("page", "ontology", "book"), where),
                 "title": _text(entry, "title", where),
                 "publisher": _text(entry, "publisher", where),
                 "url": _text(entry, "url", where),
@@ -184,8 +209,9 @@ def load_sources(data: bytes) -> list[dict]:
         values = [source[key] for source in sources]
         if len(values) != len(set(values)):
             raise BuildError(f"sources.json: duplicate {key}")
-    if sum(source["kind"] == "ontology" for source in sources) != 1:
-        raise BuildError("sources.json: exactly one entry must have kind 'ontology'")
+    for kind in ("ontology", "book"):
+        if sum(source["kind"] == kind for source in sources) != 1:
+            raise BuildError(f"sources.json: exactly one entry must have kind '{kind}'")
     return sources
 
 
@@ -242,6 +268,11 @@ def load_ontology(data: bytes) -> dict[str, dict]:
             "distinctions": {
                 other: _text(distinctions, other, f"{where} distinguishing_from")
                 for other in distinctions
+            },
+            "details": {
+                field: json.dumps(record[field], ensure_ascii=False, sort_keys=True)
+                for field in DETAIL_FIELDS
+                if record.get(field)
             },
         }
 
@@ -348,6 +379,60 @@ def select_passages(chunks: list[dict]) -> tuple[list[dict], int, int]:
     return passages, excluded, notes
 
 
+def load_treatments(
+    data: bytes, subjects: dict[str, dict]
+) -> tuple[list[dict], list[dict]]:
+    """Reads the export of export_cloud_treatments.py.
+
+    Returns the rows, and the cloud files they came from with their hashes.
+    """
+    try:
+        document = json.loads(data.decode("utf-8-sig"))
+    except ValueError as error:
+        raise BuildError(f"treatments: {error}") from error
+    document = _mapping(document, "treatments")
+    files = document.get("files")
+    if not isinstance(files, list) or not files:
+        raise BuildError("treatments: 'files' must be a non-empty list")
+
+    rows = []
+    for subject_id, entry in sorted(
+        _mapping(document.get("diseases"), "treatments 'diseases'").items()
+    ):
+        if subject_id not in subjects:
+            raise BuildError(f"treatments: unknown disease_id '{subject_id}'")
+        for ordinal, row in enumerate(_mapping(entry, subject_id)["rows"]):
+            where = f"treatment {subject_id} {ordinal + 1}"
+            row = _mapping(row, where)
+            actives = row.get("actives")
+            if not isinstance(actives, list) or not actives:
+                raise BuildError(f"{where}: 'actives' must be a non-empty list")
+            page = row.get("source_page")
+            if page is not None and not isinstance(page, int):
+                raise BuildError(f"{where}: 'source_page' must be a number")
+            values = {
+                column: _optional_text(row, field, where)
+                for field, column in TREATMENT_COLUMNS.items()
+            }
+            if not any(
+                values[column]
+                for column in ("dilution_per_16l", "rate_single", "rate_low_per_ha")
+            ):
+                raise BuildError(f"{where}: has no amount")
+            rows.append(
+                {
+                    "subject_id": subject_id,
+                    "crop": subjects[subject_id]["crop"],
+                    "ordinal": ordinal,
+                    "product": _text(row, "chemical_verbatim", where),
+                    "actives": json.dumps(actives, ensure_ascii=False),
+                    "source_page": page,
+                    **values,
+                }
+            )
+    return rows, files
+
+
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -358,8 +443,10 @@ def _write_database(
     sources: list[dict],
     subjects: dict[str, dict],
     passages: list[dict],
+    treatments: list[dict],
 ) -> None:
     ontology_id = next(s["source_id"] for s in sources if s["kind"] == "ontology")
+    book_id = next(s["source_id"] for s in sources if s["kind"] == "book")
     ordered = [subjects[key] for key in sorted(subjects)]
 
     connection = sqlite3.connect(path)
@@ -400,6 +487,21 @@ def _write_database(
                     for other, text in sorted(subject["distinctions"].items())
                 ],
             )
+            connection.executemany(
+                "INSERT INTO treatment VALUES (:subject_id, :crop, :ordinal, :product, "
+                ":actives, :moa_group, :dilution_per_16l, :dilution_or_treatment, "
+                ":rate_single, :rate_low_per_ha, :rate_high_per_ha, :interval_days, "
+                ":phi_days, :remarks, :source_page, :vector_of, :source_id)",
+                [{**row, "source_id": book_id} for row in treatments],
+            )
+            connection.executemany(
+                "INSERT INTO subject_detail VALUES (?, ?, ?, ?)",
+                [
+                    (subject["subject_id"], field, value, ontology_id)
+                    for subject in ordered
+                    for field, value in sorted(subject["details"].items())
+                ],
+            )
             for row_id, passage in enumerate(passages, start=1):
                 subject = subjects[passage["subject_id"]]
                 body = passage["body"]
@@ -430,6 +532,7 @@ def build_pack(
     *,
     ontology: Path,
     chunks: Path,
+    treatments: Path,
     sources: Path,
     out_dir: Path,
     pack_version: str,
@@ -454,17 +557,21 @@ def build_pack(
 
     ontology_data = ontology.read_bytes()
     chunks_data = chunks.read_bytes()
+    treatments_data = treatments.read_bytes()
     source_list = load_sources(sources.read_bytes())
     subjects = load_ontology(ontology_data)
     all_chunks, kb_version, page_hashes = load_chunks(
         chunks_data, subjects, source_list
     )
     passages, excluded, notes = select_passages(all_chunks)
+    rows, cloud_files = load_treatments(treatments_data, subjects)
 
     used_sources = []
     for source in source_list:
         if source["kind"] == "ontology":
             used = {"version": source_commit, "sha256": _sha256(ontology_data)}
+        elif source["kind"] == "book":
+            used = {"version": source_commit, "sha256": _sha256(treatments_data)}
         elif source["source_id"] in page_hashes:
             used = {"version": kb_version, "sha256": page_hashes[source["source_id"]]}
         else:
@@ -487,7 +594,7 @@ def build_pack(
     # Built aside and moved into place, so a failed build leaves no partial pack.
     with tempfile.TemporaryDirectory(dir=out_dir) as work:
         pack_path = Path(work) / PACK_FILE
-        _write_database(pack_path, info, used_sources, subjects, passages)
+        _write_database(pack_path, info, used_sources, subjects, passages, rows)
         pack_data = pack_path.read_bytes()
         manifest = {
             "packId": PACK_ID,
@@ -506,6 +613,8 @@ def build_pack(
                 "passages": len(passages),
                 "excludedPassages": excluded,
                 "placeholderPassages": notes,
+                "treatments": len(rows),
+                "treatedSubjects": len({row["subject_id"] for row in rows}),
             },
             "inputs": {
                 "repository": SOURCE_REPOSITORY,
@@ -516,10 +625,12 @@ def build_pack(
                         for path, data in (
                             (ontology, ontology_data),
                             (chunks, chunks_data),
+                            (treatments, treatments_data),
                         )
                     ),
                     key=lambda entry: entry["path"],
-                ),
+                )
+                + sorted(cloud_files, key=lambda entry: entry["path"]),
             },
             "files": [
                 {
@@ -540,7 +651,13 @@ def build_pack(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for name in ("--ontology", "--chunks", "--sources", "--out-dir"):
+    for name in (
+        "--ontology",
+        "--chunks",
+        "--treatments",
+        "--sources",
+        "--out-dir",
+    ):
         parser.add_argument(name, type=Path, required=True)
     parser.add_argument("--pack-version", required=True, help="semantic version")
     parser.add_argument("--created-at", required=True, help="RFC 3339 UTC time")

@@ -27,6 +27,40 @@ void main() {
   Future<SubjectResolution> resolveTomato(String topic) =>
       knowledge.resolve(topic, Crop.tomato);
 
+  test('treatments are the rows of the book, in its order', () async {
+    await openPack();
+    final rows = await knowledge.treatments(
+      subjectId: 'TOM_EARLY_BLIGHT',
+      crop: Crop.tomato,
+    );
+
+    expect(rows, hasLength(2));
+    expect(rows.first.product, 'Testazole 10% + Testacin 5% WP');
+    expect(rows.first.actives, ['Testazole', 'Testacin']);
+    expect(rows.first.dilutionPer16L, '5 g');
+    expect(rows.first.intervalDays, '7-10');
+    expect(rows.first.preHarvestDays, '05');
+    expect(rows.first.remarks, 'At most three times.');
+    expect(rows.first.source.sourceId, 'page');
+    expect(rows.last.vectorOf, 'Test virus');
+    expect(rows.last.dilutionPer16L, isNull);
+    expect(
+      await knowledge.treatments(
+        subjectId: 'TOM_EARLY_BLIGHT',
+        crop: Crop.potato,
+      ),
+      isEmpty,
+    );
+  });
+
+  test('a damaged list of ingredients is refused', () async {
+    await openPack(sql: ["UPDATE treatment SET actives = '[]'"]);
+    await expectLater(
+      knowledge.treatments(subjectId: 'TOM_EARLY_BLIGHT', crop: Crop.tomato),
+      throwsPort(PortErrorCode.corrupt),
+    );
+  });
+
   group('resolve', () {
     setUp(openPack);
 

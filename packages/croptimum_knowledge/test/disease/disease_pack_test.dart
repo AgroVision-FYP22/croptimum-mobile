@@ -54,7 +54,7 @@ void main() {
       'a wrong hash': (m) => _file(m)['sha256'] = '0' * 64,
       'a wrong size': (m) => _file(m)['bytes'] = 1,
       'no entry for the pack file': (m) => _file(m)['path'] = 'other.sqlite',
-      'another schema version': (m) => m['schemaVersion'] = 2,
+      'another schema version': (m) => m['schemaVersion'] = 1,
       'another pack ID': (m) => m['packId'] = 'croptimum.other',
       'another pack version than the pack': (m) => m['packVersion'] = '0.0.2',
       'another knowledge version than the pack': (m) => m['kbVersion'] = 'new',
@@ -90,7 +90,7 @@ void main() {
   });
 
   final brokenPacks = <String, String>{
-    'another schema version': 'PRAGMA user_version = 2',
+    'another schema version': 'PRAGMA user_version = 1',
     for (final table in [
       'pack_info',
       'source',

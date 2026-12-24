@@ -26,4 +26,4 @@ The Pest Agent pack reader, under `lib/src/pest/`. The Pest Agent's Android adap
 
 ## Tests
 
-Run from this directory: `dart test`. The first run downloads the SQLite library that the `sqlite3` package's build hook uses. The tests build small synthetic packs from `knowledge_packs/schema/disease_pack_v1.sql`.
+Run from this directory: `dart test`. The first run downloads the SQLite library that the `sqlite3` package's build hook uses. The tests build small synthetic packs from `knowledge_packs/schema/disease_pack_v2.sql`.

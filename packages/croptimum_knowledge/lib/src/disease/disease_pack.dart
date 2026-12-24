@@ -24,6 +24,7 @@ final class DiseasePack {
     'subject',
     'subject_alias',
     'distinction',
+    'treatment',
     'passage',
     'passage_fts',
     'alias_fts',

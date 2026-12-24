@@ -16,12 +16,20 @@ py -3.11 -m venv .venv
 
 ## Copy the inputs
 
-The two files come from `product-agrovision`, under `agentic-engine/src/agents/workers/disease_agent/data/`. Replace `<clone>` with the path of your clone. The `inputs` folder is ignored by git; keep it that way.
+All inputs must come from one commit of `product-agrovision`. On Windows, check it out with `core.autocrlf=false`; changed line endings change the hashes, and the match check below then fails.
+
+Two files are copied from `agentic-engine/src/agents/workers/disease_agent/data/`. Replace `<clone>` with the path of your clone. The `inputs` folder is ignored by git; keep it that way.
 
 ```powershell
 $data = "<clone>\agentic-engine\src\agents\workers\disease_agent\data"
 New-Item -ItemType Directory -Force ..\sources\disease\inputs | Out-Null
 Copy-Item "$data\ontology\diseases.yaml", "$data\knowledge\chunks.jsonl" ..\sources\disease\inputs
+```
+
+The third holds the spray tables. Export it with the cloud engine's own Python environment, because it runs the cloud's code:
+
+```powershell
+<clone>\agentic-engine\.venv\Scripts\python.exe -X utf8 export_cloud_treatments.py --cloud <clone> --out ..\sources\disease\inputs\treatments.json
 ```
 
 Note the commit the files came from:
@@ -36,14 +44,23 @@ git -C <clone> rev-parse HEAD
 .venv\Scripts\python.exe build_disease_pack.py `
   --ontology ..\sources\disease\inputs\diseases.yaml `
   --chunks ..\sources\disease\inputs\chunks.jsonl `
+  --treatments ..\sources\disease\inputs\treatments.json `
   --sources ..\sources\disease\sources.json `
   --out-dir ..\build\disease `
-  --pack-version 0.1.0 `
-  --created-at 2026-12-14T00:00:00Z `
+  --pack-version 0.2.0 `
+  --created-at 2026-12-24T00:00:00Z `
   --source-commit <commit>
 ```
 
 `--created-at` is an argument so that a build can be repeated: the same inputs and arguments give byte-identical files on the same SQLite version.
+
+## Compare with the cloud
+
+This fails when the cloud's disease files, or its list of banned pesticides, differ from what the phone has. Run `git fetch` in the clone first.
+
+```powershell
+.venv\Scripts\python.exe check_cloud_match.py --cloud <clone> --ref origin/main --manifest ..\build\disease\manifest.json
+```
 
 ## Check
 

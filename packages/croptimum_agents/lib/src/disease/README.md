@@ -18,7 +18,8 @@ Two operations, joined to the workflow by `diseaseRegistration()`. Why it is bui
 | Pack or model fails while running | The task fails, and the answer says the information is not available |
 | Crop outside tomato, potato and capsicum | The answer says so |
 | Name the guide does not list | The answer says so and guesses nothing |
-| A question about a chemical or dose | The guidance, and a note that the guide has no chemicals |
+| A question about treatment, control or a dose | The guidance, and up to three products of the Department of Agriculture with their doses and the book's note |
+| The same, when the disease is not settled | No product, and why |
 
 ## Files it needs
 
@@ -26,10 +27,10 @@ None of these are in git. Tests use stand-ins.
 
 ### 1. Knowledge pack: `disease_pack.sqlite` and its `manifest.json`
 
-- SQLite with FTS5, `PRAGMA user_version = 1`, schema `knowledge_packs/schema/disease_pack_v1.sql`.
+- SQLite with FTS5, `PRAGMA user_version = 2`, schema `knowledge_packs/schema/disease_pack_v2.sql`.
 - The manifest has `packId` = `croptimum.disease`, `schemaVersion` = 1, `packVersion`, `kbVersion`, `reviewStatus` (`reviewed` or `unreviewed`) and `files`, with `path`, `bytes` and `sha256`. The app refuses a pack that does not match it.
 - It must hold a subject for each of the 15 visual labels below.
-- Build it with `knowledge_packs/tools/build_disease_pack.py` from `diseases.yaml` and `chunks.jsonl` of `product-agrovision` **at commit `3aa33ad`**, the commit the model manifest names. The builder refuses later versions, which add paddy.
+- Build it with `knowledge_packs/tools/build_disease_pack.py` from `product-agrovision` at commit `1e80edd`; see `knowledge_packs/tools/README.md`.
 
 Built from that commit, the pack has 81 passages. It has none for tomato leaf mould, tomato mosaic virus, or bacterial spot on tomato and capsicum, although the model can name them; the answer then says there is no guidance.
 

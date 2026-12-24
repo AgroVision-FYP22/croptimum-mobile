@@ -3,13 +3,14 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'issue.dart';
 import 'judge_input.dart';
 import 'rules/coverage_rules.dart';
+import 'rules/dose_rules.dart';
 import 'rules/freshness_rules.dart';
 import 'rules/grounding_rules.dart';
 import 'rules/shape_rules.dart';
 import 'verdict.dart';
 
 /// Names the set of rules, recorded in every verdict.
-const judgeRulesetVersion = 'judge-1';
+const judgeRulesetVersion = 'judge-2';
 
 /// The rules in the order they run within their stage.
 const defaultJudgeRules = <JudgeRule>[
@@ -20,6 +21,7 @@ const defaultJudgeRules = <JudgeRule>[
   ClaimTasksRule(),
   BoundValuesRule(),
   ValueEvidenceRule(),
+  ExactDoseRule(),
   ShownFreshnessRule(),
   ShownIssueTimeRule(),
   CaveatRule(),

@@ -12,6 +12,7 @@ import 'disease_payload_view.dart';
 ///   with a note that the score is a ranking and not a certainty.
 /// - An uncertain photo lists possibilities and names no single disease.
 /// - Guidance is quoted from the pack, and every source is named.
+/// - Products come after farm practices, and their lines are never dropped.
 /// - Anything missing is a limitation from the result's gaps.
 class DiseaseFindingRenderer implements FindingRenderer {
   const DiseaseFindingRenderer();
@@ -136,13 +137,23 @@ class DiseaseFindingRenderer implements FindingRenderer {
       ?finding.difference,
       ...finding.passages,
     ].where((text) => citations.containsKey(text.evidenceId)).toList();
-    if (texts.isEmpty) return const [];
+    final treatments = finding.treatments;
+    final book = citations[treatments?.evidenceId];
+    if (texts.isEmpty && book == null) return const [];
 
     final bySource = <(String, String), List<Citation>>{};
     for (final text in texts) {
       bySource
           .putIfAbsent((text.sourceTitle, text.sourceDate), () => [])
           .add(citations[text.evidenceId]!);
+    }
+    if (treatments != null && book != null) {
+      bySource
+          .putIfAbsent((
+            treatments.sourceTitle,
+            treatments.sourceDate,
+          ), () => [])
+          .add(book);
     }
     return [
       if (finding.outcome == DiseaseOutcome.guidance)
@@ -151,7 +162,9 @@ class DiseaseFindingRenderer implements FindingRenderer {
           kind: ClaimKind.fact,
           taskId: taskId,
           args: {'name': finding.names.first.name},
-          citations: [citations[texts.first.evidenceId]!],
+          citations: [
+            if (texts.isEmpty) book! else citations[texts.first.evidenceId]!,
+          ],
         ),
       for (final (index, text) in texts.indexed)
         Fragment(
@@ -161,8 +174,11 @@ class DiseaseFindingRenderer implements FindingRenderer {
           args: {'text': text.text},
           citations: [citations[text.evidenceId]!],
           // A long answer keeps the first, which answers the question best.
-          optional: index > 0,
+          // Products and their limits matter more than any of it.
+          optional: index > 0 || book != null,
         ),
+      if (treatments != null && book != null)
+        ..._products(taskId, finding.names.first.name, treatments, book),
       for (final MapEntry(key: (title, date), value: cited) in bySource.entries)
         Fragment(
           key: 'disease.source',
@@ -171,6 +187,40 @@ class DiseaseFindingRenderer implements FindingRenderer {
           args: {'title': title, 'date': date},
           citations: cited,
         ),
+    ];
+  }
+
+  List<Fragment> _products(
+    String taskId,
+    String name,
+    DiseaseTreatments treatments,
+    Citation book,
+  ) {
+    Fragment line(
+      String key,
+      Map<String, String> args, [
+      ClaimKind kind = ClaimKind.fact,
+    ]) => Fragment(
+      key: key,
+      kind: kind,
+      taskId: taskId,
+      args: args,
+      citations: [book],
+    );
+    return [
+      line(
+        treatments.forVector ? 'disease.products_vector' : 'disease.products',
+        {
+          'name': name,
+          'shown': '${treatments.lines.length}',
+          'total': '${treatments.total}',
+        },
+      ),
+      for (final text in treatments.lines)
+        line('disease.product', {'text': text}),
+      if (treatments.note case final note?)
+        line('disease.product_note', {'text': note}, ClaimKind.caveat),
+      line('disease.product_safety', const {}, ClaimKind.caveat),
     ];
   }
 
@@ -198,7 +248,14 @@ class DiseaseFindingRenderer implements FindingRenderer {
       DiseaseGaps.unknownTopic => ('disease.name_not_found', crop),
       DiseaseGaps.cropNotCovered => ('disease.crop_not_covered', crop),
       DiseaseGaps.unsupportedCrop => ('disease.crop_no_photo', crop),
-      DiseaseGaps.noChemicals => ('disease.no_chemicals', const {}),
+      DiseaseGaps.noTreatment => (
+        'disease.no_treatment',
+        {'name': finding.names.first.name},
+      ),
+      DiseaseGaps.treatmentNeedsDisease => (
+        'disease.treatment_needs_disease',
+        const {},
+      ),
       _ => ('gap.generic', const {}),
     };
     return Fragment(

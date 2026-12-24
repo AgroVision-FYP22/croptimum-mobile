@@ -10,7 +10,7 @@ Map<String, Object?> _file() => {
 
 Map<String, Object?> _manifest() => {
   'packId': 'croptimum.disease',
-  'schemaVersion': 1,
+  'schemaVersion': 2,
   'packVersion': '0.1.0',
   'kbVersion': '2026-08-25-a',
   'reviewStatus': 'unreviewed',
@@ -67,7 +67,7 @@ void main() {
 
   final badValues = <String, Object?>{
     'packId': 'croptimum.other',
-    'schemaVersion': 2,
+    'schemaVersion': 1,
     'files': <Object?>[],
     'packVersion': 1,
     'kbVersion': '',

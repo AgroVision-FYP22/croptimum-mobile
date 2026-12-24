@@ -1,7 +1,7 @@
 import '../../json/field_rules.dart';
 
 /// A part of the reference guidance about a subject. Chemical control has no
-/// value here, so regulated advice cannot be carried.
+/// value here: products and doses are `Treatment` rows, never guidance text.
 enum GuidanceSection {
   /// What the damage looks like.
   symptoms('symptoms'),

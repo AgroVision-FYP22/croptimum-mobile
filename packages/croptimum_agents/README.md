@@ -32,7 +32,7 @@ Unexpected exceptions are reported to a `DiagnosticSink` from `croptimum_agent_r
 
 The scores come from a public PlantVillage model and are rankings, not probabilities (decision D16). The thresholds are placeholders with `calibrated: false`, so every result carries the gap `disease.uncalibrated_scores` and none is `ok`. A result is `ok` only when the answer is accepted, has what it needs, comes from a reviewed pack and the configuration is calibrated. In phase 1 nearly every result is `partial` with explicit gaps, which is intended. Calibration is planned for M22.
 
-An accepted pest class (spider mites) sets `pestSuspected` and attaches no disease guidance. A crop the model does not cover, or a photo that was rejected, gives a `partial` out-of-scope result with a gap, never an error. No pesticide content can enter a result: the pack leaves `chemical_control` out and the payload has no field for it.
+An accepted pest class (spider mites) sets `pestSuspected` and attaches no disease guidance. A crop the model does not cover, or a photo that was rejected, gives a `partial` out-of-scope result with a gap, never an error. Products and doses enter a result only as rows copied from the pack, when a treatment is asked for and one disease is settled ([ADR 0017](../../docs/decisions/0017-doses-on-the-phone.md)).
 
 | Planned module under `lib/src/` | Implementation guide |
 |---|---|
@@ -73,4 +73,4 @@ Source is the offline black cutworm profile.
 
 **Judge.** `DeterministicJudge` runs fixed rules on every draft for evidence, exact values, freshness, applicability and coverage of gaps, and returns `PASS`, `REVISE` or `ABSTAIN`. `ReviewStage` is the place for a later semantic reviewer, which could only make a verdict stricter. `DeterministicFinalizer` joins both behind the executor's `WorkflowFinalizer` port.
 
-Sinhala and Tamil wording is a draft that a native speaker has not reviewed. Pesticide and dosage rules are not implemented because no template can produce such text yet.
+Sinhala and Tamil wording is a draft that a native speaker has not reviewed. `DOS-01` refuses an answer in which a disease product line was changed or a banned pesticide is named.

@@ -36,7 +36,7 @@ One contributor owns five components: the Disease agent (with its image classifi
 | D15 | Supported crops: `tomato`, `potato`, `capsicum`. 15 visual classes (PlantVillage labels mapped in the ontology); the other diseases are lookup-only. |
 | D16 | Scores are ranking values until calibration is measured. Gate thresholds are placeholders flagged `calibrated: false` in configuration. No `calibrationId` until then. |
 | D17 | A top class that is a healthy class gives `gate: accepted` with a healthy candidate and no disease guidance. A top class marked `is_pest_not_disease` (Tomato spider mites) sets `pestSuspected: true` and adds a gap pointing to pest analysis. |
-| D18 | The disease knowledge pack is built from the cloud repository's `disease_agent/data/ontology/diseases.yaml` and `data/knowledge/chunks.jsonl`, **excluding every `chemical_control` passage** (regulated advice stays off the phone). The ontology lives in the pack and is the join between classifier labels and text. |
+| D18 | **Replaced by [ADR 0017](0017-doses-on-the-phone.md).** The disease knowledge pack is built from the cloud repository's `disease_agent/data/ontology/diseases.yaml` and `data/knowledge/chunks.jsonl`, **excluding every `chemical_control` passage** (regulated advice stays off the phone). The ontology lives in the pack and is the join between classifier labels and text. |
 | D19 | `disease.identify` returns symptoms, conditions, prevention and cultural control passages for an accepted disease. For `uncertain`, it returns the ontology's written distinction between the top two candidates when one exists. `disease.lookup` takes an optional `aspect` input. |
 | D20 | `symptomIds` stays an empty list in phase 1; nothing on the phone extracts symptoms from text. |
 | D21 | Pack building and model tooling are Python (3.11+) under `knowledge_packs/tools/` and `ml/`. The app-side code is Dart. |
@@ -57,7 +57,7 @@ Methodology section numbers refer to the [edge-cloud methodology](../research/ed
 | C7 | Methodology B1/B2 use SQLite for decision log, profiles and budget queues. | D4 for logs; profiles and queues in small JSON files behind interfaces. | Decided |
 | C8 | policies.md: no preference defaults to Mobile; methodology Auto prefers Hybrid. | Default setting is Mobile; Auto is opt-in and prefers Hybrid. | Decided |
 | C9 | runtime.md gives `disease.identify` no field for the guidance it retrieves. | Add `findings` to the Disease payload. | Decided |
-| C10 | Cloud disease results include pesticide recommendations; phone keeps them disabled. | No recommendation field on mobile; D18 excludes `chemical_control`; the bridge drops them. | Decided |
+| C10 | **Replaced by [ADR 0017](0017-doses-on-the-phone.md).** Cloud disease results include pesticide recommendations; phone keeps them disabled. | No recommendation field on mobile; D18 excludes `chemical_control`; the bridge drops them. | Decided |
 | C11 | Escalation needs calibrated confidence; AGENTS.md forbids treating raw scores as probabilities. | D16; escalation disabled until calibration. | Decided |
 | C12 | Repository history uses `core: …` commits; CONTRIBUTING.md specifies `type(scope): summary`. | Follow CONTRIBUTING.md. | Decided |
 | C13 | Methodology B1 and policies.md list different resource-snapshot fields. | Methodology B1 fields, all nullable, plus `takenAt`. | **Confirm with Resource Monitor owner** |
@@ -78,7 +78,7 @@ Methodology section numbers refer to the [edge-cloud methodology](../research/ed
 ## Consequences and review triggers
 
 - Phase 1 runs locally only: the Mode Resolver returns Mobile with reason codes, and the placement cloud gates reject cloud options.
-- The phone gives no pesticide recommendations (C10, D18).
+- The phone gives no pesticide recommendations (C10, D18). Replaced by [ADR 0017](0017-doses-on-the-phone.md).
 - Escalation stays disabled and classifier accuracy stays indicative until calibration and field-representative data exist (C11, C16).
 - Contract changes need matching hand-written encoder, decoder, fixture and test changes (D3).
 

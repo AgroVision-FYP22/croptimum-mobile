@@ -19,6 +19,16 @@
       "snapshotDate": "2026-01-03",
       "reviewStatus": "reviewed",
       "rightsStatus": "confirmed"
+    },
+    {
+      "sourceId": "test-book",
+      "kind": "book",
+      "title": "Synthetic spray book",
+      "publisher": "Test publisher",
+      "url": "https://example.test/book.pdf",
+      "snapshotDate": "2026-01-04",
+      "reviewStatus": "reviewed",
+      "rightsStatus": "confirmed"
     }
   ]
 }

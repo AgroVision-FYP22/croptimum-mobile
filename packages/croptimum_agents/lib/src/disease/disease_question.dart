@@ -30,8 +30,14 @@ LookupAspect diseaseAspect(String question) {
   return asked.length == 1 ? asked.single : LookupAspect.all;
 }
 
-/// Whether [question] asks for a chemical, which the disease guide leaves out.
+/// Whether [question] asks for a chemical.
 bool asksForChemical(String question) => _chemical.hasMatch(question);
+
+/// Whether [question] asks how to treat or control a disease. Products and
+/// doses are given only then, as the cloud agent does.
+bool asksForTreatment(String question) =>
+    asksForChemical(question) ||
+    _aspectWords[LookupAspect.control]!.hasMatch(question);
 
 final _aspectWords = {
   LookupAspect.symptoms: _words(
@@ -111,6 +117,27 @@ Future<NamedDiseases> readDiseaseNames(
   );
 }
 
+/// Whether an English [question] names a disease [knowledge] has guidance on.
+/// Without a [crop], a disease of any crop in the guide counts.
+///
+/// Throws what [DiseaseKnowledge.resolve] throws.
+Future<bool> namesDisease(
+  DiseaseKnowledge knowledge,
+  String question, {
+  String? crop,
+}) async {
+  final known = crop == null ? null : diseaseCrop(crop);
+  if (crop != null && known == null) return false;
+  for (final each in known == null ? Crop.values : [known]) {
+    final named = await readDiseaseNames(
+      question,
+      (topic) => knowledge.resolve(topic, each),
+    );
+    if (named.subjects.isNotEmpty) return true;
+  }
+  return false;
+}
+
 bool _mayName(List<String> words) {
   // An ordinary word at an end is not part of the name, except the crop.
   if (_ordinary.contains(words.last) ||
@@ -123,6 +150,8 @@ bool _mayName(List<String> words) {
         words.length == 1 ||
         words.any((word) => word != 'virus' && !_plantParts.contains(word));
   }
+  // Both words describe damage, but together they are the virus's name.
+  if (words.join(' ').contains('spotted wilt')) return true;
   final damage = words.where(_damage.contains);
   if (damage.isEmpty) return false;
   return words.any(
@@ -180,7 +209,8 @@ const _crops = {
 const _ordinary = {
   ..._crops,
   'a', 'about', 'against', 'an', 'and', 'any', 'are', 'avoid', 'be', 'by', //
-  'called', 'can', 'cause', 'causes', 'control', 'controlling', 'cure',
+  'called', 'can', 'cause', 'causes', 'control', 'controlling', 'controls',
+  'cure', 'cures', 'kill', 'kills', 'stops', 'treats',
   'disease', 'diseases', 'do', 'does', 'find', 'fight', 'for', 'from', 'get',
   'getting', 'gets', 'got', 'had', 'handle', 'has', 'have', 'having', 'how',
   'i', 'identify', 'if', 'in', 'into', 'is', 'it', "it's", 'like', 'manage',

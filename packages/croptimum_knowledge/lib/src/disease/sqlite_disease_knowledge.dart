@@ -114,6 +114,35 @@ final class SqliteDiseaseKnowledge implements DiseaseKnowledge {
   Future<Distinction?> distinction(String subjectA, String subjectB) async =>
       _distinction(subjectA, subjectB) ?? _distinction(subjectB, subjectA);
 
+  @override
+  Future<List<Treatment>> treatments({
+    required String subjectId,
+    required Crop crop,
+  }) async => List.unmodifiable(
+    _pack._database.select(
+      'SELECT t.*, $_sourceColumns FROM treatment t '
+      'LEFT JOIN source o ON o.source_id = t.source_id '
+      'WHERE t.subject_id = ? AND t.crop = ? ORDER BY t.ordinal',
+      [subjectId, crop.wireName],
+      _treatment,
+    ),
+  );
+
+  static Treatment _treatment(Map<String, Object?> row) => Treatment(
+    subjectId: row.text('subject_id'),
+    crop: row.wire('crop', Crop.fromWire),
+    product: row.text('product'),
+    actives: row.textList('actives'),
+    dilutionPer16L: row.textOrNull('dilution_per_16l'),
+    dilutionOrTreatment: row.textOrNull('dilution_or_treatment'),
+    rate: row.textOrNull('rate_single'),
+    intervalDays: row.textOrNull('interval_days'),
+    preHarvestDays: row.textOrNull('phi_days'),
+    remarks: row.textOrNull('remarks'),
+    vectorOf: row.textOrNull('vector_of'),
+    source: _source(row),
+  );
+
   Distinction? _distinction(String subjectA, String subjectB) =>
       _pack._database.select(
         'SELECT d.subject_a, d.subject_b, d.text, $_sourceColumns '

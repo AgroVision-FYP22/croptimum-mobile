@@ -44,8 +44,11 @@ abstract final class DiseaseGaps {
   /// The offline guide does not cover the crop.
   static const String cropNotCovered = 'disease.crop_not_covered';
 
-  /// A chemical was asked for, and the pack leaves chemical control out.
-  static const String noChemicals = 'disease.no_chemicals';
+  /// A treatment was asked for, and the book has no product for the disease.
+  static const String noTreatment = 'disease.no_treatment';
+
+  /// A treatment was asked for, and it is not certain which disease it is.
+  static const String treatmentNeedsDisease = 'disease.treatment_needs_disease';
 
   /// The model needed for a photo is not installed.
   static const String photoCheckMissing = 'disease.photo_check_missing';

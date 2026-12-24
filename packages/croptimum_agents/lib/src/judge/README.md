@@ -61,4 +61,4 @@ Add a `PayloadView` for the agent's result type (how to read a field, its unit a
 
 `ReviewStage` is the place for it. It runs only when every rule passed, and it may add problems but never remove them: it can ask to redraft or stop, and cannot ask for a task to run again. No reviewer is implemented.
 
-Not included: rules for pesticide or dosage advice, because nothing here can produce such text. The rule framework accepts them when an agent can.
+Product and dose lines come from payloads that implement `VerbatimPayload`. `DOS-01` checks that each is in the answer word for word and that no banned pesticide is named ([ADR 0017](../../../../../docs/decisions/0017-doses-on-the-phone.md)).

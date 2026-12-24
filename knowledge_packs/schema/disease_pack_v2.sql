@@ -1,6 +1,6 @@
--- Disease knowledge pack, schema version 1.
+-- Disease knowledge pack, schema version 2.
 -- Written by knowledge_packs/tools/build_disease_pack.py; read by croptimum_knowledge.
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
 
 -- Keys: packId, packVersion, kbVersion, reviewStatus, schemaVersion, createdAt.
 CREATE TABLE pack_info (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -41,6 +41,40 @@ CREATE TABLE distinction (
   text TEXT NOT NULL,
   source_id TEXT NOT NULL REFERENCES source,
   PRIMARY KEY (subject_a, subject_b)
+);
+
+-- Spray table rows of the Department of Agriculture, word for word, in the order of
+-- the book. The cloud's own code chose them; see tools/export_cloud_treatments.py.
+-- vector_of names the virus when a row is for the insect that spreads it.
+CREATE TABLE treatment (
+  subject_id TEXT NOT NULL REFERENCES subject,
+  crop TEXT NOT NULL,
+  ordinal INTEGER NOT NULL,
+  product TEXT NOT NULL,
+  actives TEXT NOT NULL,
+  moa_group TEXT,
+  dilution_per_16l TEXT,
+  dilution_or_treatment TEXT,
+  rate_single TEXT,
+  rate_low_per_ha TEXT,
+  rate_high_per_ha TEXT,
+  interval_days TEXT,
+  phi_days TEXT,
+  remarks TEXT,
+  source_page INTEGER,
+  vector_of TEXT,
+  source_id TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (subject_id, ordinal)
+);
+
+-- The other ontology fields the cloud agent uses, each as its JSON value. Stored so
+-- that both agents hold the same knowledge; no answer uses them yet.
+CREATE TABLE subject_detail (
+  subject_id TEXT NOT NULL REFERENCES subject,
+  field TEXT NOT NULL,
+  value TEXT NOT NULL,
+  source_id TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (subject_id, field)
 );
 
 -- row_id is the rowid of the matching passage_fts row. It is declared so that

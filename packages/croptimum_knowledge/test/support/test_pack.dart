@@ -30,7 +30,7 @@ final class TestPack {
     final database = sqlite3.open(pack.packPath);
     try {
       database.execute(
-        File('../../knowledge_packs/schema/disease_pack_v1.sql')
+        File('../../knowledge_packs/schema/disease_pack_v2.sql')
             .readAsStringSync(),
       );
       _fill(database);
@@ -50,7 +50,7 @@ final class TestPack {
     return {
       'packId': 'croptimum.disease',
       'packVersion': '0.0.1',
-      'schemaVersion': 1,
+      'schemaVersion': 2,
       'kbVersion': 'test',
       'createdAt': '2026-01-01T00:00:00.000Z',
       'reviewStatus': 'unreviewed',
@@ -83,7 +83,7 @@ final class TestPack {
       INSERT INTO pack_info VALUES
         ('packId', 'croptimum.disease'), ('packVersion', '0.0.1'),
         ('kbVersion', 'test'), ('reviewStatus', 'unreviewed'),
-        ('schemaVersion', '1'), ('createdAt', '2026-01-01T00:00:00.000Z');
+        ('schemaVersion', '2'), ('createdAt', '2026-01-01T00:00:00.000Z');
       INSERT INTO source VALUES
         ('page', 'Test page', 'Test publisher', 'https://example.test/page',
          'v1', '${'a' * 64}', '2026-08-25T00:00:00.000Z'),
@@ -200,6 +200,13 @@ final class TestPack {
       INSERT INTO distinction VALUES
         ('TOM_EARLY_BLIGHT', 'TOM_LATE_BLIGHT', 'Synthetic difference.',
          'ontology');
+      INSERT INTO treatment VALUES
+        ('TOM_EARLY_BLIGHT', 'tomato', 1, 'Testathrin 1% EC',
+         '["Testathrin"]', NULL, NULL, 'Soil drench', '3 g/10 m2', NULL, NULL,
+         NULL, NULL, NULL, 9, 'Test virus', 'page'),
+        ('TOM_EARLY_BLIGHT', 'tomato', 0, 'Testazole 10% + Testacin 5% WP',
+         '["Testazole", "Testacin"]', 'T1', '5 g', NULL, NULL, '100 g', '200',
+         '7-10', '05', 'At most three times.', 9, NULL, 'page');
     ''');
   }
 }

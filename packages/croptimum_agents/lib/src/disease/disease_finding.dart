@@ -1,5 +1,7 @@
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
+import '../safety/verbatim_payload.dart';
+
 /// Value type and operations of the disease agent in the workflow.
 const diseaseFindingValueType = ValueType('DiseaseFinding');
 const diseaseIdentifyOperation = OperationId('disease.identify');
@@ -96,14 +98,67 @@ final class DiseaseText {
   }
 }
 
+/// Products of an official spray table, as the answer shows them.
+final class DiseaseTreatments {
+  DiseaseTreatments({
+    required this.evidenceId,
+    required List<String> lines,
+    required this.total,
+    required this.sourceTitle,
+    required this.sourceDate,
+    this.note,
+    this.forVector = false,
+  }) : lines = List.unmodifiable(lines);
+
+  final String evidenceId;
+
+  /// One line for each product shown, with amounts copied from the table.
+  final List<String> lines;
+
+  /// How many products the table lists.
+  final int total;
+
+  /// The book's note on use, which holds limits.
+  final String? note;
+
+  /// Whether the products act on the insect that spreads a virus.
+  final bool forVector;
+  final String sourceTitle;
+
+  /// The day the source was copied, as `YYYY-MM-DD`.
+  final String sourceDate;
+
+  Map<String, Object?> _toCanonical() => {
+    'evidenceId': evidenceId,
+    'lines': lines,
+    'total': total,
+    'note': ?note,
+    'forVector': forVector,
+    'sourceTitle': sourceTitle,
+    'sourceDate': sourceDate,
+  };
+
+  static DiseaseTreatments _fromCanonical(Map<String, Object?> json) =>
+      DiseaseTreatments(
+        evidenceId: json['evidenceId'] as String,
+        lines: (json['lines'] as List).cast<String>(),
+        total: json['total'] as int,
+        note: json['note'] as String?,
+        forVector: json['forVector'] as bool,
+        sourceTitle: json['sourceTitle'] as String,
+        sourceDate: json['sourceDate'] as String,
+      );
+}
+
 /// The result of a disease operation, in the shape the workflow stores.
-final class DiseaseFinding {
+final class DiseaseFinding implements VerbatimPayload {
   DiseaseFinding({
     required this.outcome,
     required this.crop,
     List<DiseaseName> names = const [],
     List<DiseaseText> passages = const [],
     this.difference,
+    this.treatments,
   }) : names = List.unmodifiable(names),
        passages = List.unmodifiable(passages);
 
@@ -121,6 +176,12 @@ final class DiseaseFinding {
   /// How the two leading candidates of an undecided photo differ.
   final DiseaseText? difference;
 
+  /// Set only when the question asked for a treatment and the disease is clear.
+  final DiseaseTreatments? treatments;
+
+  @override
+  List<String> get verbatimLines => [...?treatments?.lines, ?treatments?.note];
+
   /// A form made only of text: stable to hash and store.
   Map<String, Object?> toCanonical() => {
     'outcome': outcome.name,
@@ -136,6 +197,7 @@ final class DiseaseFinding {
     ],
     'passages': [for (final p in passages) p._toCanonical()],
     'difference': ?difference?._toCanonical(),
+    'treatments': ?treatments?._toCanonical(),
   };
 
   static DiseaseFinding fromCanonical(Map<String, Object?> json) {
@@ -161,6 +223,12 @@ final class DiseaseFinding {
       difference: difference == null
           ? null
           : DiseaseText._fromCanonical(difference.cast<String, Object?>()),
+      treatments: switch (json['treatments']) {
+        final Map<Object?, Object?> stored => DiseaseTreatments._fromCanonical(
+          stored.cast<String, Object?>(),
+        ),
+        _ => null,
+      },
     );
   }
 

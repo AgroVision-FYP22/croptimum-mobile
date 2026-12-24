@@ -16,7 +16,7 @@ final class PackManifest {
   static const String packId = 'croptimum.disease';
 
   /// The schema this reader accepts.
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   static final RegExp _sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
 

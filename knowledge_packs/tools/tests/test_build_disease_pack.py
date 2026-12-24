@@ -26,6 +26,7 @@ def build(inputs: Path, out_dir: Path, **overrides) -> dict:
     arguments = {
         "ontology": inputs / "ontology.yaml",
         "chunks": inputs / "chunks.jsonl",
+        "treatments": inputs / "treatments.json",
         "sources": inputs / "sources.json",
         "out_dir": out_dir,
         "pack_version": "0.1.0",
@@ -61,19 +62,26 @@ def edit_sources(inputs: Path, edit) -> None:
     path.write_text(json.dumps(document), "utf-8")
 
 
+def edit_treatments(inputs: Path, edit) -> None:
+    path = inputs / "treatments.json"
+    document = json.loads(path.read_text("utf-8"))
+    edit(document["diseases"])
+    path.write_text(json.dumps(document), "utf-8")
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
 def test_stores_pack_info_and_schema_version(inputs, tmp_path):
     build(inputs, tmp_path / "out")
-    assert query(tmp_path / "out", "PRAGMA user_version") == [(1,)]
+    assert query(tmp_path / "out", "PRAGMA user_version") == [(2,)]
     assert dict(query(tmp_path / "out", "SELECT key, value FROM pack_info")) == {
         "packId": "croptimum.disease",
         "packVersion": "0.1.0",
         "kbVersion": "test-1",
         "reviewStatus": "unreviewed",
-        "schemaVersion": "1",
+        "schemaVersion": "2",
         "createdAt": "2026-02-03T04:05:06.000Z",
     }
 
@@ -128,7 +136,9 @@ def test_records_provenance_for_each_source(inputs, tmp_path):
         "SELECT source_id, version, sha256, retrieved_at FROM source ORDER BY 1",
     )
     ontology_hash = sha256((inputs / "ontology.yaml").read_bytes())
+    treatments_hash = sha256((inputs / "treatments.json").read_bytes())
     assert rows == [
+        ("test-book", COMMIT, treatments_hash, "2026-01-04T00:00:00.000Z"),
         ("test-ontology", COMMIT, ontology_hash, "2026-01-03T00:00:00.000Z"),
         ("test-tomato", "test-1", "1" * 64, "2026-01-02T00:00:00.000Z"),
     ]
@@ -155,6 +165,8 @@ def test_leaves_out_and_counts_chemical_and_note_passages(inputs, tmp_path):
         "passages": 3,
         "excludedPassages": 1,
         "placeholderPassages": 2,
+        "treatments": 2,
+        "treatedSubjects": 1,
     }
     sections = query(tmp_path / "out", "SELECT DISTINCT section FROM passage")
     assert sorted(sections) == [("cultural_control",), ("symptoms",)]
@@ -163,7 +175,7 @@ def test_leaves_out_and_counts_chemical_and_note_passages(inputs, tmp_path):
 @pytest.mark.parametrize(
     "marker", [b"MARKERCHEMICAL", b"markerchemical", b"MARKERNOTES", b"MARKERCHEMKEY"]
 )
-def test_pesticide_text_is_nowhere_in_the_pack_bytes(inputs, tmp_path, marker):
+def test_left_out_text_is_nowhere_in_the_pack_bytes(inputs, tmp_path, marker):
     build(inputs, tmp_path / "out")
     assert marker not in (tmp_path / "out" / pack.PACK_FILE).read_bytes()
 
@@ -240,6 +252,65 @@ def test_rejects_an_invalid_chunk(inputs, tmp_path, edit, message):
 )
 def test_rejects_an_invalid_ontology(inputs, tmp_path, edit, message):
     edit_ontology(inputs, edit)
+    with pytest.raises(pack.BuildError, match=message):
+        build(inputs, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_stores_spray_rows_word_for_word_in_order(inputs, tmp_path):
+    build(inputs, tmp_path / "out")
+    rows = query(
+        tmp_path / "out",
+        "SELECT crop, product, actives, dilution_per_16l, rate_high_per_ha, "
+        "phi_days, remarks, source_page, source_id FROM treatment ORDER BY ordinal",
+    )
+    assert rows[0] == (
+        "tomato",
+        "Testazole 10% WP",
+        '["Testazole"]',
+        "5 g",
+        "200",
+        "05",
+        "At most three times.",
+        9,
+        "test-book",
+    )
+    assert [row[1] for row in rows] == ["Testazole 10% WP", "Testathrin 1% EC"]
+
+
+def test_stores_the_other_ontology_fields_as_json(inputs, tmp_path):
+    controls = [{"practice": "Weed the café field"}]
+    edit_ontology(
+        inputs, lambda r: r[0].update(cultural_controls=controls, vector=None)
+    )
+    build(inputs, tmp_path / "out")
+    rows = query(
+        tmp_path / "out", "SELECT subject_id, field, value FROM subject_detail"
+    )
+    assert [(row[0], row[1], json.loads(row[2])) for row in rows] == [
+        ("TOM_RING_SPOT", "cultural_controls", controls)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (lambda d: d.update(TOM_UNKNOWN={"rows": []}), "unknown disease_id"),
+        (lambda d: d["TOM_RING_SPOT"]["rows"][0].update(actives=[]), "'actives'"),
+        (
+            lambda d: d["TOM_RING_SPOT"]["rows"][0].update(chemical_verbatim=""),
+            "'chemical_verbatim' must be non-empty",
+        ),
+        (
+            lambda d: d["TOM_RING_SPOT"]["rows"][0].update(
+                dilution_per_16l=None, rate_low_foliage=None
+            ),
+            "has no amount",
+        ),
+    ],
+)
+def test_rejects_an_invalid_spray_row(inputs, tmp_path, edit, message):
+    edit_treatments(inputs, edit)
     with pytest.raises(pack.BuildError, match=message):
         build(inputs, tmp_path / "out")
     assert not (tmp_path / "out").exists()
@@ -352,8 +423,9 @@ def test_manifest_describes_the_pack_and_its_inputs(inputs, tmp_path):
                 "bytes": len((inputs / name).read_bytes()),
                 "sha256": sha256((inputs / name).read_bytes()),
             }
-            for name in ("chunks.jsonl", "ontology.yaml")
-        ],
+            for name in ("chunks.jsonl", "ontology.yaml", "treatments.json")
+        ]
+        + [{"path": "cloud/spray.json", "bytes": 3, "sha256": "3" * 64}],
     }
 
 
@@ -362,6 +434,7 @@ def command_line(inputs: Path, out_dir: Path) -> list[str]:
     return [
         f"--ontology={inputs / 'ontology.yaml'}",
         f"--chunks={inputs / 'chunks.jsonl'}",
+        f"--treatments={inputs / 'treatments.json'}",
         f"--sources={inputs / 'sources.json'}",
         f"--out-dir={out_dir}",
         "--created-at=2026-02-03T04:05:06Z",

@@ -1,0 +1,50 @@
+{
+ "files": [
+  {
+   "path": "cloud/spray.json",
+   "bytes": 3,
+   "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+  }
+ ],
+ "diseases": {
+  "TOM_RING_SPOT": {
+   "rows": [
+    {
+     "actives": [
+      "Testazole"
+     ],
+     "chemical_verbatim": "Testazole 10% WP",
+     "moa_group": "T1",
+     "dilution_per_16l": "5 g",
+     "dilution_or_treatment": null,
+     "rate_single": null,
+     "rate_low_foliage": "100 g",
+     "rate_high_foliage": "200",
+     "application_interval_days": "7-10",
+     "phi_days": "05",
+     "remarks": "At most three times.",
+     "source_page": 9,
+     "vector_of": null
+    },
+    {
+     "actives": [
+      "Testathrin"
+     ],
+     "chemical_verbatim": "Testathrin 1% EC",
+     "moa_group": "T1",
+     "dilution_per_16l": "5 g",
+     "dilution_or_treatment": null,
+     "rate_single": null,
+     "rate_low_foliage": "100 g",
+     "rate_high_foliage": "200",
+     "application_interval_days": "7-10",
+     "phi_days": null,
+     "remarks": null,
+     "source_page": 9,
+     "vector_of": null
+    }
+   ],
+   "withheld": []
+  }
+ }
+}

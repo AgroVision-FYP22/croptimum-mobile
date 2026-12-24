@@ -37,6 +37,7 @@ void main() {
     for (final question in [
       'Why are the leaves of my tomato yellow?',
       'My tomato plants wilt at noon',
+      'The leaves are spotted and the plants wilt',
       'There are brown spots on the leaves',
       'The fruits rot',
       'The leaves curl',

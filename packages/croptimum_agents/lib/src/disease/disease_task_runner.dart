@@ -11,6 +11,7 @@ import 'disease_lookup_worker.dart';
 import 'disease_port_rules.dart';
 import 'disease_question.dart';
 import 'disease_services.dart';
+import 'disease_treatments.dart';
 import 'excerpt.dart';
 
 /// How long a photo result counts as current: it describes the leaf as it is
@@ -20,7 +21,7 @@ const diseaseModelValidity = Duration(hours: 24);
 /// The longest passage a disease answer quotes, in characters.
 const diseaseMaxPassageLength = 280;
 
-const diseaseImplementationVersion = 'disease-1';
+const diseaseImplementationVersion = 'disease-2';
 
 /// Runs `disease.identify` and `disease.lookup` through the existing workers
 /// and converts their [TaskResult] into the executor's [TaskOutcome].
@@ -30,6 +31,9 @@ const diseaseImplementationVersion = 'disease-1';
 /// adds what the turn needs around them: the crop and disease named in plain
 /// words, the photo as a file, and the names and sources to show. Nothing here
 /// uses a language model, and all advice is text copied from the pack.
+///
+/// Products and doses are added only when the question asks for a treatment and
+/// one disease is settled.
 class DiseaseTaskRunner implements TaskRunner {
   DiseaseTaskRunner({
     required this._services,
@@ -180,6 +184,18 @@ class DiseaseTaskRunner implements TaskRunner {
       DiseaseOutcome.pestSuspected => true,
       _ => false,
     };
+    final treatment = await _treatment(
+      request,
+      question: _text(request, 'question', questionValueType) ?? '',
+      crop: crop,
+      subjectId: outcome == DiseaseOutcome.identified
+          ? payload.candidates.first.subjectId
+          : null,
+      undecided:
+          outcome == DiseaseOutcome.possibilities ||
+          outcome == DiseaseOutcome.noMatch,
+      evidenceId: 'e${result.evidence.length + 1}',
+    );
     return _finished(
       request,
       DiseaseFinding(
@@ -201,14 +217,18 @@ class DiseaseTaskRunner implements TaskRunner {
                 result.evidence,
                 knowledge,
               ).single,
+        treatments: treatment.shown,
       ),
       gaps: [
         for (final gap in result.gaps)
           // Says something about a result, so not when there is none.
           if (scored || gap != DiseaseGaps.uncalibratedScores) gap,
-        if (_asksForChemical(request)) DiseaseGaps.noChemicals,
+        ...treatment.gaps,
       ],
-      evidence: _evidence(request, result.evidence, knowledge),
+      evidence: [
+        ..._evidence(request, result.evidence, knowledge),
+        ...treatment.evidence,
+      ],
     );
   }
 
@@ -266,7 +286,6 @@ class DiseaseTaskRunner implements TaskRunner {
       for (final subject in named.subjects)
         DiseaseName(subjectId: subject.subjectId, name: subject.displayName),
     ];
-    final chemicals = [if (asksForChemical(question)) DiseaseGaps.noChemicals];
     final topic = named.topic;
     if (topic == null) {
       return _finished(
@@ -280,7 +299,7 @@ class DiseaseTaskRunner implements TaskRunner {
         ),
         gaps: [
           names.isEmpty ? DiseaseGaps.unknownTopic : DiseaseGaps.ambiguousTopic,
-          ...chemicals,
+          if (asksForTreatment(question)) DiseaseGaps.treatmentNeedsDisease,
         ],
       );
     }
@@ -299,6 +318,13 @@ class DiseaseTaskRunner implements TaskRunner {
         );
     if (result.error case final error?) return _stopped(request, error.code);
     final payload = result.payload! as GuidancePayload;
+    final treatment = await _treatment(
+      request,
+      question: question,
+      crop: crop,
+      subjectId: payload.subjectId,
+      evidenceId: 'e${result.evidence.length + 1}',
+    );
     return _finished(
       request,
       DiseaseFinding(
@@ -306,9 +332,13 @@ class DiseaseTaskRunner implements TaskRunner {
         crop: cropName,
         names: names,
         passages: _texts(payload.findings, result.evidence, knowledge),
+        treatments: treatment.shown,
       ),
-      gaps: [...result.gaps, ...chemicals],
-      evidence: _evidence(request, result.evidence, knowledge),
+      gaps: [...result.gaps, ...treatment.gaps],
+      evidence: [
+        ..._evidence(request, result.evidence, knowledge),
+        ...treatment.evidence,
+      ],
     );
   }
 
@@ -318,8 +348,71 @@ class DiseaseTaskRunner implements TaskRunner {
     gaps: const [DiseaseGaps.cropNotCovered],
   );
 
-  bool _asksForChemical(TaskInvocation request) =>
-      asksForChemical(_text(request, 'question', questionValueType) ?? '');
+  /// The products for [subjectId] when [question] asks for a treatment, or the
+  /// gap that says why there are none. [undecided] is for a photo that leaves
+  /// the disease open.
+  Future<
+    ({
+      DiseaseTreatments? shown,
+      List<String> gaps,
+      List<EvidenceReference> evidence,
+    })
+  >
+  _treatment(
+    TaskInvocation request, {
+    required String question,
+    required Crop crop,
+    required String? subjectId,
+    required String evidenceId,
+    bool undecided = false,
+  }) async {
+    const nothing = <EvidenceReference>[];
+    if (!asksForTreatment(question) || (subjectId == null && !undecided)) {
+      return (shown: null, gaps: const <String>[], evidence: nothing);
+    }
+    if (subjectId == null) {
+      return (
+        shown: null,
+        gaps: const [DiseaseGaps.treatmentNeedsDisease],
+        evidence: nothing,
+      );
+    }
+    final rows = await _services.knowledge.treatments(
+      subjectId: subjectId,
+      crop: crop,
+    );
+    if (rows.any((row) => row.subjectId != subjectId || row.crop != crop)) {
+      throw PortException(PortErrorCode.corrupt, 'a row of another disease');
+    }
+    final shown = showTreatments(rows, evidenceId: evidenceId);
+    if (shown == null) {
+      return (
+        shown: null,
+        gaps: const [DiseaseGaps.noTreatment],
+        evidence: nothing,
+      );
+    }
+    final source = rows.first.source;
+    EvidenceReference build(Freshness freshness) => EvidenceReference(
+      id: evidenceId,
+      taskId: request.correlation.taskId,
+      sourceId: source.sourceId,
+      sourceVersion: source.version,
+      kind: EvidenceKind.document,
+      locator: 'treatment:$subjectId',
+      sha256: source.sha256,
+      retrievedAt: source.retrievedAt,
+      extract: excerpt(shown.lines.join('\n')),
+      freshness: freshness,
+    );
+    return (
+      shown: shown,
+      gaps: const <String>[],
+      evidence: [
+        build(policy.assess(build(Freshness.unknown), now: _now().toUtc())),
+      ],
+    );
+  }
 
   /// The request the workers read. Their own task ID never leaves this class.
   TaskRequest _workerRequest(
@@ -555,4 +648,10 @@ final class _RecordingKnowledge implements DiseaseKnowledge {
     }
     return found;
   }
+
+  @override
+  Future<List<Treatment>> treatments({
+    required String subjectId,
+    required Crop crop,
+  }) => _inner.treatments(subjectId: subjectId, crop: crop);
 }

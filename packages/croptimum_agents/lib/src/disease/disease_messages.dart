@@ -4,7 +4,7 @@
 /// translated and reviewed, as for the soil agent: the app answers in English
 /// only for now, and every catalog must hold every key.
 ///
-/// No message here gives a treatment or an amount. Such text only ever comes
+/// No message here names a product or an amount. Such text only ever comes
 /// from `{text}`, which is copied from the knowledge pack.
 const diseaseMessagesEn = <String, String>{
   'disease.identified': 'The photo most likely shows: {name}.',
@@ -53,9 +53,24 @@ const diseaseMessagesEn = <String, String>{
       'The offline disease guide covers tomato, potato and capsicum, not '
       '{crop}.',
   'disease.crop_no_photo': 'The offline photo check does not cover {crop}.',
-  'disease.no_chemicals':
-      'The offline disease guide does not name chemicals or amounts. Ask your '
-      'Agriculture Instructor.',
+  'disease.products':
+      'Products the Department of Agriculture lists for {name} (showing '
+      '{shown} of {total}):',
+  'disease.products_vector':
+      'These act on the insect that spreads {name}, not on the virus. Products '
+      'the Department of Agriculture lists (showing {shown} of {total}):',
+  'disease.product': '- {text}',
+  'disease.product_note': 'Note from the book: {text}',
+  'disease.product_safety':
+      'Follow the product label, and ask your Agriculture Instructor before '
+      'spraying. Spray on a dry day.',
+  'disease.no_treatment':
+      'The offline guide has no Department of Agriculture product for {name}. '
+      'This does not mean it cannot be treated: ask your Agriculture '
+      'Instructor before spraying.',
+  'disease.treatment_needs_disease':
+      'No product is given, because it is not certain which disease this is. '
+      'Ask your Agriculture Instructor before spraying.',
   'disease.expired': 'The photo result has expired and is not used.',
   'disease.unavailable':
       'Plant disease information is not available right now.',

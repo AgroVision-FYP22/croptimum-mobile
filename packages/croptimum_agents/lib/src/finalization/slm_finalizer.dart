@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
+import '../safety/verbatim_payload.dart';
 import 'lost_content.dart';
 
 /// The instructions of both stages. Each must fit the adapter that
@@ -65,6 +66,14 @@ class SlmFinalizer implements WorkflowFinalizer {
       cancellation: cancellation,
     );
     if (gate.decision != JudgeDecision.pass) return gate;
+    // The checks on a rewording do not notice two amounts that swapped places.
+    final fixed = snapshot.acceptedResults.values.any(
+      (result) => switch (result.payload?.value) {
+        final VerbatimPayload payload => payload.verbatimLines.isNotEmpty,
+        _ => false,
+      },
+    );
+    if (fixed) return gate;
 
     final signal = SlmCancellation();
     unawaited(cancellation.then((_) => signal.cancel()));

@@ -23,6 +23,9 @@ final class FakeDiseaseKnowledge implements DiseaseKnowledge {
   /// When set, `passages` returns this instead of querying [rows].
   List<Passage>? passagesOverride;
 
+  /// The spray table of the fake pack.
+  List<Treatment> sprays = [];
+
   /// The subject each classifier label maps to; an unlisted label is unmapped.
   Map<String, Subject> subjectsByLabel = {};
 
@@ -122,5 +125,17 @@ final class FakeDiseaseKnowledge implements DiseaseKnowledge {
     return distinctions
         .where((d) => d.subjectA == subjectA && d.subjectB == subjectB)
         .firstOrNull;
+  }
+
+  @override
+  Future<List<Treatment>> treatments({
+    required String subjectId,
+    required Crop crop,
+  }) async {
+    calls.add('treatments');
+    return [
+      for (final row in sprays)
+        if (row.subjectId == subjectId && row.crop == crop) row,
+    ];
   }
 }

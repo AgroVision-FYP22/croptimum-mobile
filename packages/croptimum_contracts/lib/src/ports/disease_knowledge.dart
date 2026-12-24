@@ -26,6 +26,13 @@ abstract interface class DiseaseKnowledge {
 
   /// The written difference between two subjects, or null if none exists.
   Future<Distinction?> distinction(String subjectA, String subjectB);
+
+  /// The spray table rows for one subject, in the order of the book; empty when
+  /// the book has none.
+  Future<List<Treatment>> treatments({
+    required String subjectId,
+    required Crop crop,
+  });
 }
 
 /// Whether an expert has checked the pack's text.
@@ -227,6 +234,66 @@ final class Passage {
   final String body;
 
   /// Where the text comes from.
+  final Source source;
+}
+
+/// One product of an official spray table. Every value is copied word for word
+/// and none is ever computed, converted or rounded.
+final class Treatment {
+  /// Creates a row with its provenance.
+  Treatment({
+    required this.subjectId,
+    required this.crop,
+    required this.product,
+    required List<String> actives,
+    required this.source,
+    this.dilutionPer16L,
+    this.dilutionOrTreatment,
+    this.rate,
+    this.intervalDays,
+    this.preHarvestDays,
+    this.remarks,
+    this.vectorOf,
+  }) : actives = List.unmodifiable(actives) {
+    checkString(subjectId, 'subjectId');
+    checkString(product, 'product');
+    checkSize(this.actives.length, 'actives', min: 1, max: 10);
+  }
+
+  /// The subject it is listed for.
+  final String subjectId;
+
+  /// The crop it is listed for.
+  final Crop crop;
+
+  /// The product, with its strength and formulation.
+  final String product;
+
+  /// The names of its active ingredients.
+  final List<String> actives;
+
+  /// Amount for each 16 litres of water.
+  final String? dilutionPer16L;
+
+  /// How it is used when it is not sprayed, such as a seed treatment.
+  final String? dilutionOrTreatment;
+
+  /// Amount for a use that is not a spray, with its own unit.
+  final String? rate;
+
+  /// Days between two applications.
+  final String? intervalDays;
+
+  /// Days to wait between the last application and the harvest.
+  final String? preHarvestDays;
+
+  /// The book's notes, which hold limits on use.
+  final String? remarks;
+
+  /// The virus, when the product acts on the insect that spreads it.
+  final String? vectorOf;
+
+  /// Where the row comes from.
   final Source source;
 }
 

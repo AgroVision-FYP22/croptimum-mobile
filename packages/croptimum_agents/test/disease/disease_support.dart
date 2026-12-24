@@ -95,7 +95,32 @@ final class NamedDiseaseKnowledge implements DiseaseKnowledge {
   @override
   Future<Distinction?> distinction(String subjectA, String subjectB) =>
       rest.distinction(subjectA, subjectB);
+
+  @override
+  Future<List<Treatment>> treatments({
+    required String subjectId,
+    required Crop crop,
+  }) => rest.treatments(subjectId: subjectId, crop: crop);
 }
+
+Treatment spray(
+  String product, {
+  List<String>? actives,
+  String subjectId = 'TOM_EARLY_BLIGHT',
+  String? remarks = 'At most three times a season.',
+  String? vectorOf,
+}) => Treatment(
+  subjectId: subjectId,
+  crop: Crop.tomato,
+  product: product,
+  actives: actives ?? [product],
+  dilutionPer16L: '20 g',
+  intervalDays: '7-10',
+  preHarvestDays: '05',
+  remarks: remarks,
+  vectorOf: vectorOf,
+  source: source(id: 'book'),
+);
 
 FakeDiseaseKnowledge packFake({
   ReviewStatus reviewStatus = ReviewStatus.unreviewed,

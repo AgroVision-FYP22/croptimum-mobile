@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 // The limit the contract types put on identifiers and titles.
@@ -20,6 +22,25 @@ extension StoredRow on Map<String, Object?> {
     final value = body(column);
     if (value.length > _maxTextLength) _reject(column);
     return value;
+  }
+
+  /// Like [text], or null where the column holds none.
+  String? textOrNull(String column) =>
+      this[column] == null ? null : text(column);
+
+  /// A JSON list of non-empty texts.
+  List<String> textList(String column) {
+    final Object? value;
+    try {
+      value = jsonDecode(body(column));
+    } on FormatException {
+      _reject(column);
+    }
+    if (value is! List || value.isEmpty) _reject(column);
+    return [
+      for (final item in value)
+        if (item is String && item.isNotEmpty) item else _reject(column),
+    ];
   }
 
   /// A lowercase hexadecimal SHA-256.

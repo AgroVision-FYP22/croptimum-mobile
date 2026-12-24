@@ -39,6 +39,16 @@
       "snapshotDate": "2026-08-27",
       "reviewStatus": "unreviewed",
       "rightsStatus": "unconfirmed"
+    },
+    {
+      "sourceId": "doa-pesticide-book-2019",
+      "kind": "book",
+      "title": "DOA Pesticide Recommendations 2019",
+      "publisher": "Department of Agriculture, Sri Lanka",
+      "url": "https://doa.gov.lk/wp-content/uploads/2020/08/Pesticide-recommendations-book-2019.pdf",
+      "snapshotDate": "2026-07-18",
+      "reviewStatus": "unreviewed",
+      "rightsStatus": "unconfirmed"
     }
   ]
 }

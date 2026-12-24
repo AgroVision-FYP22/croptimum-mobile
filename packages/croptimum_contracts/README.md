@@ -64,7 +64,7 @@ Keep structured domain types independent of compact Planner notation and cloud w
 
 The fields follow decision D7 of the [implementation plan](../../docs/plans/placement-and-disease-agent/README.md#2-settled-decisions): contracts start minimal, with only what the components being built now need. Input digests and read versions from the [runtime contracts](../../docs/contracts/runtime.md) are added when the Workflow Executor needs them.
 
-The disease types carry no pesticide or dose information, and guidance has no chemical control section. A candidate or label score is a ranking value, not a probability, unless a `calibrationId` comes with it. The two ports have no implementation yet: `croptimum_local_ai` will implement `LeafImageAnalyzer` and `croptimum_knowledge` will implement `DiseaseKnowledge`. Port value types never leave the running app, so they have no JSON form.
+Products and doses are carried only by `Treatment` rows, copied word for word; guidance has no chemical control section. A candidate or label score is a ranking value, not a probability, unless a `calibrationId` comes with it. The two ports have no implementation yet: `croptimum_local_ai` will implement `LeafImageAnalyzer` and `croptimum_knowledge` will implement `DiseaseKnowledge`. Port value types never leave the running app, so they have no JSON form.
 
 The team has not yet reviewed these contracts.
 
