@@ -220,7 +220,7 @@ void main() {
       expect(result.failure!.retryable, isFalse);
     });
 
-    test('a long question is cut, and the pest is still answered', () async {
+    test('a long question still gets the pest answered', () async {
       for (final question in ['x' * 500, 'thrips on onion ' * 40]) {
         final result = await failing(
           agentWith(
@@ -311,7 +311,7 @@ void main() {
       expect(result.failure!.code, TaskFailureCode.cancelled);
     });
 
-    test('an optional question is passed through', () async {
+    test('the question chooses the section that is searched', () async {
       final knowledge = _RecordingKnowledge();
       final result = await PestTaskRunner(
         agent: PestAgent(FakeVision(confident()), knowledge),
@@ -319,7 +319,7 @@ void main() {
       ).run(identifyRequest(question: 'What damage does it cause?'));
 
       expect(result.status, isNot(TaskResultStatus.failed));
-      expect(knowledge.question, 'What damage does it cause?');
+      expect(knowledge.question, 'damage symptoms');
     });
   });
 }

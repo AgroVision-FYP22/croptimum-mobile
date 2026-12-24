@@ -4,6 +4,7 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'pest_agent.dart';
 import 'pest_finding.dart';
+import 'pest_search.dart';
 
 /// Evidence IDs inside one pest result.
 const pestModelEvidenceId = 'E1';
@@ -40,7 +41,7 @@ class PestTaskRunner implements TaskRunner {
     if (!request.deadline.isAfter(_clock().toUtc())) {
       return _failed(request, TaskFailureCode.timeout, 'The deadline passed.');
     }
-    final question = _shorten(
+    final question = pestSearchWords(
       _text(request, 'question', questionValueType) ?? '',
     );
 
@@ -214,15 +215,6 @@ class PestTaskRunner implements TaskRunner {
       freshness: freshness,
     );
     return build(policy.assess(build(Freshness.unknown), now: now));
-  }
-
-  /// The question only ranks the passages, so a long message loses its end
-  /// instead of its answer.
-  static String _shorten(String question) {
-    if (question.length <= PestAgent.maxQuestionLength) return question;
-    final cut = question.substring(0, PestAgent.maxQuestionLength);
-    final space = cut.lastIndexOf(' ');
-    return space > 0 ? cut.substring(0, space) : cut;
   }
 
   String? _text(TaskInvocation request, String port, ValueType type) {

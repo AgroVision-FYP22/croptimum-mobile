@@ -2,6 +2,8 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_knowledge/croptimum_knowledge.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
 
+import '../safety/restricted_pesticides.dart';
+
 final class PestAgent {
   const PestAgent(this._vision, this._knowledge);
 
@@ -43,7 +45,9 @@ final class PestAgent {
       return PestResult(status: PestStatus.uncertain, candidates: candidates);
     }
     try {
-      final evidence = await _knowledge.byClass(lead.id, request.question);
+      final evidence = _quotable(
+        await _knowledge.byClass(lead.id, request.question),
+      );
       return PestResult(
         status: PestStatus.identified,
         candidates: candidates,
@@ -69,7 +73,7 @@ final class PestAgent {
     }
     try {
       final result = await _knowledge.byName(name, request.question);
-      final evidence = result.evidence;
+      final evidence = _quotable(result.evidence);
       return PestResult(
         status: !result.nameFound
             ? PestStatus.nameNotFound
@@ -86,6 +90,22 @@ final class PestAgent {
             : PestStatus.failed,
       );
     }
+  }
+
+  /// Without the passages that name a banned or severely restricted pesticide.
+  /// The profiles are international and do not follow Sri Lankan rules.
+  static PestEvidence? _quotable(PestEvidence? evidence) {
+    if (evidence == null) return null;
+    return PestEvidence(
+      classId: evidence.classId,
+      label: evidence.label,
+      document: evidence.document,
+      packVersion: evidence.packVersion,
+      retrievedAt: evidence.retrievedAt,
+      passages: evidence.passages.where(
+        (passage) => !namesRestrictedPesticide(passage.text),
+      ),
+    );
   }
 
   PestEvidenceGap? _gap(PestEvidence? evidence, [int? expectedId]) {
