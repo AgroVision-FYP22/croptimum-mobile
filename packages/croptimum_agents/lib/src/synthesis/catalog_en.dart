@@ -1,3 +1,4 @@
+import '../disease/disease_messages.dart';
 import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
@@ -47,5 +48,6 @@ const englishCatalog = MessageCatalog(
         'The answer could not be verified, so it is not shown.',
     'abstain.needs_input': 'More information is needed to answer this.',
     ...soilMessagesEn,
+    ...diseaseMessagesEn,
   },
 );

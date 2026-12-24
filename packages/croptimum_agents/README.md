@@ -4,6 +4,8 @@ A specialist implements registered operations over bounded inputs, using a short
 
 **Implemented:** `disease.lookup` and `disease.identify` (with uncalibrated public-model scores). **Planned:** the modules below, and calibration of the identify gate.
 
+Both join the workflow through `diseaseRegistration()`, an optional part of `defaultRegistrations()`: see the [disease agent guide](lib/src/disease/README.md), which also lists the files it needs. The app does not connect it yet.
+
 ## Disease lookup
 
 `DiseaseLookupWorker` (in `lib/src/disease/`) answers "tell me about disease X on crop Y" from the disease knowledge pack. It is fixed code with no language model, and it reads the pack only through the `DiseaseKnowledge` port from `croptimum_contracts`, so this package never imports the pack reader.

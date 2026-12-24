@@ -40,4 +40,13 @@ abstract final class DiseaseGaps {
   /// The scores are rankings, not calibrated probabilities. Used by
   /// `disease.identify` while its gate configuration is uncalibrated.
   static const String uncalibratedScores = 'disease.uncalibrated_scores';
+
+  /// The offline guide does not cover the crop.
+  static const String cropNotCovered = 'disease.crop_not_covered';
+
+  /// A chemical was asked for, and the pack leaves chemical control out.
+  static const String noChemicals = 'disease.no_chemicals';
+
+  /// The model needed for a photo is not installed.
+  static const String photoCheckMissing = 'disease.photo_check_missing';
 }

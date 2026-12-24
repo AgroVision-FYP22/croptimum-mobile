@@ -1,3 +1,4 @@
+import '../disease/disease_messages.dart';
 import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
@@ -46,5 +47,6 @@ const sinhalaCatalog = MessageCatalog(
     'abstain.not_verified': 'පිළිතුර තහවුරු කළ නොහැකි වූ බැවින් එය පෙන්වා නැත.',
     'abstain.needs_input': 'මෙයට පිළිතුරු දීමට තවත් තොරතුරු අවශ්‍යයි.',
     ...soilMessagesEn,
+    ...diseaseMessagesEn,
   },
 );
