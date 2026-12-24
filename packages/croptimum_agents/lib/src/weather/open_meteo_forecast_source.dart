@@ -8,31 +8,24 @@ import 'constants.dart';
 import 'forecast_source.dart';
 import 'http.dart';
 
-/// Forecasts from the Open-Meteo web API: one call for the day's values and
-/// one small call for the model's run time.
+/// Forecasts from the Open-Meteo web API, one call per day asked for.
 ///
-/// The forecast response carries no issue time. The run time comes from the
-/// model's metadata. If that call fails the issue time stays null, so the
-/// answer says the forecast time is unknown instead of failing.
+/// The blended model has no single run time and the response carries none, so
+/// the issue time is always null and the answer says the forecast time is
+/// unknown. The fetch time is never used in its place.
 class OpenMeteoForecastSource implements ForecastSource {
   OpenMeteoForecastSource({
     required this._get,
     DateTime Function()? clock,
     Uri? forecastUri,
-    Uri? metaUri,
     this.timeout = weatherSourceTimeout,
   }) : _clock = clock ?? DateTime.now,
-       _forecastUri = forecastUri ?? openMeteoForecastUri,
-       _metaUri = metaUri ?? openMeteoMetaUri;
+       _forecastUri = forecastUri ?? openMeteoForecastUri;
 
   final HttpGet _get;
   final DateTime Function() _clock;
   final Uri _forecastUri;
-  final Uri _metaUri;
   final Duration timeout;
-
-  DateTime? _issueCheckedAt;
-  DateTime? _issuedAt;
 
   @override
   Future<SourceForecast> fetch(
@@ -47,9 +40,6 @@ class OpenMeteoForecastSource implements ForecastSource {
       );
     }
     final budget = remaining < timeout ? remaining : timeout;
-    final issued = _issueTime(
-      budget < weatherMetaTimeout ? budget : weatherMetaTimeout,
-    );
 
     final uri = _forecastUri.replace(
       queryParameters: {
@@ -65,8 +55,7 @@ class OpenMeteoForecastSource implements ForecastSource {
     final response = await _send(uri, budget);
     _checkStatus(response);
     final retrievedAt = _clock().toUtc();
-    final forecast = _parse(response, query, retrievedAt, await issued);
-    return forecast;
+    return _parse(response, query, retrievedAt);
   }
 
   Future<HttpResponseData> _send(Uri uri, Duration limit) async {
@@ -118,7 +107,6 @@ class OpenMeteoForecastSource implements ForecastSource {
     HttpResponseData response,
     ForecastQuery query,
     DateTime retrievedAt,
-    DateTime? issuedAt,
   ) {
     final root = _map(_decode(response.body), 'response');
     final daily = _map(root['daily'], 'daily');
@@ -156,7 +144,6 @@ class OpenMeteoForecastSource implements ForecastSource {
         rainTenthsMm: rain,
         minTenthsC: low,
         maxTenthsC: high,
-        issuedAt: issuedAt,
         retrievedAt: retrievedAt,
         sourceId: openMeteoSourceId,
         sourceVersion: openMeteoModel,
@@ -166,43 +153,6 @@ class OpenMeteoForecastSource implements ForecastSource {
     } on ArgumentError {
       throw _bad('the response values are invalid');
     }
-  }
-
-  /// The model's latest run time, cached for a few minutes. Never throws: a
-  /// missing run time is shown to the farmer as an unknown forecast time.
-  Future<DateTime?> _issueTime(Duration limit) async {
-    final now = _clock();
-    final checked = _issueCheckedAt;
-    if (checked != null && now.difference(checked) < weatherMetaCacheAge) {
-      return _issuedAt;
-    }
-    DateTime? issued;
-    try {
-      final response = await _get(_metaUri, timeout: limit);
-      if (response.statusCode == 200) {
-        final meta = _map(_decode(response.body), 'metadata');
-        final seconds = meta['last_run_availability_time'];
-        if (seconds is int) {
-          final candidate = DateTime.fromMillisecondsSinceEpoch(
-            seconds * 1000,
-            isUtc: true,
-          );
-          // A time in the future means the data cannot be trusted.
-          if (!candidate.isAfter(now.add(const Duration(minutes: 5)))) {
-            issued = candidate;
-          }
-        }
-      }
-    } on TimeoutException {
-      issued = null;
-    } on IOException {
-      issued = null;
-    } on ForecastSourceException {
-      issued = null;
-    }
-    _issueCheckedAt = now;
-    _issuedAt = issued;
-    return issued;
   }
 
   Object? _decode(List<int> body) {

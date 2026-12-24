@@ -40,42 +40,51 @@ List<int> openMeteoBody({
   }),
 );
 
-/// Model metadata, with the run published [age] before [testNow].
-List<int> metaBody({Duration age = const Duration(hours: 3)}) => utf8.encode(
-  jsonEncode({
-    'last_run_availability_time':
-        testNow.subtract(age).millisecondsSinceEpoch ~/ 1000,
-    'update_interval_seconds': 21600,
-  }),
-);
-
-/// Answers the forecast and metadata URLs and records every call.
+/// Answers the forecast URL and records every call.
 class FakeHttp {
-  FakeHttp({
-    HttpResponseData? forecast,
-    HttpResponseData? meta,
-    this.forecastError,
-    this.metaError,
-  }) : forecast =
-           forecast ?? HttpResponseData(statusCode: 200, body: openMeteoBody()),
-       meta = meta ?? HttpResponseData(statusCode: 200, body: metaBody());
+  FakeHttp({HttpResponseData? forecast, this.forecastError})
+    : forecast =
+          forecast ?? HttpResponseData(statusCode: 200, body: openMeteoBody());
 
   HttpResponseData forecast;
-  HttpResponseData meta;
   Object? forecastError;
-  Object? metaError;
   final List<Uri> calls = [];
 
   Future<HttpResponseData> get(Uri uri, {required Duration timeout}) async {
     calls.add(uri);
-    final isMeta = uri.path.contains('/data/');
-    final error = isMeta ? metaError : forecastError;
-    if (error != null) throw error;
-    return isMeta ? meta : forecast;
+    if (forecastError case final error?) throw error;
+    return forecast;
   }
+}
 
-  List<Uri> get forecastCalls =>
-      calls.where((uri) => !uri.path.contains('/data/')).toList();
+/// Open-Meteo's values from a provider that also states its run time, which
+/// the freshness rules must keep supporting.
+class TimedForecastSource implements ForecastSource {
+  TimedForecastSource(this._inner, this._issuedAt);
+
+  final ForecastSource _inner;
+  final DateTime _issuedAt;
+
+  @override
+  Future<SourceForecast> fetch(
+    ForecastQuery query, {
+    required DateTime deadline,
+  }) async {
+    final day = await _inner.fetch(query, deadline: deadline);
+    return SourceForecast(
+      date: day.date,
+      utcOffsetSeconds: day.utcOffsetSeconds,
+      rainTenthsMm: day.rainTenthsMm,
+      minTenthsC: day.minTenthsC,
+      maxTenthsC: day.maxTenthsC,
+      issuedAt: _issuedAt,
+      retrievedAt: day.retrievedAt,
+      sourceId: day.sourceId,
+      sourceVersion: day.sourceVersion,
+      rawDigest: day.rawDigest,
+      gridLocation: day.gridLocation,
+    );
+  }
 }
 
 HttpResponseData ok(List<int> body) =>
@@ -131,11 +140,22 @@ TaskInvocation weatherRequest({
 );
 
 /// A worker wired to [http], with the clock fixed at [testNow].
+///
+/// The issue time is unknown, as in the app, unless [runAge] says how long
+/// before [testNow] the provider published its run.
 WeatherForecastWorker workerFor(
   FakeHttp http, {
   List<ObservationSource> sensors = const [],
+  Duration? runAge,
 }) => WeatherForecastWorker(
-  forecastSource: OpenMeteoForecastSource(get: http.get, clock: () => testNow),
+  forecastSource: _source(http, runAge),
   observationSources: sensors,
   clock: () => testNow,
 );
+
+ForecastSource _source(FakeHttp http, Duration? runAge) {
+  final source = OpenMeteoForecastSource(get: http.get, clock: () => testNow);
+  return runAge == null
+      ? source
+      : TimedForecastSource(source, testNow.subtract(runAge));
+}

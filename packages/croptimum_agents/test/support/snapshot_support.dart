@@ -8,10 +8,12 @@ Future<TaskOutcome> weatherResult({
   FakeHttp? http,
   List<ObservationSource> sensors = const [],
   String date = '2026-12-19',
+  Duration? runAge,
   String taskId = 't1',
 }) => workerFor(
   http ?? FakeHttp(),
   sensors: sensors,
+  runAge: runAge,
 ).run(weatherRequest(date: date, taskId: taskId));
 
 TaskRecordSnapshot record(

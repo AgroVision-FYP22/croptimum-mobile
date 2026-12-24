@@ -7,34 +7,15 @@ import '../app/turn_inputs/turn_location.dart';
 
 /// A frozen weather service for the Milestone A fixture, so that Internet
 /// availability cannot decide the result. Values never change; only the
-/// requested date and the run-metadata age follow the injected clock.
+/// date follows the request.
 final class FrozenWeatherHttp {
-  FrozenWeatherHttp({DateTime Function()? clock, this.forecastAge})
-    : _clock = clock ?? DateTime.now;
-
   static const rainMillimetres = 3.2;
   static const maxCelsius = 30.4;
   static const minCelsius = 23.0;
 
-  final DateTime Function() _clock;
-  final Duration? forecastAge;
   int forecastCalls = 0;
 
   Future<HttpResponseData> get(Uri uri, {required Duration timeout}) async {
-    if (uri.path.contains('/data/')) {
-      final issued = _clock().subtract(
-        forecastAge ?? const Duration(hours: 3),
-      );
-      return HttpResponseData(
-        statusCode: 200,
-        body: utf8.encode(
-          jsonEncode({
-            'last_run_availability_time':
-                issued.millisecondsSinceEpoch ~/ 1000,
-          }),
-        ),
-      );
-    }
     forecastCalls++;
     final date = uri.queryParameters['start_date']!;
     return HttpResponseData(

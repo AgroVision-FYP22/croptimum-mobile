@@ -36,24 +36,25 @@ void main() {
       expect(result.correlation.requestId, 'request-1');
     });
 
-    test('cites its source with an issue time, window and freshness', () {
+    test('cites its source with a window and an unknown issue time', () {
       final evidence = result.evidence.single;
 
       expect(evidence.id, forecastEvidenceId);
       expect(evidence.kind, EvidenceKind.forecast);
       expect(evidence.taskId, 't1');
-      expect(evidence.issuedAt, testNow.subtract(const Duration(hours: 3)));
+      expect(evidence.sourceVersion, 'best_match');
+      expect(evidence.issuedAt, isNull);
       expect(evidence.retrievedAt, testNow);
       expect(evidence.validFrom, DateTime.utc(2026, 12, 18, 18, 30));
       expect(evidence.validUntil, DateTime.utc(2026, 12, 19, 18, 30));
-      expect(evidence.freshness, Freshness.current);
+      expect(evidence.freshness, Freshness.unknown);
       expect(evidence.uncertainty, uncertaintyGridCell);
       expect(evidence.region, '7.0,80.0');
       expect(evidence.sha256, hasLength(64));
     });
 
     test('sends only coordinates rounded to about a kilometre', () {
-      final params = http.forecastCalls.single.queryParameters;
+      final params = http.calls.single.queryParameters;
 
       expect(params['latitude'], '7.29');
       expect(params['longitude'], '80.63');
@@ -61,26 +62,22 @@ void main() {
   });
 
   group('freshness', () {
-    test('an older run is dated, not current', () async {
-      final http = FakeHttp(meta: ok(metaBody(age: const Duration(hours: 10))));
+    test('follows the run time when a provider states it', () async {
+      for (final (hours, expected) in [
+        (3, Freshness.current),
+        (10, Freshness.dated),
+      ]) {
+        final age = Duration(hours: hours);
 
-      final result = await workerFor(http).run(weatherRequest());
+        final result = await workerFor(
+          FakeHttp(),
+          runAge: age,
+        ).run(weatherRequest());
 
-      expect(result.evidence.single.freshness, Freshness.dated);
+        expect(result.evidence.single.issuedAt, testNow.subtract(age));
+        expect(result.evidence.single.freshness, expected);
+      }
     });
-
-    test(
-      'a missing run time is unknown, and the result still succeeds',
-      () async {
-        final http = FakeHttp(metaError: socketError);
-
-        final result = await workerFor(http).run(weatherRequest());
-
-        expect(result.status, TaskResultStatus.succeeded);
-        expect(result.evidence.single.issuedAt, isNull);
-        expect(result.evidence.single.freshness, Freshness.unknown);
-      },
-    );
   });
 
   group('missing values', () {
@@ -200,7 +197,7 @@ void main() {
       );
 
       expect(result.status, TaskResultStatus.succeeded);
-      expect(http.forecastCalls.single.queryParameters['latitude'], '-33.87');
+      expect(http.calls.single.queryParameters['latitude'], '-33.87');
     });
 
     test('an expired deadline never calls the provider', () async {

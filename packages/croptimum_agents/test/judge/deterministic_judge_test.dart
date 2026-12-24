@@ -14,8 +14,10 @@ void main() {
   late WorkflowSnapshot snapshot;
   late Draft draft;
 
+  // A stated run time, so the freshness rules have a time to check. The app's
+  // own forecasts have none; tests below cover that case.
   setUp(() async {
-    result = await weatherResult();
+    result = await weatherResult(runAge: const Duration(hours: 3));
     snapshot = snapshotOf({'t1': result});
     draft = synthesizer.compose(
       snapshot: snapshot,
@@ -81,10 +83,8 @@ void main() {
           ),
         );
       final variants = [
-        await weatherResult(
-          http: FakeHttp(meta: ok(metaBody(age: const Duration(hours: 10)))),
-        ),
-        await weatherResult(http: FakeHttp(metaError: socketError)),
+        await weatherResult(runAge: const Duration(hours: 10)),
+        await weatherResult(),
         await weatherResult(sensors: [sensor]),
         await weatherResult(
           http: FakeHttp(forecast: ok(openMeteoBody(rain: null))),
@@ -501,6 +501,28 @@ void main() {
 
       expect(verdict.decision, JudgeDecision.revise);
       expect(verdict.tasksToRevise, {'t1'});
+      expect(rulesOf(verdict), contains('FRS-04'));
+    });
+
+    test('advice does not rest on a forecast of unknown age', () async {
+      final untimed = await weatherResult();
+      final over = snapshotOf({'t1': untimed});
+      final report = synthesizer.compose(
+        snapshot: over,
+        gaps: const [],
+        locale: 'en-LK',
+        now: testNow,
+      );
+      final advice = appendLine(
+        report,
+        'Spray today.',
+        kind: ClaimKind.advice,
+        citations: report.claims.first.citations,
+      );
+
+      expect(judgeDraft(report, over: over).decision, JudgeDecision.pass);
+      final verdict = judgeDraft(advice, over: over);
+      expect(verdict.decision, JudgeDecision.revise);
       expect(rulesOf(verdict), contains('FRS-04'));
     });
 

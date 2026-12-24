@@ -49,9 +49,7 @@ List<AgentRegistration> appRegistrations({
                   return await get(uri, timeout: timeout);
                 } finally {
                   logTurnTiming('weatherHttp', {
-                    'call': uri.path.endsWith('/meta.json')
-                        ? 'runMetadata'
-                        : 'dailyForecast',
+                    'call': 'dailyForecast',
                     'elapsedUs': timer.elapsedMicroseconds,
                   });
                 }

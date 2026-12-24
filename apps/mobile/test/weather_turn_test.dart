@@ -35,7 +35,7 @@ void main() {
     List<ObservationSource> sensors = const [],
     TaskRunner? runner,
   }) async {
-    final fakeHttp = http ?? _Http(now);
+    final fakeHttp = http ?? _Http();
     final store = await DurableWorkflowStateStore.open(
       journal: SqliteWorkflowJournal.open(path),
       values: ValueCodecs.standard(extra: weatherValueCodecs),
@@ -106,7 +106,7 @@ void main() {
       report.outcome!.finalText,
       'Forecast rain for 2026-12-19: 3.2 mm.\n'
       'Expected temperature: 23 to 30.4 °C.\n'
-      'Forecast issued 2026-12-18 14:30 (local time).\n'
+      'Forecast time is unknown.\n'
       'This is a forecast for the wider area, not for this exact field.',
     );
     await Future<void>.delayed(Duration.zero);
@@ -148,20 +148,8 @@ void main() {
   });
 
   group('what the farmer is told about the age of the forecast', () {
-    test('an older forecast says when it was issued', () async {
-      final r = await rig(http: _Http(now, metaAge: const Duration(hours: 10)));
-
-      final report = await run(r);
-
-      expect(
-        report.outcome!.finalText,
-        contains('Forecast issued 2026-12-18 07:30'),
-      );
-      await r.store.close();
-    });
-
     test('a forecast with no issue time says the time is unknown', () async {
-      final r = await rig(http: _Http(now, metaFails: true));
+      final r = await rig(http: _Http());
 
       final report = await run(r);
 
@@ -195,7 +183,7 @@ void main() {
 
   group('when the weather cannot be obtained', () {
     test('the task is retried, then the farmer is told plainly', () async {
-      final r = await rig(http: _Http(now, forecastDown: true));
+      final r = await rig(http: _Http(forecastDown: true));
 
       final report = await run(r);
 
@@ -437,32 +425,12 @@ class _HangingRunner implements TaskRunner {
 
 /// Fake network answering like the real weather service.
 class _Http {
-  _Http(
-    this.now, {
-    this.metaAge = const Duration(hours: 3),
-    this.metaFails = false,
-    this.forecastDown = false,
-  });
+  _Http({this.forecastDown = false});
 
-  final DateTime now;
-  final Duration metaAge;
-  final bool metaFails;
   final bool forecastDown;
   int forecastCalls = 0;
 
   Future<HttpResponseData> get(Uri uri, {required Duration timeout}) async {
-    if (uri.path.contains('/data/')) {
-      if (metaFails) throw const SocketException('offline');
-      return HttpResponseData(
-        statusCode: 200,
-        body: utf8.encode(
-          jsonEncode({
-            'last_run_availability_time':
-                now.subtract(metaAge).millisecondsSinceEpoch ~/ 1000,
-          }),
-        ),
-      );
-    }
     forecastCalls++;
     if (forecastDown) throw const SocketException('offline');
     return HttpResponseData(

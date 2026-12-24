@@ -47,7 +47,7 @@ void main() {
     final registrations = defaultRegistrations(
       weather: WeatherForecastWorker(
         forecastSource: OpenMeteoForecastSource(
-          get: FrozenWeatherHttp(clock: now).get,
+          get: FrozenWeatherHttp().get,
           clock: now,
         ),
         clock: now,
@@ -308,24 +308,14 @@ void main() {
   });
 
   group('frozen inputs', () {
-    test('the frozen forecast ignores the network and follows the clock', () async {
-      final fixed = DateTime.utc(2026, 12, 20, 6);
-      final http = FrozenWeatherHttp(clock: () => fixed);
+    test('the frozen forecast ignores the network and answers the day asked for', () async {
+      final http = FrozenWeatherHttp();
 
-      final meta = await http.get(
-        Uri.parse('https://x.example/data/meta.json'),
-        timeout: const Duration(seconds: 1),
-      );
       final forecast = await http.get(
         Uri.parse('https://x.example/v1/forecast?start_date=2026-12-21'),
         timeout: const Duration(seconds: 1),
       );
 
-      expect(
-        (jsonDecode(utf8.decode(meta.body))
-            as Map)['last_run_availability_time'],
-        fixed.subtract(const Duration(hours: 3)).millisecondsSinceEpoch ~/ 1000,
-      );
       final daily = (jsonDecode(utf8.decode(forecast.body)) as Map)['daily']
           as Map;
       expect(daily['time'], ['2026-12-21']);

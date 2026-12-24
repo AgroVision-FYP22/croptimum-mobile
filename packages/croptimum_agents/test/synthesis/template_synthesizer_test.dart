@@ -36,7 +36,7 @@ void main() {
         draft.text,
         'Forecast rain for 2026-12-19: 3.2 mm.\n'
         'Expected temperature: 23 to 30.4 °C.\n'
-        'Forecast issued 2026-12-18 14:30 (local time).\n'
+        'Forecast time is unknown.\n'
         'This is a forecast for the wider area, not for this exact field.',
       );
       expect(draft.language, 'en');
@@ -78,8 +78,8 @@ void main() {
     test('records what the text tells the reader about the age', () {
       final citation = draft.claims[0].citations.single;
 
-      expect(citation.shownAs, Freshness.current);
-      expect(citation.shownIssuedAt, result.evidence.single.issuedAt);
+      expect(citation.shownAs, Freshness.unknown);
+      expect(citation.shownIssuedAt, isNull);
       expect(draft.claims[2].citations.single, citation);
     });
 
@@ -170,9 +170,7 @@ void main() {
 
   group('freshness is stated, not hidden', () {
     test('an older forecast is shown with its issue time', () async {
-      final result = await weatherResult(
-        http: FakeHttp(meta: ok(metaBody(age: const Duration(hours: 10)))),
-      );
+      final result = await weatherResult(runAge: const Duration(hours: 10));
 
       final draft = write(snapshotOf({'t1': result}));
 
@@ -181,9 +179,7 @@ void main() {
     });
 
     test('an unknown issue time says so and cites no time', () async {
-      final result = await weatherResult(
-        http: FakeHttp(metaError: socketError),
-      );
+      final result = await weatherResult();
 
       final draft = write(snapshotOf({'t1': result}));
 
@@ -317,7 +313,7 @@ void main() {
 
       expect(draft.claims, hasLength(4));
       expect(draft.text, isNot(contains('Sensor')));
-      expect(draft.text, contains('Forecast issued'));
+      expect(draft.text, contains('Forecast time is unknown.'));
     });
   });
 

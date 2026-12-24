@@ -64,7 +64,7 @@ void main() {
       final forecast = result.payload!.value as WeatherForecast;
       expect(forecast.date, date);
       expect(forecast.rainTenthsMm, isNotNull);
-      expect(result.evidence.single.issuedAt, isNotNull);
+      expect(result.evidence.single.issuedAt, isNull);
     },
     skip: enabled ? false : 'Set RUN_LIVE_WEATHER=1 to call the real service.',
   );

@@ -18,7 +18,7 @@ void main() {
     isA<ForecastSourceException>().having((e) => e.code, 'code', code),
   );
 
-  test('reads one day into whole tenths with an issue time', () async {
+  test('reads one day into whole tenths with no issue time', () async {
     final http = FakeHttp();
 
     final forecast = await sourceFor(http).fetch(query, deadline: deadline);
@@ -28,7 +28,7 @@ void main() {
     expect(forecast.maxTenthsC, 304);
     expect(forecast.minTenthsC, 230);
     expect(forecast.utcOffsetSeconds, 19800);
-    expect(forecast.issuedAt, testNow.subtract(const Duration(hours: 3)));
+    expect(forecast.issuedAt, isNull);
     expect(forecast.retrievedAt, testNow);
     expect(forecast.sourceVersion, openMeteoModel);
     expect(forecast.rawDigest, hasLength(64));
@@ -36,45 +36,22 @@ void main() {
   });
 
   test(
-    'asks for the position, the day, the zone and the pinned model',
+    'asks for the position, the day, the zone and the blended model',
     () async {
       final http = FakeHttp();
 
       await sourceFor(http).fetch(query, deadline: deadline);
 
-      final params = http.forecastCalls.single.queryParameters;
+      final params = http.calls.single.queryParameters;
       expect(params['latitude'], '7.29');
       expect(params['longitude'], '80.63');
       expect(params['timezone'], 'auto');
-      expect(params['models'], openMeteoModel);
+      expect(params['models'], 'best_match');
       expect(params['start_date'], '2026-12-19');
       expect(params['end_date'], '2026-12-19');
       expect(params['daily'], contains('precipitation_sum'));
     },
   );
-
-  test('leaves the issue time unknown when the metadata call fails', () async {
-    for (final http in [
-      FakeHttp(metaError: socketError),
-      FakeHttp(metaError: timeoutError),
-      FakeHttp(meta: status(500)),
-      FakeHttp(meta: ok([123])),
-    ]) {
-      final forecast = await sourceFor(http).fetch(query, deadline: deadline);
-
-      expect(forecast.issuedAt, isNull);
-      expect(forecast.rainTenthsMm, 32);
-    }
-  });
-
-  test('does not trust an issue time in the future', () async {
-    final http = FakeHttp(meta: ok(metaBody(age: const Duration(hours: -2))));
-
-    expect(
-      (await sourceFor(http).fetch(query, deadline: deadline)).issuedAt,
-      isNull,
-    );
-  });
 
   test('keeps a missing value missing, not zero', () async {
     final http = FakeHttp(forecast: ok(openMeteoBody(rain: null, low: null)));
@@ -97,18 +74,12 @@ void main() {
     expect(forecast.maxTenthsC, 304);
   });
 
-  test('caches the run time for a few minutes', () async {
+  test('makes one request per forecast', () async {
     final http = FakeHttp();
-    final source = sourceFor(http);
 
-    await source.fetch(query, deadline: deadline);
-    await source.fetch(query, deadline: deadline);
+    await sourceFor(http).fetch(query, deadline: deadline);
 
-    expect(
-      http.calls.where((uri) => uri.path.contains('/data/')),
-      hasLength(1),
-    );
-    expect(http.forecastCalls, hasLength(2));
+    expect(http.calls, hasLength(1));
   });
 
   group('failures', () {

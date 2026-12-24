@@ -124,8 +124,7 @@ class FakeKnowledge implements PestKnowledge {
       const PestNamedEvidence(nameFound: false);
 }
 
-/// Fake network answering like the weather service, for the day asked for,
-/// with a forecast issued three hours ago.
+/// Fake network answering like the weather service, for the day asked for.
 class FakeWeatherHttp {
   FakeWeatherHttp({this.down = false});
 
@@ -134,20 +133,6 @@ class FakeWeatherHttp {
   Map<String, String> lastQuery = {};
 
   Future<HttpResponseData> get(Uri uri, {required Duration timeout}) async {
-    if (uri.path.contains('/data/')) {
-      return HttpResponseData(
-        statusCode: 200,
-        body: utf8.encode(
-          jsonEncode({
-            'last_run_availability_time':
-                DateTime.now()
-                    .subtract(const Duration(hours: 3))
-                    .millisecondsSinceEpoch ~/
-                1000,
-          }),
-        ),
-      );
-    }
     forecastCalls++;
     lastQuery = uri.queryParameters;
     if (down) throw const SocketException('offline');

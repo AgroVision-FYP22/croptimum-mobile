@@ -125,7 +125,7 @@ class _Fixture {
   /// Synthesizer and the Judge.
   Future<List<TurnRecord>> _turns() async {
     final now = DateTime.now;
-    final weather = FrozenWeatherHttp(clock: now);
+    final weather = FrozenWeatherHttp();
     final registrations = defaultRegistrations(
       weather: WeatherForecastWorker(
         forecastSource: OpenMeteoForecastSource(get: weather.get, clock: now),
