@@ -206,10 +206,6 @@ void main() {
 
   group('words about time that cannot be read', () {
     for (final question in [
-      'next week',
-      'next month',
-      'this weekend',
-      'weekend weather',
       'in december',
       'on the 5th',
       '3 days ago',
@@ -303,8 +299,12 @@ void main() {
 
     test('it does not excuse words that cannot be read', () {
       expectProblem(
-        'I sprayed yesterday, rain next week?',
+        'I sprayed yesterday, rain in june?',
         DateProblem.unreadable,
+      );
+      expectProblem(
+        'I sprayed yesterday, rain next week?',
+        DateProblem.ambiguous,
       );
     });
   });
@@ -326,6 +326,276 @@ void main() {
     test('a named day beats a span', () {
       expectDate('this week on saturday', '2026-12-19');
     });
+  });
+
+  group('a weekend gives its first day still to come and says so', () {
+    TurnDateReader on(int day) =>
+        TurnDateReader(clock: () => DateTime.utc(2026, 12, day, 6));
+
+    test('from a weekday it is the Saturday', () {
+      for (final question in [
+        'will it rain this weekend?',
+        'weekend weather',
+        'can I spray at the weekend',
+      ]) {
+        expectDate(question, '2026-12-19', oneDay: true);
+      }
+    });
+
+    test('on a Saturday it is today, and on a Sunday only today is left', () {
+      final saturday = on(19).read('rain this weekend') as DateRead;
+      expect(saturday.date, '2026-12-19');
+      expect(saturday.onlyOneDayCovered, isTrue);
+      final sunday = on(20).read('rain this weekend') as DateRead;
+      expect(sunday.date, '2026-12-20');
+      expect(sunday.onlyOneDayCovered, isFalse);
+    });
+
+    test('the next weekend is clear only at a weekend', () {
+      expectProblem('rain next weekend', DateProblem.ambiguous);
+      for (final day in [19, 20]) {
+        final read = on(day).read('rain next weekend') as DateRead;
+        expect(read.date, '2026-12-26');
+        expect(read.onlyOneDayCovered, isTrue);
+      }
+    });
+
+    test('a named day in it is that day alone', () {
+      expectDate('this weekend, on Sunday, will it rain?', '2026-12-20');
+      expectDate('rain this week on Saturday?', '2026-12-19');
+    });
+
+    test('a day outside it is a second question', () {
+      expectProblem(
+        'Will it rain this weekend and on Tuesday?',
+        DateProblem.ambiguous,
+      );
+      expectProblem(
+        'Will it rain this weekend? What about Tuesday?',
+        DateProblem.ambiguous,
+      );
+    });
+
+    test('a day joined to the range that holds it still says one day', () {
+      expectDate(
+        'rain tomorrow and for the rest of the week?',
+        '2026-12-19',
+        oneDay: true,
+      );
+    });
+
+    test('two ranges that start on different days are asked about', () {
+      expectProblem('this week or this weekend', DateProblem.ambiguous);
+    });
+  });
+
+  group('counted days', () {
+    final days = <String, String>{
+      'will it rain in 3 days': '2026-12-21',
+      'Rain in three days?': '2026-12-21',
+      "in 2 days' time": '2026-12-20',
+      'in 1 day': '2026-12-19',
+      '4 days from now': '2026-12-22',
+      'five days from today': '2026-12-23',
+    };
+    days.forEach((question, date) {
+      test('"$question"', () => expectDate(question, date));
+    });
+
+    for (final question in [
+      'rain for the next 3 days',
+      'the next five days',
+      'within 4 days',
+      '3-day forecast please',
+      'will it stay dry for 3 days',
+      'next couple of days',
+    ]) {
+      test('"$question" is a range from today', () {
+        expectDate(question, '2026-12-18', oneDay: true);
+      });
+    }
+
+    for (final question in [
+      'rain in 2 or 3 days',
+      'rain in 2-3 days',
+      'rain in a few days',
+      'rain in about 3 days',
+      'rain in a week',
+      'rain in two weeks',
+      'a week from now',
+      'after 3 days will it rain',
+    ]) {
+      test('"$question" is not one day', () {
+        expectProblem(question, DateProblem.ambiguous);
+      });
+    }
+
+    test('beyond the horizon', () {
+      expectProblem('rain in 40 days', DateProblem.tooFarAhead);
+    });
+
+    test('a day counted from another day is not that day', () {
+      for (final question in [
+        'two days after Friday',
+        'the day before Monday',
+        '3 days after tomorrow',
+        'the day before tomorrow',
+      ]) {
+        expectProblem(question, DateProblem.unreadable);
+      }
+      expectProblem('tomorrow or the day after', DateProblem.ambiguous);
+    });
+
+    test('an age, an amount or a habit is not a day', () {
+      for (final question in [
+        'rain on my 30 day old maize',
+        'fertilizer in 30 day old plants',
+        '105 day variety',
+        'I water once in 3 days',
+      ]) {
+        expectDate(question, '2026-12-18', source: DateSource.today);
+      }
+    });
+  });
+
+  group('weekdays with other words', () {
+    TurnDateReader on(int day) =>
+        TurnDateReader(clock: () => DateTime.utc(2026, 12, day, 6));
+
+    final days = <String, String>{
+      // Friday is today, so the next one is in a week.
+      'rain next Friday': '2026-12-25',
+      'rain next Monday': '2026-12-21',
+      'this coming Tuesday': '2026-12-22',
+      'this Sunday': '2026-12-20',
+      'Monday next week': '2026-12-21',
+      'next week on Friday': '2026-12-25',
+      'rain on Sat?': '2026-12-19',
+      'on wed morning': '2026-12-23',
+      'rain on thurs': '2026-12-24',
+      'saterday': '2026-12-19',
+    };
+    days.forEach((question, date) {
+      test('"$question"', () => expectDate(question, date));
+    });
+
+    test('"next" is asked about when it could be this week or the next', () {
+      // On Monday the 21st, "next Friday" can be the 25th or the 1st.
+      final reading = on(21).read('rain next Friday');
+      expect(
+        (reading as DateNeedsClarification).problem,
+        DateProblem.ambiguous,
+      );
+      expect((on(21).read('rain on Friday') as DateRead).date, '2026-12-25');
+    });
+
+    test('a habit is not a day', () {
+      expectProblem('rain every Friday', DateProblem.ambiguous);
+      expectProblem('rain on Mondays', DateProblem.ambiguous);
+    });
+
+    test('sun, sat and wed are also other words', () {
+      for (final question in [
+        'the sun burns my okra',
+        'the water sat on the field',
+        'rain on sun exposed leaves',
+      ]) {
+        expectDate(question, '2026-12-18', source: DateSource.today);
+      }
+    });
+
+    test('a day something was done on has gone by', () {
+      expectDate('We sprayed on Monday. Will it rain tomorrow?', '2026-12-19');
+      expectDate(
+        'It has been dry since Tuesday, will it rain tomorrow?',
+        '2026-12-19',
+      );
+      expectProblem('We sprayed on Monday. Rain?', DateProblem.unreadable);
+      // A plan is not a past.
+      expectDate('I planned to spray on Monday, is rain likely?', '2026-12-21');
+      expectDate('I will harvest on Monday, is rain likely?', '2026-12-21');
+    });
+  });
+
+  group('a range that no day may stand for is asked about', () {
+    for (final question in [
+      'rain next week',
+      'rain this month',
+      'rain next month',
+      'rain this season',
+      'will the coming weeks be dry',
+      'rain later this week',
+      'rain at the end of the week',
+      'rain before Friday',
+      'will it rain until Sunday',
+      'rain from tomorrow',
+      'Monday onwards',
+      'from Monday to Wednesday',
+      'Monday to Wednesday',
+      '20-25 Dec',
+      '20 and 21 December',
+      'Dec 20 to 22',
+      'Dec 20 or 21',
+    ]) {
+      test('"$question"', () => expectProblem(question, DateProblem.ambiguous));
+    }
+
+    test('unless a day is named and the range is background', () {
+      for (final question in [
+        'I harvest next month. Will it rain tomorrow?',
+        'This season I grow okra, will it rain tomorrow?',
+        'I must finish before Friday, will it rain tomorrow?',
+      ]) {
+        expectDate(question, '2026-12-19');
+      }
+    });
+
+    test('and not when both are asked about', () {
+      for (final question in [
+        'rain tomorrow and next week',
+        'Will it rain tomorrow? How about next week?',
+        'Will it rain next month? And tomorrow?',
+      ]) {
+        expectProblem(question, DateProblem.ambiguous);
+      }
+    });
+
+    test('"wait until tomorrow" is about tomorrow', () {
+      expectDate('should I wait until tomorrow to spray', '2026-12-19');
+      expectDate('what about tomorrow', '2026-12-19');
+    });
+
+    test('a holiday the reader has no date for is asked about', () {
+      expectProblem('rain on poya day', DateProblem.unreadable);
+    });
+  });
+
+  test('misspelt days are not answered as today', () {
+    for (final word in ['tommorow', 'tommorrow', 'tomorow', '2morrow', 'tmr']) {
+      expectDate('will it rain $word', '2026-12-19');
+      expectDate('rain the day after $word', '2026-12-20');
+    }
+    expectDate('20-12-2026', '2026-12-20');
+    expectDate('20.12.2026', '2026-12-20');
+  });
+
+  test("the day comes with the farmer's own words", () {
+    final words = <String, String?>{
+      'Will it rain  Tomorrow?': 'Tomorrow',
+      'Rain on  Friday?': 'on  Friday',
+      'rain the day after tomorrow': 'the day after tomorrow',
+      'dry This Weekend?': 'This Weekend',
+      '  spray in 3 days': 'in 3 days',
+      'on 20 Dec please': 'on 20 Dec',
+      '\u0130 rain tomorrow': 'tomorrow',
+      'එළවළු $sinhalaThursday': sinhalaThursday,
+      'rain': null,
+    };
+    words.forEach((question, expected) {
+      expect((reader.read(question) as DateRead).words, expected);
+    });
+    final picked = reader.read('tomorrow', picked: '2026-12-22') as DateRead;
+    expect(picked.words, isNull);
   });
 
   group('the date picker', () {
