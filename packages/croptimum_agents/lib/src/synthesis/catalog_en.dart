@@ -1,3 +1,4 @@
+import '../disease/disease_messages.dart';
 import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
@@ -36,6 +37,7 @@ const englishCatalog = MessageCatalog(
     'weather.no_evidence':
         'The source of the forecast cannot be confirmed, so it is not shown.',
     'note.approximate_location': 'The place was taken from the town or district you named, so this is a forecast for that area, not for your field.',
+    'note.approximate_area': 'The place was taken from the town or district you named, so this may not match your exact field.',
     'note.one_day_covered':
         'Only one day is covered. Ask about another day to see more.',
     'gap.generic': 'Some information could not be obtained.',
@@ -46,5 +48,6 @@ const englishCatalog = MessageCatalog(
         'The answer could not be verified, so it is not shown.',
     'abstain.needs_input': 'More information is needed to answer this.',
     ...soilMessagesEn,
+    ...diseaseMessagesEn,
   },
 );

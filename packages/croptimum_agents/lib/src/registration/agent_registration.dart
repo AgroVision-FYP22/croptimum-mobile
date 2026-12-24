@@ -36,7 +36,8 @@ class AgentRoster {
 class AgentRegistration {
   /// Throws [ArgumentError] if there are no specs, if a descriptor names an
   /// operation that is not in [specs], if a spec has no descriptor (it could
-  /// never be placed), or if [roster] misses one of [rosterLanguages].
+  /// never be placed), if keywords would select an operation that is not in
+  /// [specs], or if [roster] misses one of [rosterLanguages].
   AgentRegistration({
     required List<OperationSpec> specs,
     required List<ImplementationDescriptor> descriptors,
@@ -46,12 +47,16 @@ class AgentRegistration {
     List<FindingRenderer> renderers = const [],
     List<PayloadView> payloadViews = const [],
     required Map<String, AgentRoster> roster,
+    Set<OperationId>? keywordOperations,
   }) : specs = List.unmodifiable(specs),
        descriptors = List.unmodifiable(descriptors),
        codecs = List.unmodifiable(codecs),
        renderers = List.unmodifiable(renderers),
        payloadViews = List.unmodifiable(payloadViews),
-       roster = Map.unmodifiable(roster) {
+       roster = Map.unmodifiable(roster),
+       keywordOperations = Set.unmodifiable(
+         keywordOperations ?? {for (final spec in specs) spec.id},
+       ) {
     if (specs.isEmpty) {
       throw ArgumentError('A registration needs at least one operation.');
     }
@@ -74,6 +79,14 @@ class AgentRegistration {
         throw ArgumentError(
           'Operation ${operation.value} has no descriptor, so it could never '
           'be placed.',
+        );
+      }
+    }
+    for (final operation in this.keywordOperations) {
+      if (!operations.contains(operation)) {
+        throw ArgumentError(
+          'Keywords select ${operation.value}, which the registration does not '
+          'declare.',
         );
       }
     }
@@ -115,4 +128,8 @@ class AgentRegistration {
 
   /// Keyed `en`, `si`, `ta`.
   final Map<String, AgentRoster> roster;
+
+  /// The operations the roster's keywords select when the Planner cannot be
+  /// used. All of [specs] unless the agent says otherwise.
+  final Set<OperationId> keywordOperations;
 }

@@ -68,8 +68,8 @@ List<PayloadView> payloadViewsFrom(List<AgentRegistration> registrations) => [
 /// This is the fallback for when the Planner cannot be used. It is
 /// deterministic and uses no language model. A keyword counts, ignoring case, if
 /// it appears in [question], in the keywords for [language] or in English, since
-/// farmers mix languages. Every operation of a matching agent is returned, in registration
-/// order; the caller keeps those whose required inputs are present.
+/// farmers mix languages. The `keywordOperations` of a matching agent are
+/// returned, in registration order; the caller keeps those whose required inputs are present.
 List<OperationId> keywordFallback(
   List<AgentRegistration> registrations,
   String question,
@@ -84,7 +84,10 @@ List<OperationId> keywordFallback(
     };
     if (words.any((word) => text.contains(word.toLowerCase()))) {
       for (final spec in registration.specs) {
-        if (!operations.contains(spec.id)) operations.add(spec.id);
+        if (registration.keywordOperations.contains(spec.id) &&
+            !operations.contains(spec.id)) {
+          operations.add(spec.id);
+        }
       }
     }
   }

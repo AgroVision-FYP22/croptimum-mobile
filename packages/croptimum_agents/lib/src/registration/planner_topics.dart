@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
+import '../disease/disease_agent_registration.dart';
+import '../disease/disease_finding.dart';
 import '../pest/pest_finding.dart';
 import '../pest/pest_registration.dart';
 import '../soil/soil_finding.dart';
@@ -92,6 +94,33 @@ final plannerTopics = List<PlannerTopic>.unmodifiable([
     ],
   ),
 ]);
+
+/// [plannerTopics] for a turn whose Planner may use the [declared] operations:
+/// with the disease agent installed, the `disease` topic leads to it. Names,
+/// descriptions and examples, which make up the prompt, never change.
+List<PlannerTopic> plannerTopicsFor(Iterable<OperationSpec> declared) {
+  if (!declared.any((spec) => spec.id == diseaseLookupOperation)) {
+    return plannerTopics;
+  }
+  return [
+    for (final topic in plannerTopics)
+      topic.name != 'disease'
+          ? topic
+          : PlannerTopic(
+              name: topic.name,
+              description: topic.description,
+              examples: topic.examples,
+              operations: const [
+                TopicOperation(
+                  diseaseIdentifyOperation,
+                  cues: ['photo', 'picture', 'image'],
+                ),
+                TopicOperation(diseaseLookupOperation),
+              ],
+              keywords: diseaseRoster['en']!.keywords,
+            ),
+  ];
+}
 
 /// Subjects farmers ask about that no agent serves yet, for the trained
 /// Planner. Choosing one declines, and the farmer is told the subject.

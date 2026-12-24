@@ -1,12 +1,18 @@
 /// Agricultural specialists, synthesis and Judge.
 library;
 
+export 'src/disease/disease_agent_registration.dart';
+export 'src/disease/disease_finding.dart';
 export 'src/disease/disease_gaps.dart';
 export 'src/disease/disease_gate.dart';
 export 'src/disease/disease_gate_config.dart';
 export 'src/disease/disease_identify_worker.dart';
 export 'src/disease/disease_lookup_worker.dart';
+export 'src/disease/disease_payload_view.dart';
 export 'src/disease/disease_registration.dart';
+export 'src/disease/disease_renderer.dart';
+export 'src/disease/disease_services.dart';
+export 'src/disease/disease_task_runner.dart';
 export 'src/finalization/deterministic_finalizer.dart';
 export 'src/finalization/slm_finalizer.dart';
 export 'src/judge/deterministic_judge.dart';

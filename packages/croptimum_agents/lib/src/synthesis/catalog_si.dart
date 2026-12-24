@@ -1,3 +1,4 @@
+import '../disease/disease_messages.dart';
 import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
@@ -37,6 +38,7 @@ const sinhalaCatalog = MessageCatalog(
     'weather.no_evidence':
         'අනාවැකියේ මූලාශ්‍රය තහවුරු කළ නොහැකි බැවින් එය පෙන්වා නැත.',
     'note.approximate_location': 'ඔබ සඳහන් කළ නගරය හෝ දිස්ත්‍රික්කය අනුව ස්ථානය ගත් නිසා, මෙය ඔබේ කුඹුරට නොව ඒ ප්‍රදේශයට අදාළ අනාවැකියකි.',
+    'note.approximate_area': 'ඔබ සඳහන් කළ නගරය හෝ දිස්ත්‍රික්කය අනුව ස්ථානය ගත් නිසා, මෙය ඔබේ කුඹුරට නිශ්චිතව අදාළ නොවිය හැක.',
     'note.one_day_covered':
         'ආවරණය වන්නේ එක් දිනයක් පමණි. තවත් දිනයක් දැනගැනීමට එම දිනය ගැන අසන්න.',
     'gap.generic': 'සමහර තොරතුරු ලබා ගත නොහැකි විය.',
@@ -45,5 +47,6 @@ const sinhalaCatalog = MessageCatalog(
     'abstain.not_verified': 'පිළිතුර තහවුරු කළ නොහැකි වූ බැවින් එය පෙන්වා නැත.',
     'abstain.needs_input': 'මෙයට පිළිතුරු දීමට තවත් තොරතුරු අවශ්‍යයි.',
     ...soilMessagesEn,
+    ...diseaseMessagesEn,
   },
 );
