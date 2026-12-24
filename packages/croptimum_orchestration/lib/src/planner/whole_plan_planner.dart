@@ -3,6 +3,16 @@ part of 'planner.dart';
 const _absent = '-';
 const _missing = '?';
 
+/// Which instructions a whole-plan adapter was trained with. The reply format
+/// and grammar are the same. An adapter works only with its own style.
+enum WholePlanPromptStyle {
+  /// Planner v1: the operation list, then one paragraph.
+  short,
+
+  /// Rules and worked examples first, then the operation list.
+  long,
+}
+
 /// The text and grammar of the whole-plan Planner, whose model writes the
 /// operations, the input of each port and which result feeds which operation.
 ///
@@ -15,8 +25,10 @@ const _missing = '?';
 class WholePlanPrompt {
   /// Throws [ArgumentError] if [operations] is empty, repeats an identifier,
   /// or has one the format cannot write.
-  WholePlanPrompt(Iterable<OperationSpec> operations)
-    : operations = List.unmodifiable(operations) {
+  WholePlanPrompt(
+    Iterable<OperationSpec> operations, {
+    this.style = WholePlanPromptStyle.short,
+  }) : operations = List.unmodifiable(operations) {
     final names = <String>{_none};
     for (final spec in this.operations) {
       if (!_name.hasMatch(spec.id.value) || !names.add(spec.id.value)) {
@@ -38,10 +50,20 @@ class WholePlanPrompt {
   static final _name = RegExp(r'^[A-Za-z0-9_.]+$');
 
   final List<OperationSpec> operations;
+  final WholePlanPromptStyle style;
 
-  late final String instructions = [
+  late final String instructions = switch (style) {
+    WholePlanPromptStyle.short => _short,
+    WholePlanPromptStyle.long => '$_longPlanHead$_listing$_longPlanTail',
+  };
+
+  String get _listing =>
+      [for (final spec in operations) '- ${_signature(spec)}: ${spec.summary}']
+          .join('\n');
+
+  String get _short => [
     "Write the plan for a user's message, using only these operations:",
-    for (final spec in operations) '- ${_signature(spec)}: ${spec.summary}',
+    _listing,
     'Reply with the operations the message needs, separated by "; ". Give '
         'every input in order: a name from INPUTS, @1 for the result of the '
         'first operation in your reply (@2 for the second), - to leave an '

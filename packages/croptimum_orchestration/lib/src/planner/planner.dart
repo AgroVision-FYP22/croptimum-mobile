@@ -9,6 +9,7 @@ import 'output_grammar.dart';
 import 'prompts.dart';
 
 part 'bounded_inference.dart';
+part 'long_plan_prompt.dart';
 part 'topic_planner.dart';
 part 'trained_operation_planner.dart';
 part 'whole_plan_planner.dart';

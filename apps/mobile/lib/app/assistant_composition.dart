@@ -94,6 +94,25 @@ const _wholePlanPlanner = bool.fromEnvironment(
   defaultValue: !_trainedPlanner,
 );
 
+/// Selects the long instructions, for an adapter trained with them. The pinned
+/// planner v1 was not, so this needs `CROPTIMUM_PLANNER_ADAPTER_SHA256` too.
+const _longPlannerPrompt = bool.fromEnvironment(
+  'CROPTIMUM_LONG_PLANNER_PROMPT',
+);
+
+/// Which instructions the Planner's adapter gets. Throws [StateError] for the
+/// long ones with the downloaded adapter, which would run but plan badly.
+WholePlanPromptStyle resolvePlannerPromptStyle({
+  required bool long,
+  required bool downloadsAdapter,
+}) {
+  if (!long) return WholePlanPromptStyle.short;
+  if (downloadsAdapter) {
+    throw StateError('The long Planner prompt needs its own adapter.');
+  }
+  return WholePlanPromptStyle.long;
+}
+
 /// Whether the Planner uses the pinned download, not a file supplied by hand.
 const _downloadsPlannerAdapter =
     _wholePlanPlanner && customPlannerAdapter == '';
@@ -125,6 +144,10 @@ Future<AssistantTurnService> createAssistantService({
   if (_trainedPlanner && _wholePlanPlanner) {
     throw StateError('Choose one trained Planner, not both.');
   }
+  final promptStyle = resolvePlannerPromptStyle(
+    long: _longPlannerPrompt,
+    downloadsAdapter: _downloadsPlannerAdapter,
+  );
   final directory = await getApplicationDocumentsDirectory();
   final soil = await openSoilPacks(directory.path);
   if (soil.outcome == SoilPacksOutcome.unusable) {
@@ -203,7 +226,7 @@ Future<AssistantTurnService> createAssistantService({
         ? TrainedPlannerPrompt(trainedPlannerChoices(declared))
         : null,
     wholePlanPrompt: hasPlannerAdapter && _wholePlanPlanner
-        ? WholePlanPrompt(declared)
+        ? WholePlanPrompt(declared, style: promptStyle)
         : null,
     clock: clock,
   );

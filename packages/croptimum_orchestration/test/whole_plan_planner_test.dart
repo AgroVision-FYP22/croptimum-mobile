@@ -157,6 +157,43 @@ void main() {
     }
   });
 
+  group('long prompt matches the training code', () {
+    final file = jsonDecode(
+      File('test/support/long_plan_prompt_cases.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final cases = (file['cases']! as List).cast<Map<String, Object?>>();
+
+    for (final (index, item) in cases.indexed) {
+      test('list $index', () {
+        final long = WholePlanPrompt([
+          for (final op in (item['ops']! as List).cast<Map<String, Object?>>())
+            _spec(
+              op['id']! as String,
+              [
+                for (final port
+                    in (op['inputs']! as List).cast<List<Object?>>())
+                  (port[0]! as String, port[1]! as bool),
+              ],
+              op['output']! as String,
+              op['desc']! as String,
+            ),
+        ], style: WholePlanPromptStyle.long);
+        expect(long.instructions, item['system']);
+      });
+    }
+
+    test('changes only the instructions', () {
+      final long = WholePlanPrompt(
+        _operations,
+        style: WholePlanPromptStyle.long,
+      );
+      expect(prompt.style, WholePlanPromptStyle.short);
+      expect(long.instructions, isNot(prompt.instructions));
+      expect(long.input(_slots, 'q'), prompt.input(_slots, 'q'));
+      expect(long.grammar(_slots), prompt.grammar(_slots));
+    });
+  });
+
   test('sends the operation list first and everything else after it', () async {
     final inference = _Inference('none');
     await expectLater(
