@@ -49,11 +49,16 @@ class CropReader {
   final _names = <String, String>{};
   late final RegExp? _pattern;
 
-  InputReading<String> read(String message) {
+  /// [pestSpans] are the pest names in [message]. A crop inside one, as in
+  /// "chilli thrips", counts only when no other crop is named.
+  InputReading<String> read(
+    String message, {
+    List<SourceSpan> pestSpans = const [],
+  }) {
     final pattern = _pattern;
     if (pattern == null) return InputReading.none();
     final mentions = <({SourceSpan span, String name, Set<String> ids})>[];
-    final riceLand = <({SourceSpan span, String name, Set<String> ids})>[];
+    final weaker = <({SourceSpan span, String name, Set<String> ids})>[];
     final notes = <ReaderNote>{};
     for (final match in pattern.allMatches(message)) {
       final before = message.substring(0, match.start);
@@ -74,11 +79,19 @@ class CropReader {
         name: _names[key]!,
         ids: _cropIds[key]!,
       );
-      // "Beans in my paddy field" is about beans.
-      final isLand = _rice.contains(key) && _land.hasMatch(after);
-      (isLand ? riceLand : mentions).add(mention);
+      // "Beans in my paddy field" is about beans. "Beans and my paddy field"
+      // is about both.
+      final isLand =
+          _rice.contains(key) &&
+          _land.hasMatch(after) &&
+          !_listedBefore(before, pattern) &&
+          !_listedAfter(after, pattern);
+      final inPestName = pestSpans.any(
+        (pest) => pest.start <= match.start && match.end <= pest.end,
+      );
+      (isLand || inPestName ? weaker : mentions).add(mention);
     }
-    final used = mentions.isEmpty ? riceLand : mentions;
+    final used = mentions.isEmpty ? weaker : mentions;
     if (used.isEmpty || notes.contains(ReaderNote.otherCrop)) {
       return InputReading.none(notes);
     }
@@ -96,6 +109,28 @@ class CropReader {
       for (final mention in used) mention.span,
     ], notes);
   }
+
+  /// Whether [before] ends in another crop and "and" or the like.
+  static bool _listedBefore(String before, RegExp crops) {
+    final joiner = _joinerBefore.firstMatch(before);
+    if (joiner == null) return false;
+    return crops.allMatches(before).any((crop) => crop.end == joiner.start);
+  }
+
+  static bool _listedAfter(String after, RegExp crops) {
+    final joiner = _joinerAfter.firstMatch(after);
+    return joiner != null && crops.matchAsPrefix(after, joiner.end) != null;
+  }
+
+  static final _joinerBefore = RegExp(
+    r'\s*(?:,|&|\+|/|\s(?:and|or|plus)\s)+\s*(?:(?:for|on|in|the|my|our|also)\s+)*$',
+    caseSensitive: false,
+  );
+  static final _joinerAfter = RegExp(
+    r'^\s*(?:lands?|fields?|soils?)\s*(?:,|&|\+|/|\s(?:and|or|plus)\s)+\s*'
+    r'(?:(?:for|on|in|the|my|our|also)\s+)*',
+    caseSensitive: false,
+  );
 
   Set<String> _ruledOutIds(String message, RegExp pattern) => {
     for (final match in pattern.allMatches(message))

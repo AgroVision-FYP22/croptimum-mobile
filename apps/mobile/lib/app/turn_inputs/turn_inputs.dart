@@ -1,5 +1,5 @@
 import 'package:croptimum_agents/croptimum_agents.dart'
-    show photoValueType, questionValueType;
+    show pestNameValueType, photoValueType, questionValueType;
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
 import 'input_reading.dart';
@@ -16,6 +16,7 @@ const turnSlotPhoto = 'photo';
 const turnSlotArea = 'area';
 const turnSlotConditions = 'fertilizer_conditions';
 const turnSlotSoilTest = 'soil_test';
+const turnSlotPestName = 'pest_name';
 
 // `cropValueType` comes from croptimum_contracts, shared with the soil agent.
 
@@ -74,6 +75,7 @@ class TurnInputs {
   /// among the conditions, because the location already shows it.
   String? _words(String slot) {
     if (slot == turnSlotLocation) return location?.placeWords;
+    if (slot == turnSlotDate) return _latin(date?.words);
     final reading = readings[slot];
     if (reading?.value == null) return null;
     final texts = reading!.spans.map((span) => span.text);
@@ -85,6 +87,11 @@ class TurnInputs {
         ? RegExp(r'\d+(?:\.\d+)?').firstMatch(text)?.group(0)
         : text;
   }
+
+  /// The adapter knows English only, so a Sinhala or Tamil day is shown as a
+  /// day without words, like a Sinhala or Tamil place.
+  static String? _latin(String? words) =>
+      words == null || RegExp(r'^[\x20-\x7e]+$').hasMatch(words) ? words : null;
 
   static bool _isPlace(String text) => namedPlacesIn(text).isNotEmpty;
 
@@ -106,5 +113,6 @@ class TurnInputs {
     turnSlotArea: areaValueType,
     turnSlotConditions: fertilizerConditionsValueType,
     turnSlotSoilTest: soilTestValueType,
+    turnSlotPestName: pestNameValueType,
   };
 }

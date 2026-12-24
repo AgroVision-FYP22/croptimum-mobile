@@ -179,13 +179,18 @@ void main() {
       expect(result.outputDigest, isNull);
     });
 
-    test('an unknown name is invalid input', () async {
+    test('a name the pack does not have is a gap, not a failure', () async {
       final result = await failing(
         agentWith(confident(), FakeKnowledge()),
-        lookupRequest(name: 'unicorn'),
+        lookupRequest(name: 'whitefly'),
       );
 
-      expect(result.failure!.code, TaskFailureCode.invalidInput);
+      expect(result.status, TaskResultStatus.partial);
+      expect(result.failure, isNull);
+      expect(result.gaps, [gapPestEvidenceMissing]);
+      expect(result.evidence, isEmpty);
+      expect(findingOf(result).status, PestStatus.nameNotFound);
+      expect(findingOf(result).pestName, isNull);
     });
 
     test('an unavailable classifier is retryable and leaves a gap', () async {
@@ -215,13 +220,18 @@ void main() {
       expect(result.failure!.retryable, isFalse);
     });
 
-    test('an over-long question is invalid input', () async {
-      final result = await failing(
-        agentWith(confident(), FakeKnowledge()),
-        identifyRequest(question: 'x' * 500),
-      );
+    test('a long question is cut, and the pest is still answered', () async {
+      for (final question in ['x' * 500, 'thrips on onion ' * 40]) {
+        final result = await failing(
+          agentWith(
+            confident(),
+            FakeKnowledge(byClassResult: blackCutwormEvidence()),
+          ),
+          identifyRequest(question: question),
+        );
 
-      expect(result.failure!.code, TaskFailureCode.invalidInput);
+        expect(result.status, TaskResultStatus.succeeded);
+      }
     });
   });
 

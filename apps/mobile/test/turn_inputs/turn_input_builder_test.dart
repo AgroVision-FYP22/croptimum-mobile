@@ -72,6 +72,7 @@ void main() {
         'area': false,
         'fertilizer_conditions': true,
         'soil_test': false,
+        'pest_name': false,
       });
       expect(inputs.planningInputs.map((s) => s.type), [
         questionValueType,
@@ -82,6 +83,7 @@ void main() {
         areaValueType,
         fertilizerConditionsValueType,
         soilTestValueType,
+        pestNameValueType,
       ]);
     });
 
@@ -180,7 +182,7 @@ void main() {
     for (final entry in {
       'rain yesterday': DateProblem.past,
       'rain on 2027-03-01': DateProblem.tooFarAhead,
-      'rain next week': DateProblem.unreadable,
+      'rain next week': DateProblem.ambiguous,
       'today or tomorrow': DateProblem.ambiguous,
     }.entries) {
       test('"${entry.key}" leaves the slot empty with a reason', () async {

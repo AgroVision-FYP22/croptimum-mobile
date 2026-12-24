@@ -6,6 +6,7 @@ import 'area_reader.dart';
 import 'conditions_reader.dart';
 import 'crop_reader.dart';
 import 'input_reading.dart';
+import 'pest_reader.dart';
 import 'soil_test_reader.dart';
 import 'turn_date_reader.dart';
 import 'turn_inputs.dart';
@@ -80,7 +81,9 @@ class TurnInputBuilder {
         dateProblem = problem;
     }
 
-    final named = await _readCrop(text);
+    final pest = readPestName(text);
+    // "Chilli thrips on my onions" is about onions.
+    final named = await _readCrop(text, pestSpans: pestSpansIn(text));
     final readings = <String, InputReading<Object>>{
       turnSlotCrop: named,
       turnSlotArea: readArea(text),
@@ -89,6 +92,7 @@ class TurnInputBuilder {
         cropIsNotRice: named.value != null && !_isRice(named.value!),
       ),
       turnSlotSoilTest: readSoilTest(text),
+      turnSlotPestName: pest,
     }..removeWhere((_, r) => r.value == null && r.notes.isEmpty);
     for (final MapEntry(key: slot, value: reading) in readings.entries) {
       final value = reading.value;
@@ -135,12 +139,15 @@ class TurnInputBuilder {
   static bool _isRice(String crop) => const {'paddy', 'rice'}.contains(crop);
 
   /// The crop the message names. The names are read from the pack once.
-  Future<InputReading<String>> _readCrop(String text) async {
+  Future<InputReading<String>> _readCrop(
+    String text, {
+    required List<SourceSpan> pestSpans,
+  }) async {
     final source = soil;
     if (source == null || text.isEmpty) return InputReading.none();
     try {
       final reader = _cropReader ??= CropReader(await source.cropNames());
-      return reader.read(text);
+      return reader.read(text, pestSpans: pestSpans);
     } on PortException {
       // A question about the weather must still be answered. The soil agent
       // reads the same pack and reports the failure itself.

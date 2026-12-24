@@ -243,7 +243,8 @@ void main() {
       expect(answer.tasks.single.operation, 'weather.forecast');
       expect(
         planning.single.input,
-        'INPUTS: question:Question, location:Location "Kandy", date:Date, '
+        'INPUTS: question:Question, location:Location "Kandy", '
+        'date:Date "tomorrow", '
         'fertilizer_conditions:FertilizerConditions\n'
         'MESSAGE:\nWill it rain in Kandy tomorrow?\nPLAN:',
       );
@@ -289,10 +290,46 @@ void main() {
       }
     });
 
+    test('a pest named in the message is looked up without a photo', () async {
+      for (final (question, name, answered) in [
+        (
+          'Black cutworms cut my seedlings, what do I do?',
+          'black cutworm',
+          true,
+        ),
+        ('Mealybugs on my papaya, what do I do?', 'mealybug', false),
+      ]) {
+        final planning = <SlmRequest>[];
+        final r = await rig(
+          model: replying('pest.lookup(pest_name, question)', planning),
+          wholePlan: true,
+        );
+        final answer = await r.service.ask(
+          AssistantRequest(question: question),
+        );
+        expect(planning.single.input, contains('pest_name:PestName "'));
+        expect(answer.inputs.values['pest_name']!.value, name);
+        expect(answer.tasks.single.operation, 'pest.lookup');
+        final said = '${answer.text} ${answer.notice}';
+        expect(
+          said,
+          contains(
+            answered
+                ? 'Larvae can clip young seedlings'
+                : 'No written guidance was found for this pest.',
+          ),
+          reason: _why(answer),
+        );
+        await store.close();
+        File(path).deleteSync();
+      }
+    });
+
     test('a missing input is asked for', () async {
       for (final (output, slot) in [
         ('pest.identify(?, question)', 'photo'),
         ('soil.fertilizer(?, -, -, -)', 'crop'),
+        ('pest.lookup(?, question)', 'pest_name'),
       ]) {
         final r = await rig(
           model: replying(output),
@@ -674,18 +711,25 @@ void main() {
   });
 
   group('when the farmer must be asked', () {
-    test('an unreadable date', () async {
-      final r = await rig(phone: FakePhone(kandy));
+    test('an unreadable date, and a range one day cannot stand for', () async {
+      for (final (question, notice) in [
+        ('rain on the 5th', 'The day could not be read'),
+        ('rain next week', 'More than one day was named'),
+      ]) {
+        final r = await rig(phone: FakePhone(kandy));
 
-      final answer = await r.service.ask(
-        const AssistantRequest(question: 'rain next week'),
-      );
+        final answer = await r.service.ask(
+          AssistantRequest(question: question),
+        );
 
-      expect(answer.status, AssistantStatus.needsInput);
-      expect(answer.missingSlot, 'date');
-      expect(answer.notice, contains('The day could not be read'));
-      expect(answer.tasks, isEmpty);
-      expect(r.http.forecastCalls, 0);
+        expect(answer.status, AssistantStatus.needsInput);
+        expect(answer.missingSlot, 'date');
+        expect(answer.notice, contains(notice));
+        expect(answer.tasks, isEmpty);
+        expect(r.http.forecastCalls, 0);
+        await store.close();
+        File(path).deleteSync();
+      }
     });
 
     test('a past date and a date too far ahead say which', () async {

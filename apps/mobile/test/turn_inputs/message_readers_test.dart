@@ -5,7 +5,9 @@ import 'package:croptimum_mobile/app/turn_inputs/area_reader.dart';
 import 'package:croptimum_mobile/app/turn_inputs/conditions_reader.dart';
 import 'package:croptimum_mobile/app/turn_inputs/crop_reader.dart';
 import 'package:croptimum_mobile/app/turn_inputs/input_reading.dart';
+import 'package:croptimum_mobile/app/turn_inputs/pest_reader.dart';
 import 'package:croptimum_mobile/app/turn_inputs/soil_test_reader.dart';
+import 'package:croptimum_mobile/app/turn_inputs/turn_date_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_soil_knowledge.dart';
@@ -64,6 +66,13 @@ void main() {
       'my paddy, I mean rice': 'paddy',
       // Rice land under another crop.
       'I grow beans in my paddy field': 'bean',
+      'okra on paddy land': 'okra',
+      // Other spellings give the pack's name.
+      'fertilizer for brinjol': 'brinjal',
+      'egg plants are small': 'brinjal',
+      'urea for lady fingers': 'okra',
+      'tomatoes, my tomatoe plants': 'tomato',
+      'ela batu needs what': 'ela batu',
       'maize after paddy': 'maize',
       'urea two weeks after maize planting': 'maize',
       // Something made of a crop is not the crop.
@@ -85,6 +94,9 @@ void main() {
       'how much urea per acre': null,
       'okra and chilli': ReaderNote.severalCrops,
       'okra or beans, which is better': ReaderNote.severalCrops,
+      'beans and my paddy field': ReaderNote.severalCrops,
+      'for my paddy land and okra': ReaderNote.severalCrops,
+      'okra, rice field': ReaderNote.severalCrops,
       // A longer name holds the shorter one, and is a different crop.
       // Two crops, one of them outside the pack.
       'turmeric beside my paddy': ReaderNote.severalCrops,
@@ -344,9 +356,27 @@ void main() {
       'acre', 'acres', 'perches', 'ha', 'm²', 'kg', 'per', 'pH', 'ph is',
       '5.2', '12', '5.25', 'loam', 'clay loam', 'month variety', 'day variety',
       '105', 'upland', 'after paddy', 'bush beans', 'Badulla', 'හෙට', 'நாளை',
-      'İ', '🌾', '’', ',', '.', '?', '-', '/', 'to', 'or', 'and', 'my', 'of',
+      'thrips', 'whiteflies', 'chilli thrips', 'in 3 days', 'this weekend',
+      'next',
+      'Friday',
+      'tomorrow',
+      'before',
+      'İ',
+      '🌾',
+      '’',
+      ',',
+      '.',
+      '?',
+      '-',
+      '/',
+      'to',
+      'or',
+      'and',
+      'my',
+      'of',
     ];
     final random = Random(20261222);
+    final dates = TurnDateReader();
     var values = 0;
     for (var i = 0; i < 20000; i++) {
       final message = [
@@ -358,9 +388,14 @@ void main() {
         readArea(message),
         readConditions(message, cropIsNotRice: random.nextBool()),
         readSoilTest(message),
+        readPestName(message),
       ]) {
         checkSpans(message, reading);
         if (reading.value != null) values++;
+      }
+      if (dates.read(message) case DateRead(:final words?)) {
+        expect(message, contains(words));
+        expect(words.trim(), isNotEmpty);
       }
     }
     expect(values, greaterThan(1000), reason: 'the mix must give values');

@@ -134,7 +134,7 @@ void main() {
       final proposal = (await plan('pest'));
 
       // pest.identify needs a photo and none is attached; pest.lookup needs a
-      // pest name that no slot can supply. Nothing is left to run.
+      // pest name and the message has none. Nothing is left to run.
       expect(proposal!.tasks.map((t) => t.operationId), [
         pestIdentifyOperation,
       ]);
@@ -143,6 +143,24 @@ void main() {
         InputSourceKind.turnInput,
         reason: 'bound to the empty slot, so the farmer is asked for a photo',
       );
+    });
+
+    test('a pest that is named is looked up, and no photo asked for', () async {
+      for (final question in ['aphids, what pest control?', 'thrips again']) {
+        final proposal = (await plan(question, at: false))!;
+        final task = proposal.tasks.single;
+        expect(task.operationId, pestLookupOperation);
+        expect(task.inputs['name']!.sourceId, 'pest_name');
+      }
+      final both = (await plan(
+        'is this thrips',
+        photo: 'file:///p.jpg',
+        at: false,
+      ))!;
+      expect(both.tasks.map((t) => t.operationId), [
+        pestIdentifyOperation,
+        pestLookupOperation,
+      ]);
     });
 
     test('no match gives no plan', () async {

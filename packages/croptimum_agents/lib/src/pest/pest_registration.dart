@@ -43,8 +43,9 @@ final pestLookupSpec = OperationSpec(
   contractVersion: 1,
 );
 
-/// Every operation of the pest agent. No turn input carries a pest name yet, so
-/// `pest.lookup` has no Planner label.
+/// Every operation of the pest agent. `pest.lookup` has no Planner label: the
+/// adapter that reads labels was trained without it, and the whole-plan Planner
+/// reads the operations themselves.
 final pestSpecs = List<OperationSpec>.unmodifiable([
   pestIdentifySpec,
   pestLookupSpec,
