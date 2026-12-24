@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:croptimum_agent_runtime/croptimum_agent_runtime.dart';
 import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
@@ -10,9 +11,11 @@ import 'package:path_provider/path_provider.dart';
 
 import '../features/pest/android_pest_services.dart';
 import 'android_local_model.dart';
+import 'android_photos.dart';
 import 'android_residency_backend.dart';
 import 'android_slm_backend.dart';
 import 'assistant_turn.dart';
+import 'disease_files.dart';
 import 'local_models.dart';
 import 'placement_observations.dart';
 import 'role_adapters.dart';
@@ -30,11 +33,13 @@ import 'turn_timing.dart';
 /// Pest analysis is registered only when the device has its model and
 /// knowledge pack ([pestAvailable]). Without them the agent is simply not
 /// there, so a photo question is not left waiting for it. The soil agent
-/// likewise needs both offline soil packs ([soilPacks]).
+/// likewise needs both offline soil packs ([soilPacks]), and the disease agent
+/// its guidance ([disease]).
 List<AgentRegistration> appRegistrations({
   required AndroidPestServices pestServices,
   required bool pestAvailable,
   SoilPacks? soilPacks,
+  DiseaseServices? disease,
   HttpGet? httpGet,
 }) {
   final get = httpGet ?? DartIoHttpClient().get;
@@ -59,6 +64,7 @@ List<AgentRegistration> appRegistrations({
     pest: pestAvailable ? PestAgent(pestServices, pestServices) : null,
     soilKnowledge: soilPacks?.knowledge,
     soilMap: soilPacks?.map,
+    disease: disease,
   );
 }
 
@@ -92,6 +98,15 @@ const _wholePlanPlanner = bool.fromEnvironment(
 const _downloadsPlannerAdapter =
     _wholePlanPlanner && customPlannerAdapter == '';
 
+/// Prints what an agent could not handle. An entry holds no user content.
+final class _DebugDiagnostics implements DiagnosticSink {
+  const _DebugDiagnostics();
+
+  @override
+  void report(DiagnosticEntry entry) =>
+      debugPrint('${entry.component}: ${entry.event} (${entry.errorType})');
+}
+
 final class _DebugKvEventSink implements KvEventSink {
   @override
   void add(KvEvent event) => debugPrint('KvEvent ${event.toJsonLine()}');
@@ -104,6 +119,7 @@ final class _DebugKvEventSink implements KvEventSink {
 Future<AssistantTurnService> createAssistantService({
   ResourceMonitor? monitor,
   AndroidPestServices pestServices = const AndroidPestServices(),
+  AndroidPhotos? photos,
   DateTime Function()? clock,
 }) async {
   if (_trainedPlanner && _wholePlanPlanner) {
@@ -115,11 +131,21 @@ Future<AssistantTurnService> createAssistantService({
     // Left out rather than read; the reason holds no user content.
     debugPrint('Soil packs not used: ${soil.reason}');
   }
+  final disease = await openDiseaseFiles(
+    directory.path,
+    readPhoto: (photos ?? AndroidPhotos()).bytes,
+    diagnostics: const _DebugDiagnostics(),
+  );
+  for (final problem in disease.problems) {
+    debugPrint('Disease files not used: $problem');
+  }
   final registrations = appRegistrations(
     pestServices: pestServices,
     pestAvailable: await pestServices.available(),
     soilPacks: soil.packs,
+    disease: disease.services,
   );
+  final declared = declaredOperationsFor(registrations);
   final store = await openWorkflowStore(
     path: '${directory.path}${Platform.pathSeparator}croptimum_workflow.db',
     registrations: registrations,
@@ -174,10 +200,10 @@ Future<AssistantTurnService> createAssistantService({
     ),
     // Each prompt works only with its adapter, so without one neither is used.
     trainedPrompt: hasPlannerAdapter && _trainedPlanner
-        ? TrainedPlannerPrompt(trainedPlannerChoices(declaredOperations))
+        ? TrainedPlannerPrompt(trainedPlannerChoices(declared))
         : null,
     wholePlanPrompt: hasPlannerAdapter && _wholePlanPlanner
-        ? WholePlanPrompt(declaredOperations)
+        ? WholePlanPrompt(declared)
         : null,
     clock: clock,
   );

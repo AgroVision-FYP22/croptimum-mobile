@@ -65,6 +65,12 @@ PlannerProposal? fallbackProposal({
     }
   }
 
+  // The photo is checked for diseases, so the lookup, which could only say that
+  // no disease was named, is left out.
+  if (wanted.contains(diseaseIdentifyOperation) && inputs.has(turnSlotPhoto)) {
+    wanted.remove(diseaseLookupOperation);
+  }
+
   return proposeOperations(
     catalog: catalog,
     inputs: inputs.planningInputs,

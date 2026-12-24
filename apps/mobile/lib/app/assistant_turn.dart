@@ -449,7 +449,7 @@ class AssistantTurnService {
             )
           : TopicSlmPlanner(
               inference: model,
-              topics: plannerTopics,
+              topics: plannerTopicsFor(declaredOperationsFor(registrations)),
               onMetrics: onMetrics,
             );
       try {

@@ -1,7 +1,6 @@
 import 'package:croptimum_contracts/croptimum_contracts.dart';
+import 'package:croptimum_mobile/app/disease_files.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'wiring.dart';
 
 /// Maps the labels it is given and no others.
 final class _MappedLabels implements DiseaseKnowledge {

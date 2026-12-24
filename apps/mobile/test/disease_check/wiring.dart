@@ -7,6 +7,7 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_knowledge/croptimum_knowledge.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
 import 'package:croptimum_local_ai/flutter.dart';
+import 'package:croptimum_mobile/app/disease_files.dart';
 import 'package:crypto/crypto.dart';
 
 /// The real parts of the disease agent, connected the way the app will connect
@@ -171,33 +172,6 @@ final class DiseaseWiring {
     await _engine.close();
     _pack.close();
   }
-}
-
-/// The crop of each of [visualLabels], from the pack.
-///
-/// Throws [StateError] naming every label the pack has no subject for. A model
-/// that scores a class the pack can't explain must not start silently with
-/// that class left out of its crop.
-Future<Map<String, Crop>> cropsForVisualLabels(
-  DiseaseKnowledge knowledge,
-  Iterable<String> visualLabels,
-) async {
-  final crops = <String, Crop>{};
-  final unmapped = <String>[];
-  for (final label in visualLabels) {
-    final subject = await knowledge.subjectForVisualLabel(label);
-    if (subject == null) {
-      unmapped.add(label);
-    } else {
-      crops[label] = subject.crop;
-    }
-  }
-  if (unmapped.isNotEmpty) {
-    throw StateError(
-      'the pack has no subject for the visual labels: ${unmapped.join(', ')}',
-    );
-  }
-  return crops;
 }
 
 /// Photos by path: an artifact's `id` is the file's path.

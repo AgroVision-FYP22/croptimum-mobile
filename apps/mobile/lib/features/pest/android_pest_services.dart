@@ -3,6 +3,8 @@ import 'package:croptimum_knowledge/croptimum_knowledge.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/android_photos.dart';
+
 final class AndroidPestServices implements PestVision, PestKnowledge {
   const AndroidPestServices([
     this.channel = const MethodChannel('croptimum/pest'),
@@ -21,7 +23,7 @@ final class AndroidPestServices implements PestVision, PestKnowledge {
   }
 
   Future<PestPhoto?> pickPhoto() async {
-    final reference = await channel.invokeMethod<String>('pickPhoto');
+    final reference = await AndroidPhotos().pick();
     return reference == null ? null : PestPhoto(reference);
   }
 

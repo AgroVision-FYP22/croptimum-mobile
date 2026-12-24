@@ -5,12 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _pestChannel = MethodChannel('croptimum/pest');
+const _photoChannel = MethodChannel('croptimum/photo');
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
   tearDown(() {
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(_pestChannel, null);
+    for (final channel in [_pestChannel, _photoChannel]) {
+      binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    }
   });
 
   testWidgets('reports an unsupported Android device', (tester) async {
@@ -111,8 +114,6 @@ void main() {
       switch (call.method) {
         case 'available':
           return true;
-        case 'pickPhoto':
-          return 'local-photo';
         case 'classify':
           expect(call.arguments['reference'], 'local-photo');
           return _prediction();
@@ -125,6 +126,7 @@ void main() {
       }
       throw MissingPluginException();
     });
+    _pickPhotos(binding);
     await tester.pumpWidget(const CroptimumApp());
     await tester.tap(find.text('Pest analysis'));
     await tester.pumpAndSettle();
@@ -144,13 +146,7 @@ void main() {
     await tester.tap(find.text('Search offline profiles'));
     await tester.pumpAndSettle();
     expect(find.text('Damage & Symptoms'), findsOneWidget);
-    expect(calls, [
-      'available',
-      'pickPhoto',
-      'classify',
-      'findByClass',
-      'findByName',
-    ]);
+    expect(calls, ['available', 'classify', 'findByClass', 'findByName']);
   });
 
   testWidgets('an uncertain photo does not request profile evidence', (
@@ -162,13 +158,12 @@ void main() {
       switch (call.method) {
         case 'available':
           return true;
-        case 'pickPhoto':
-          return 'local-photo';
         case 'classify':
           return _prediction(votes: 5);
       }
       fail('Unexpected call ${call.method}');
     });
+    _pickPhotos(binding);
     await tester.pumpWidget(const CroptimumApp());
     await tester.tap(find.text('Pest analysis'));
     await tester.pumpAndSettle();
@@ -182,6 +177,12 @@ void main() {
     expect(find.textContaining('Possible matches'), findsOneWidget);
   });
 }
+
+void _pickPhotos(TestWidgetsFlutterBinding binding) =>
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      _photoChannel,
+      (call) async => call.method == 'pick' ? 'local-photo' : null,
+    );
 
 Map<String, Object> _prediction({int votes = 7}) => {
   'candidates': [

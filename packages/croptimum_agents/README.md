@@ -4,7 +4,7 @@ A specialist implements registered operations over bounded inputs, using a short
 
 **Implemented:** `disease.lookup` and `disease.identify` (with uncalibrated public-model scores). **Planned:** the modules below, and calibration of the identify gate.
 
-Both join the workflow through `diseaseRegistration()`, an optional part of `defaultRegistrations()`: see the [disease agent guide](lib/src/disease/README.md), which also lists the files it needs. The app does not connect it yet.
+Both join the workflow through `diseaseRegistration()`, an optional part of `defaultRegistrations()`: see the [disease agent guide](lib/src/disease/README.md), which also lists the files it needs. The app connects it when those files are installed.
 
 ## Disease lookup
 

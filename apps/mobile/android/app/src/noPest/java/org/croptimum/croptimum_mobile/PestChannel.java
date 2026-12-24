@@ -1,7 +1,6 @@
 package org.croptimum.croptimum_mobile;
 
 import android.app.Activity;
-import android.content.Intent;
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodChannel;
 
@@ -9,7 +8,7 @@ import io.flutter.plugin.common.MethodChannel;
 final class PestChannel {
     private final MethodChannel channel;
 
-    PestChannel(Activity activity, BinaryMessenger messenger) {
+    PestChannel(Activity activity, BinaryMessenger messenger, PhotoChannel photos) {
         channel = new MethodChannel(messenger, "croptimum/pest");
         channel.setMethodCallHandler((call, reply) -> {
             if ("available".equals(call.method)) {
@@ -22,9 +21,5 @@ final class PestChannel {
 
     void close() {
         channel.setMethodCallHandler(null);
-    }
-
-    boolean onActivityResult(int request, int result, Intent data) {
-        return false;
     }
 }

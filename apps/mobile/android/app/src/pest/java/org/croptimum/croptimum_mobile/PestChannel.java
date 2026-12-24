@@ -1,7 +1,6 @@
 package org.croptimum.croptimum_mobile;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
@@ -10,23 +9,20 @@ import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 final class PestChannel {
-    private static final int PHOTO_REQUEST = 7184;
     private final Activity activity;
+    private final PhotoChannel photos;
     private final MethodChannel channel;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private MethodChannel.Result picker;
     private boolean running;
-    private Uri photo;
-    private String reference;
     private PestAssets assets;
 
-    PestChannel(Activity activity, BinaryMessenger messenger) {
+    PestChannel(Activity activity, BinaryMessenger messenger, PhotoChannel photos) {
         this.activity = activity;
+        this.photos = photos;
         channel = new MethodChannel(messenger, "croptimum/pest");
         channel.setMethodCallHandler(this::handle);
     }
@@ -40,16 +36,12 @@ final class PestChannel {
             reply.error("unavailable", "Pest analysis requires Android 9 or later", null);
             return;
         }
-        if (running || picker != null) {
+        if (running) {
             reply.error("busy", "A pest operation is already running", null);
             return;
         }
-        if ("pickPhoto".equals(call.method)) {
-            pick(reply);
-            return;
-        }
-        Uri selected = photo;
-        if ("classify".equals(call.method) && (selected == null || !reference.equals(call.argument("reference")))) {
+        Uri selected = "classify".equals(call.method) ? photos.find(call.argument("reference")) : null;
+        if ("classify".equals(call.method) && selected == null) {
             reply.error("unsuitable_photo", "Select a photo again", null);
             return;
         }
@@ -101,38 +93,8 @@ final class PestChannel {
         });
     }
 
-    private void pick(MethodChannel.Result reply) {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
-                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY, true);
-        picker = reply;
-        try {
-            activity.startActivityForResult(intent, PHOTO_REQUEST);
-        } catch (RuntimeException e) {
-            picker = null;
-            reply.error("unavailable", "Photo picker unavailable", null);
-        }
-    }
-
-    boolean onActivityResult(int request, int result, Intent data) {
-        if (request != PHOTO_REQUEST) return false;
-        MethodChannel.Result reply = picker;
-        picker = null;
-        if (reply == null) return true;
-        Uri selected = data == null ? null : data.getData();
-        if (result != Activity.RESULT_OK || selected == null || !"content".equals(selected.getScheme())) {
-            reply.success(null);
-        } else {
-            photo = selected;
-            reference = UUID.randomUUID().toString();
-            reply.success(reference);
-        }
-        return true;
-    }
-
     void close() {
         channel.setMethodCallHandler(null);
-        if (picker != null) picker.success(null);
-        picker = null;
         worker.shutdown();
     }
 }

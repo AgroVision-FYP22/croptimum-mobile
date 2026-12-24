@@ -15,8 +15,9 @@ import '../weather/weather_registration.dart';
 ///
 /// It is the same whether or not an agent's data is on the phone, so the prompt
 /// never changes; a topic whose operations are not in the turn's catalog
-/// declines. `soil.test` and `pest.lookup` have no topic, because no turn input
-/// carries a soil test or a pest name yet.
+/// declines. `soil.test` and `pest.lookup` have no topic: they were added after
+/// this prompt was measured, and only the whole-plan Planner chooses them. Here
+/// a named pest still leads to `pest.identify`, which asks for a photo.
 ///
 /// A 0.6B model is sensitive to this wording, to the examples and to their
 /// order. Re-run the Planner evaluation after any change. Never copy an

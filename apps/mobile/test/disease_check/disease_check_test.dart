@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
+import 'package:croptimum_mobile/app/disease_files.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'summary.dart';

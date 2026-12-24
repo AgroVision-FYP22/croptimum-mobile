@@ -1,6 +1,6 @@
 # ADR 0014: the disease agent is optional and changes no prompt while absent
 
-Status: implemented in `croptimum_agents`; not yet connected in the app. Date: 24 December 2026.
+Status: implemented and connected in the app, off until its files are installed. Date: 24 December 2026.
 
 ## Context
 
