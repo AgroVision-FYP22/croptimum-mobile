@@ -71,6 +71,7 @@ class TemplateSynthesizer {
   ) {
     final fragments = <Fragment>[];
     final known = <String>{};
+    var showsForecast = false;
     for (final record in snapshot.tasks) {
       known.add(record.taskId);
       final result = snapshot.acceptedResults[record.taskId];
@@ -79,12 +80,14 @@ class TemplateSynthesizer {
           (record.state == TaskState.succeeded ||
               record.state == TaskState.partial);
       if (accepted) {
-        final renderer = _byType[result.payload?.type];
-        fragments.addAll(
-          renderer == null
-              ? [_unsupported(record.taskId)]
-              : renderer.render(result, context),
-        );
+        final type = result.payload?.type;
+        final rendered =
+            _byType[type]?.render(result, context) ??
+            [_unsupported(record.taskId)];
+        fragments.addAll(rendered);
+        showsForecast |=
+            type == forecastValueType &&
+            rendered.any((fragment) => fragment.kind == ClaimKind.fact);
       } else {
         final operation = record.activeAttempt?.operationId;
         fragments.add(
@@ -96,7 +99,7 @@ class TemplateSynthesizer {
         );
       }
     }
-    fragments.addAll(_notes(snapshot));
+    fragments.addAll(_notes(snapshot, showsForecast: showsForecast));
     for (final gap in gaps) {
       if (known.add(gap.taskId)) {
         fragments.add(
@@ -113,21 +116,34 @@ class TemplateSynthesizer {
 
   /// What the turn inputs say about how they were obtained, such as a place
   /// taken from a town name. The key is the claim's task, so the Judge can
-  /// check that each note is stated.
-  List<Fragment> _notes(WorkflowSnapshot snapshot) {
+  /// check that each note is stated, whichever wording it gets.
+  List<Fragment> _notes(
+    WorkflowSnapshot snapshot, {
+    required bool showsForecast,
+  }) {
     final keys =
         snapshot.currentInputVersions.keys.where(isTurnNoteVersionKey).toList()
           ..sort();
     return [
       for (final key in keys)
         Fragment(
-          key: englishCatalog.messages.containsKey('note.${turnNoteName(key)}')
-              ? 'note.${turnNoteName(key)}'
-              : 'gap.generic',
+          key: _noteMessage(turnNoteName(key), showsForecast: showsForecast),
           kind: ClaimKind.limitation,
           taskId: key,
         ),
     ];
+  }
+
+  /// The wording of the approximate place speaks of a forecast, so an answer
+  /// that shows none, such as a fertilizer table, gets one that does not.
+  static String _noteMessage(String name, {required bool showsForecast}) {
+    if (name == 'approximate_location' && !showsForecast) {
+      return 'note.approximate_area';
+    }
+    final message = 'note.$name';
+    return englishCatalog.messages.containsKey(message)
+        ? message
+        : 'gap.generic';
   }
 
   Fragment _unsupported(String taskId) => Fragment(
