@@ -13,7 +13,7 @@ Two properties of llama.cpp (pinned commit `09c1410`) shape the design:
 
 ## Decision
 
-1. **Configuration.** An adapter is named by the SHA-256 of its file and a scale (`RoleAdapter`). Only the Planner and the Judge can have one.
+1. **Configuration.** An adapter is named by the SHA-256 of its file and a scale (`RoleAdapter`). Only the Planner and the Judge can have one. The runtime also accepts one for the Synthesizer; whether to use it is proposed in [ADR 0015](0015-synthesizer-adapter.md).
 2. **Loading.** Adapters are loaded right after the base model and kept with it. They are freed after the context and before the model.
 3. **Selection.** Before anything is decoded for a role, checkpoint creation and resident prefill included, the native side replaces the whole adapter set with that role's adapter, or with none. Selection happens at the start of a call, not as cleanup at the end, so a cancelled, failed or timed-out call cannot leave an adapter behind for the next one. Each request also names the adapter it expects, and a mismatch fails.
 4. **Cache identity.** The adapter's hash and scale, or `none`, are part of the identity of every disk checkpoint and resident sequence, per role. A mismatch leads to a full prefill. The identity version is now `v2`, so checkpoints made before this change are rebuilt once. The residency verification marker covers the adapters of all roles.
@@ -37,12 +37,14 @@ The [package README](../../packages/croptimum_local_ai/README.md#role-adapters) 
 - An adapter works only with the model it was trained for. The app installed LFM2-700M when this was written; ADR 0013 changed that.
 - The start-up check compares architectures, not tensor shapes. An adapter for another size of the same architecture passes it and is refused at model load. The Planner's calls then fail and the Assistant uses its keyword plan.
 - Readiness is decided when the Assistant is created. After installing the model or an adapter, restart the app.
-- Changing adapters makes llama.cpp plan its compute graph again before the next decode. On a busy Mac this took 5 ms at the median and 36 ms at most. It has not been measured on a phone.
+- Changing adapters makes llama.cpp plan its compute graph again before the next decode. On a busy Mac this took 5 ms at the median and 36 ms at most. On an emulator the cost was within the variation between calls. It has not been measured on a phone.
 - The Judge's adapter has no in-app download. The Planner's has one since ADR 0013.
 
 ## Evidence
 
-On 23 December 2026 the native code was built for Android against the pinned llama.cpp source, and the Kotlin tests passed through Gradle (9 tests, 7 of them for `RoleAdapters`). The model and the Planner's adapter then ran on an arm64 emulator ([ADR 0013](0013-qwen3-and-planner-v1.md#emulator-check)). A Judge adapter, and so a swap between two adapters, has not been run there.
+On 23 December 2026 the native code was built for Android against the pinned llama.cpp source, and the Kotlin tests passed through Gradle (9 tests, 7 of them for `RoleAdapters`). The model and the Planner's adapter then ran on an arm64 emulator ([ADR 0013](0013-qwen3-and-planner-v1.md#emulator-check)).
+
+On 24 December 2026 two adapters were swapped on the same kind of emulator, with an existing adapter file standing in for the Judge's and then the Synthesizer's. Switching back gave the same output as a fresh load, from checkpoints, resident prefixes and full prefills; a state made under another adapter was refused; and the swap took less time than calls normally vary by. See the [measurements](../kv-residency-status.md#adapter-swaps). A trained Judge adapter, and any phone, are still untested.
 
 Checked earlier on a Mac, before that build:
 
@@ -56,4 +58,4 @@ Checked earlier on a Mac, before that build:
 - Without the adapter, only 39 of 84 replies equal the recorded ones. The cause was not established. The runs differ at least in the llama.cpp version, and possibly in the model file. Adapter leakage is ruled out for the 16 questions compared.
 - Dart tests cover selection, identity, readiness and failures with fakes. The Kotlin tests of `RoleAdapters` passed with a minimal stand-in for JUnit, not through Gradle.
 
-Not checked: any emulator or phone, speed and memory on a device, checkpoints written by the Android channel, resident sequences with adapters, and a real Judge adapter.
+Not checked in that Mac run: any emulator or phone, speed and memory on a device, checkpoints written by the Android channel, resident sequences with adapters, and a real Judge adapter.
