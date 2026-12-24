@@ -44,6 +44,27 @@ PlannerProposal? fallbackProposal({
     }
   }
 
+  // A named pest is looked up. Without a photo there is nothing to identify,
+  // so the farmer is not asked for one; without a name nothing is looked up.
+  for (final spec in catalog.operations) {
+    final needs = {
+      for (final port in spec.inputs)
+        if (port.required) port.type,
+    };
+    if (needs.contains(pestNameValueType)) {
+      if (!inputs.has(turnSlotPestName)) {
+        wanted.remove(spec.id);
+      } else if (useKeywords) {
+        wanted.add(spec.id);
+      }
+    } else if (needs.contains(photoValueType) &&
+        spec.outputType == pestFindingValueType &&
+        inputs.has(turnSlotPestName) &&
+        !inputs.has(turnSlotPhoto)) {
+      wanted.remove(spec.id);
+    }
+  }
+
   return proposeOperations(
     catalog: catalog,
     inputs: inputs.planningInputs,

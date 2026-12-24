@@ -39,10 +39,10 @@ On 22 December 2026 the instructions and the operation summaries were compared o
 
 - **Without its adapter this mode is unusable.** On a Mac with a similar 4-bit file, the bare model got 6 of 120 generated plans right and the right agents for 1 of 84 kit questions. With the adapter of ADR 0009, trained on another format, it was 55 of 120 and 70 of 84.
 - The type check cannot tell two results of the same type apart, such as the forecasts of two places.
-- The date does not carry its words yet. The place, crop, area, conditions and soil test do.
+- Every value read from the message carries its words, since 24 December 2026 also the date ([ADR 0010](0010-message-reader.md)).
 - A district also fills the fertilizer conditions. The prompt then shows that slot without words, as in training, because the location already shows them.
 - A turn holds one value for each slot, so a question about two places still asks which one.
 - A live run of twelve questions ([how to repeat it](../../evaluation/slm/planner_eval/README.md)) showed that the flow works from message to answer, but the Synthesizer, on the bare model, sometimes leaves findings out and the Judge still answers `PASS`. For a photo and a weather question the whole forecast was missing. See [ADR 0007](0007-slm-finalization.md) for that stage, which now delivers the checked text when the rewording loses something.
 - No agent in the app consumes another's result yet. The path is tested with a made-up agent.
-- `pest.lookup` needs a pest name, and nothing reads one from a message. The adapter is trained to choose `pest.identify` then.
+- `pest.lookup` needs a pest name, which the message reader fills since 24 December 2026. Without one the adapter is trained to choose `pest.identify`.
 - The wording and grammar are the training format `plan-v1`. Changing them needs a new adapter. Changing an operation or adding an agent needs a new measurement.

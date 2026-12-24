@@ -55,6 +55,10 @@ enum ReaderNote {
   /// More decimals than a soil test value holds.
   phNotExact,
   textureUnclear,
+  severalPests,
+
+  /// The message rules a pest out, or tells of one that is gone.
+  pestRuledOut,
 }
 
 /// What one reader found. There is a [value] only when the message states it,

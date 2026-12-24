@@ -34,6 +34,7 @@ class AssistantText {
       turnSlotPhoto => 'photo_missing',
       turnSlotCrop => 'crop_missing',
       turnSlotSoilTest => 'soil_test_missing',
+      turnSlotPestName => 'pest_name_missing',
       _ => 'input_missing',
     };
     return _render(language, key);
@@ -96,6 +97,8 @@ class AssistantText {
       'crop_missing': 'Which crop is it? Name one crop.',
       'soil_test_missing':
           'What did the soil test show? Give the pH, for example pH 5.5.',
+      'pest_name_missing':
+          'Which pest is it? Name one pest, or attach a photo.',
       'input_missing': 'More information is needed to answer this.',
       'not_understood':
           'The question is not clear, or this app cannot answer it. You can '
@@ -130,6 +133,9 @@ class AssistantText {
       'crop_missing': 'ඒ කුමන බෝගයද? එක් බෝගයක නම සඳහන් කරන්න.',
       'soil_test_missing':
           'පස් පරීක්ෂණයේ ප්‍රතිඵලය කුමක්ද? pH අගය සඳහන් කරන්න, උදා: pH 5.5.',
+      'pest_name_missing':
+          'ඒ කුමන පළිබෝධකයාද? එක් පළිබෝධකයෙකුගේ නම සඳහන් කරන්න, නැතහොත් '
+          'ඡායාරූපයක් අමුණන්න.',
       'input_missing': 'මෙයට පිළිතුරු දීමට තවත් තොරතුරු අවශ්‍යයි.',
       'not_understood':
           'ප්‍රශ්නය පැහැදිලි නැත, නැතහොත් මෙම යෙදුමට එයට පිළිතුරු දිය නොහැක. '
@@ -164,6 +170,9 @@ class AssistantText {
       'photo_missing': 'அடையாளம் காண ஒரு புகைப்படத்தை இணையுங்கள்.',
       'crop_missing': 'அது எந்தப் பயிர்? ஒரு பயிரின் பெயரைக் குறிப்பிடுங்கள்.',
       'soil_test_missing': 'மண் பரிசோதனை என்ன காட்டியது? pH மதிப்பைக் குறிப்பிடுங்கள், உதாரணம்: pH 5.5.',
+      'pest_name_missing':
+          'அது எந்தப் பூச்சி? ஒரு பூச்சியின் பெயரைக் குறிப்பிடுங்கள், அல்லது '
+          'ஒரு புகைப்படத்தை இணையுங்கள்.',
       'input_missing': 'இதற்குப் பதிலளிக்க மேலும் தகவல் தேவை.',
       'not_understood':
           'கேள்வி தெளிவாக இல்லை, அல்லது இந்தச் செயலியால் அதற்குப் பதிலளிக்க '

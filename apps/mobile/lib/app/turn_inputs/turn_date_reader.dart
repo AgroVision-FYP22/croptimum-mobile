@@ -41,7 +41,7 @@ final class DateRead extends DateReading {
   final bool onlyOneDayCovered;
 
   /// The day as the farmer wrote it, such as "on Friday". Null when the
-  /// message names no day, or a picker chose it.
+  /// message names no day or only says "now", or a picker chose it.
   final String? words;
 
   @override
@@ -232,7 +232,8 @@ class TurnDateReader {
       start,
       DateSource.words,
       onlyOne: partial,
-      words: scan.wordsOf(day),
+      // "What do I do now?" names no day.
+      words: day.now ? null : scan.wordsOf(day),
     );
   }
 

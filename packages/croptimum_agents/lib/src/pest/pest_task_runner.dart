@@ -40,7 +40,9 @@ class PestTaskRunner implements TaskRunner {
     if (!request.deadline.isAfter(_clock().toUtc())) {
       return _failed(request, TaskFailureCode.timeout, 'The deadline passed.');
     }
-    final question = _text(request, 'question', questionValueType) ?? '';
+    final question = _shorten(
+      _text(request, 'question', questionValueType) ?? '',
+    );
 
     final Future<PestResult> pending;
     if (operation == pestIdentifyOperation) {
@@ -94,12 +96,6 @@ class PestTaskRunner implements TaskRunner {
           TaskFailureCode.invalidInput,
           'The photo is not suitable for identifying a pest.',
         );
-      case PestStatus.nameNotFound:
-        return _failed(
-          request,
-          TaskFailureCode.invalidInput,
-          'The pest name was not found.',
-        );
       case PestStatus.invalidInput:
         return _failed(
           request,
@@ -124,6 +120,9 @@ class PestTaskRunner implements TaskRunner {
       case PestStatus.uncertain:
       case PestStatus.noCloseMatch:
       case PestStatus.evidenceMissing:
+      // The farmer named a pest the pack does not have. That is an answer:
+      // there is no guidance for it.
+      case PestStatus.nameNotFound:
         break;
     }
 
@@ -133,6 +132,7 @@ class PestTaskRunner implements TaskRunner {
       if (result.status == PestStatus.uncertain) gapPestUncertain,
       if (result.status == PestStatus.noCloseMatch) gapPestNoCloseMatch,
       if (result.status == PestStatus.evidenceMissing ||
+          result.status == PestStatus.nameNotFound ||
           result.evidenceGap != null)
         gapPestEvidenceMissing,
     }.toList();
@@ -214,6 +214,15 @@ class PestTaskRunner implements TaskRunner {
       freshness: freshness,
     );
     return build(policy.assess(build(Freshness.unknown), now: now));
+  }
+
+  /// The question only ranks the passages, so a long message loses its end
+  /// instead of its answer.
+  static String _shorten(String question) {
+    if (question.length <= PestAgent.maxQuestionLength) return question;
+    final cut = question.substring(0, PestAgent.maxQuestionLength);
+    final space = cut.lastIndexOf(' ');
+    return space > 0 ? cut.substring(0, space) : cut;
   }
 
   String? _text(TaskInvocation request, String port, ValueType type) {

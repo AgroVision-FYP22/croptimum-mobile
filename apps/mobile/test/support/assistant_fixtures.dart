@@ -121,7 +121,9 @@ class FakeKnowledge implements PestKnowledge {
 
   @override
   Future<PestNamedEvidence> byName(String name, String question) async =>
-      const PestNamedEvidence(nameFound: false);
+      name == evidence.label
+      ? PestNamedEvidence(nameFound: true, evidence: evidence)
+      : const PestNamedEvidence(nameFound: false);
 }
 
 /// Fake network answering like the weather service, for the day asked for.

@@ -8,6 +8,29 @@
 /// (lime, rubber, orange, rose, mint, cotton) counts only with a word that makes
 /// it a plant.
 const otherCropNames = <List<String>>[
+  // Other spellings and names of crops the soil pack lists. The pack's own
+  // name must be among them, and then it is the one used.
+  ['brinjal', 'brinjol', 'egg plant', 'egg fruit'],
+  ['chilli', 'chile', 'chillie', 'chilly plant', 'chili pepper', 'hot pepper'],
+  ['okra', 'okro', 'ochra', 'lady finger', 'ladyfinger', "ladies' finger"],
+  ['maize', 'maze plant'],
+  ['mung bean', 'mungbean', 'moong', 'mung dhal'],
+  ['black gram', 'urad dhal', 'urd bean'],
+  ['cowpea', 'cow peas'],
+  ['soybean', 'soy bean', 'soyabean'],
+  ['yard long bean', 'snake bean', 'maekaral', 'me karal'],
+  ['bean', 'string bean'],
+  ['bitter gourd', 'bittergourd', 'bitter guard', 'karavila'],
+  ['snake gourd', 'snakegourd', 'snake guard'],
+  ['beetroot', 'beet roots', 'red beet'],
+  ['cabbage', 'cabage'],
+  ['cucumber', 'cucumbar'],
+  ['pumpkin', 'pumkin', 'watakka', 'vattakka'],
+  ['tomato', 'tomatoe', 'tamato', 'tomota'],
+  ['potato', 'potatoe', 'patato', 'arthapal'],
+  ['pineapple', 'pine apple'],
+  ['sesame', 'gingelly', 'sesamum'],
+  ['paddy', 'padi', 'paddi'],
   // Field crops.
   ['finger millet', 'kurakkan', 'millet'],
   ['foxtail millet', 'thanahal'],
@@ -23,7 +46,7 @@ const otherCropNames = <List<String>>[
   ['tobacco'],
   ['cotton plant', 'cotton crop'],
   // Vegetables.
-  ['onion', 'big onion', 'red onion', 'shallot'],
+  ['onion', 'big onion', 'red onion', 'bombay onion', 'shallot'],
   ['garlic'],
   ['leek'],
   ['carrot'],
@@ -59,6 +82,8 @@ const otherCropNames = <List<String>>[
   ['drumstick', 'moringa', 'murunga'],
   ['tree tomato'],
   ['mushroom'],
+  ['thai eggplant', 'thibbatu', 'elabatu', 'ela batu'],
+  ['nai miris', 'kochchi'],
   // Roots and tubers.
   ['sweet potato', 'bathala'],
   ['cassava', 'manioc', 'maniok', 'tapioca'],
