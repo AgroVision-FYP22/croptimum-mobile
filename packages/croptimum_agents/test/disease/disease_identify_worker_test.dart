@@ -51,19 +51,23 @@ void main() {
         expect(payload.needsInput, isNull);
         expect(payload.discriminator, isNull);
 
-        expect([for (final c in payload.findings) c.id], ['c1', 'c2', 'c3']);
+        expect(
+          [for (final c in payload.findings) c.id],
+          ['c1', 'c2', 'c3', 'c4'],
+        );
         expect(payload.findings.map((c) => c.text), [
           'Text of p1.',
           'Text of p2.',
           'Text of p3.',
+          'Text of p4.',
         ]);
         expect(
           [for (final e in result.evidence) e.id],
-          ['m1', 'e1', 'e2', 'e3'],
+          ['m1', 'e1', 'e2', 'e3', 'e4'],
         );
         expect(
           [for (final c in payload.findings) c.evidenceIds.single],
-          ['e1', 'e2', 'e3'],
+          ['e1', 'e2', 'e3', 'e4'],
         );
         expect(result.gaps, [DiseaseGaps.uncalibratedScores]);
       },
@@ -93,7 +97,7 @@ void main() {
       final guidance = result.evidence.skip(1);
       expect(guidance.map((e) => e.kind).toSet(), {EvidenceKind.document});
       expect(guidance.map((e) => e.freshness).toSet(), {Freshness.dated});
-      expect(guidance.map((e) => e.locator), ['p1', 'p2', 'p3']);
+      expect(guidance.map((e) => e.locator), ['p1', 'p2', 'p3', 'p4']);
       expect(guidance.map((e) => e.retrievedAt).toSet(), {snapshotDate});
     });
 
@@ -109,7 +113,7 @@ void main() {
           GuidanceSection.prevention,
           GuidanceSection.culturalControl,
         ]);
-        expect(rig.knowledge.requestedLimit, 3);
+        expect(rig.knowledge.requestedLimit, 6);
         expect(rig.knowledge.askedSubjectId, 'TOM_EARLY_BLIGHT');
       },
     );

@@ -1,5 +1,6 @@
 import '../evidence/claim.dart';
 import '../evidence/evidence_reference.dart';
+import '../evidence/finding.dart';
 import '../json/decode_exception.dart';
 import '../json/field_rules.dart';
 import '../json/json_reader.dart';
@@ -10,10 +11,11 @@ import 'task_status.dart';
 
 /// The outcome of one task attempt.
 final class TaskResult {
-  /// A complete result with a payload.
+  /// A complete result with a payload, [findings] or both.
   TaskResult.ok({
     required Correlation correlation,
-    required TaskPayload payload,
+    TaskPayload? payload,
+    List<Finding> findings = const [],
     List<EvidenceReference> evidence = const [],
     List<String> gaps = const [],
     required DateTime producedAt,
@@ -22,6 +24,7 @@ final class TaskResult {
          correlation: correlation,
          status: TaskStatus.ok,
          payload: payload,
+         findings: findings,
          evidence: evidence,
          gaps: gaps,
          producedAt: producedAt,
@@ -31,7 +34,8 @@ final class TaskResult {
   /// A usable payload that leaves the listed [gaps].
   TaskResult.partial({
     required Correlation correlation,
-    required TaskPayload payload,
+    TaskPayload? payload,
+    List<Finding> findings = const [],
     List<EvidenceReference> evidence = const [],
     required List<String> gaps,
     required DateTime producedAt,
@@ -40,6 +44,7 @@ final class TaskResult {
          correlation: correlation,
          status: TaskStatus.partial,
          payload: payload,
+         findings: findings,
          evidence: evidence,
          gaps: gaps,
          producedAt: producedAt,
@@ -86,13 +91,16 @@ final class TaskResult {
     required this.correlation,
     required this.status,
     this.payload,
+    List<Finding> findings = const [],
     required List<EvidenceReference> evidence,
     required List<String> gaps,
     this.error,
     required this.producedAt,
     required this.implementationVersion,
-  }) : evidence = List.unmodifiable(evidence),
+  }) : findings = List.unmodifiable(findings),
+       evidence = List.unmodifiable(evidence),
        gaps = List.unmodifiable(gaps) {
+    checkSize(this.findings.length, 'findings');
     checkSize(this.evidence.length, 'evidence');
     checkSize(this.gaps.length, 'gaps');
     for (final gap in this.gaps) {
@@ -100,18 +108,29 @@ final class TaskResult {
     }
     checkTimestamp(producedAt, 'producedAt');
     checkString(implementationVersion, 'implementationVersion');
-    final violation = _violation(status, payload, this.evidence, gaps, error);
+    final violation = _violation(
+      status,
+      payload,
+      this.findings,
+      this.evidence,
+      gaps,
+      error,
+    );
     if (violation != null) {
       throw ArgumentError('${violation.field}: ${violation.message}');
     }
   }
 
   /// Decodes a result found at [path].
+  ///
+  /// With [fromCloud], fields this app does not know are ignored, so that a
+  /// newer cloud does not break an installed app.
   static TaskResult fromJson(
     Object? json,
-    PayloadDecoders decoders, [
+    PayloadDecoders decoders, {
     String path = r'$',
-  ]) {
+    bool fromCloud = false,
+  }) {
     final r = JsonReader(json, path);
     final correlation = Correlation.fromJson(
       r.requireValue('correlation'),
@@ -134,7 +153,13 @@ final class TaskResult {
             typePath: r.pathOf('payloadType'),
             payloadPath: r.pathOf('payload'),
           );
-    final evidence = r.requireList('evidence', EvidenceReference.fromJson);
+    final findings = r.optionalValue('findings') == null
+        ? const <Finding>[]
+        : r.requireList('findings', Finding.fromJson);
+    final evidence = r.requireList(
+      'evidence',
+      (item, path) => EvidenceReference.fromJson(item, path, fromCloud),
+    );
     final gaps = r.requireList(
       'gaps',
       (item, path) => JsonReader.asString(item, path, pattern: gapPattern),
@@ -145,9 +170,16 @@ final class TaskResult {
         : TaskError.fromJson(errorJson, r.pathOf('error'));
     final producedAt = r.requireTimestamp('producedAt');
     final implementationVersion = r.requireString('implementationVersion');
-    r.done();
+    if (!fromCloud) r.done();
 
-    final violation = _violation(status, payload, evidence, gaps, error);
+    final violation = _violation(
+      status,
+      payload,
+      findings,
+      evidence,
+      gaps,
+      error,
+    );
     if (violation != null) {
       throw DecodeException(r.pathOf(violation.field), violation.message);
     }
@@ -155,6 +187,7 @@ final class TaskResult {
       correlation: correlation,
       status: status,
       payload: payload,
+      findings: findings,
       evidence: evidence,
       gaps: gaps,
       error: error,
@@ -166,13 +199,14 @@ final class TaskResult {
   static RuleViolation? _violation(
     TaskStatus status,
     TaskPayload? payload,
+    List<Finding> findings,
     List<EvidenceReference> evidence,
     List<String> gaps,
     TaskError? error,
   ) {
     final succeeded = status == TaskStatus.ok || status == TaskStatus.partial;
     if (succeeded) {
-      if (payload == null) {
+      if (payload == null && findings.isEmpty) {
         return (field: 'payload', message: 'required for this status');
       }
       if (error != null) {
@@ -184,6 +218,9 @@ final class TaskResult {
     } else {
       if (payload != null) {
         return (field: 'payload', message: 'not allowed for this status');
+      }
+      if (findings.isNotEmpty) {
+        return (field: 'findings', message: 'not allowed for this status');
       }
       if (error == null) {
         return (field: 'error', message: 'required for this status');
@@ -207,7 +244,7 @@ final class TaskResult {
         }
       }
     }
-    return null;
+    return findingsViolation(findings, ids);
   }
 
   /// The request this answers.
@@ -216,8 +253,12 @@ final class TaskResult {
   /// How the attempt ended.
   final TaskStatus status;
 
-  /// Present only for ok and partial.
+  /// Present only for ok and partial, and not always then: a cloud result may
+  /// hold [findings] alone.
   final TaskPayload? payload;
+
+  /// Everything a cloud worker found. Local workers leave it empty.
+  final List<Finding> findings;
 
   /// Sources the claims cite.
   final List<EvidenceReference> evidence;
@@ -240,6 +281,8 @@ final class TaskResult {
     'status': status.wireName,
     'payloadType': ?payload?.payloadType,
     'payload': ?payload?.toJson(),
+    if (findings.isNotEmpty)
+      'findings': [for (final finding in findings) finding.toJson()],
     'evidence': [for (final reference in evidence) reference.toJson()],
     'gaps': gaps,
     'error': ?error?.toJson(),

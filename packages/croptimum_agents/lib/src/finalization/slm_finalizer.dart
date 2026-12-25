@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 
-import '../safety/verbatim_payload.dart';
+import '../safety/dose_lines.dart';
 import 'lost_content.dart';
 
 /// The instructions of both stages. Each must fit the adapter that
@@ -47,6 +47,10 @@ class SlmFinalizer implements WorkflowFinalizer {
   /// Room for the longest checked answer: two findings with their warnings and
   /// sources. A lower limit cuts the wording short, so it could never be kept.
   static const maxSynthesisTokens = 512;
+
+  /// The longest checked text the model rewords, in characters. A longer one is
+  /// delivered as it is.
+  static const maxRewordedLength = 1200;
   static const _judgeGrammar = 'root ::= "PASS" | "ABSTAIN"';
   static const _failure = 'The answer could not be verified safely.';
 
@@ -67,13 +71,11 @@ class SlmFinalizer implements WorkflowFinalizer {
     );
     if (gate.decision != JudgeDecision.pass) return gate;
     // The checks on a rewording do not notice two amounts that swapped places.
-    final fixed = snapshot.acceptedResults.values.any(
-      (result) => switch (result.payload?.value) {
-        final VerbatimPayload payload => payload.verbatimLines.isNotEmpty,
-        _ => false,
-      },
-    );
-    if (fixed) return gate;
+    // A long text does not fit in the reply, and rewording it adds little.
+    if (doseLinesOf(snapshot).isNotEmpty ||
+        gate.finalText!.length > maxRewordedLength) {
+      return gate;
+    }
 
     final signal = SlmCancellation();
     unawaited(cancellation.then((_) => signal.cancel()));

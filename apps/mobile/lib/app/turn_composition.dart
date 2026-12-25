@@ -64,6 +64,9 @@ Future<int> abandonUnfinishedTurns(DurableWorkflowStateStore store) async {
 ///
 /// [turn] and [deadline] belong to the turn. The deadline is also the
 /// placement budget's, so a task is not placed that cannot finish in time.
+///
+/// With [answeredQuestion] and [inference], the model answers that question
+/// above the checked facts instead of rewording them.
 WorkflowExecutor buildWorkflowExecutor({
   required List<AgentRegistration> registrations,
   required WorkflowStateStore store,
@@ -78,6 +81,7 @@ WorkflowExecutor buildWorkflowExecutor({
   Duration retryDelay = const Duration(seconds: 1),
   SlmInference? inference,
   FinalizerPrompts finalizerPrompts = const FinalizerPrompts(),
+  String? answeredQuestion,
   void Function(OperationId, Object, StackTrace)? onRunnerError,
 }) {
   final now = clock ?? DateTime.now;
@@ -114,7 +118,13 @@ WorkflowExecutor buildWorkflowExecutor({
       onRunnerError: onRunnerError,
     ),
     identityGenerator: identities ?? RandomIdentityGenerator(),
-    finalizer: _finalizer(registrations, now, inference, finalizerPrompts),
+    finalizer: _finalizer(
+      registrations,
+      now,
+      inference,
+      finalizerPrompts,
+      answeredQuestion,
+    ),
     retryDelay: retryDelay,
   );
 }
@@ -124,18 +134,20 @@ WorkflowFinalizer _finalizer(
   DateTime Function() now,
   SlmInference? inference,
   FinalizerPrompts prompts,
+  String? answeredQuestion,
 ) {
   final gate = DeterministicFinalizer(
     synthesizer: TemplateSynthesizer(renderers: renderersFrom(registrations)),
     judgeConfig: JudgeConfig(payloadViews: payloadViewsFrom(registrations)),
     clock: now,
   );
-  return inference == null
-      ? gate
-      : SlmFinalizer(
+  if (inference == null) return gate;
+  return answeredQuestion == null
+      ? SlmFinalizer(inference: inference, evidenceGate: gate, prompts: prompts)
+      : AnsweringFinalizer(
+          question: answeredQuestion,
           inference: inference,
           evidenceGate: gate,
-          prompts: prompts,
         );
 }
 

@@ -42,4 +42,8 @@ English, Sinhala and Tamil, chosen from the locale tag (`si-LK` gives `si`). A l
 
 ## Limits
 
-At most 1,200 characters and 12 claims for each task in the plan, so a second question does not push out the first. Optional lines (the area-forecast note and sensor lines) are dropped first, last first. If a draft is still too long, the Judge refuses it.
+At most 2,600 characters and 20 claims for each task in the plan, so a second question does not push out the first. Optional lines (the area-forecast note and sensor lines) are dropped first, last first. If a draft is still too long, the Judge refuses it.
+
+## Cloud findings
+
+A cloud result with `findings` is written by `FindingsRenderer`, whatever its payload is. `selectFindings` chooses what fits, and the Judge calls the same function for its dose rule. See [ADR 0021](../../../../../docs/decisions/0021-cloud-findings-and-model-facts.md).

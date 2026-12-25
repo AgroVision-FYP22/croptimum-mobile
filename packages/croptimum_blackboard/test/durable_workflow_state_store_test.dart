@@ -67,6 +67,38 @@ void main() {
     expect(restored.sha256, isNull);
   });
 
+  test('keeps cloud findings, and reads turns stored before they existed', () {
+    final original = weatherResult(plan(1), reads: [turnVersions()['date']!]);
+    TaskOutcome with_(List<Finding> findings, {TypedValue? payload}) =>
+        TaskOutcome(
+          correlation: original.correlation,
+          status: original.status,
+          payload: payload,
+          findings: findings,
+          evidence: original.evidence,
+          outputDigest: original.outputDigest,
+          producedAt: original.producedAt,
+          implementationVersion: original.implementationVersion,
+        );
+    final finding = Finding(
+      id: 'F1',
+      kind: 'forecast',
+      subject: 'Weather',
+      text: 'Rain 12.3 mm.',
+      condition: 'If the wind holds',
+      values: [FindingValue(name: 'rain', value: '12.3 mm')],
+      evidenceIds: [original.evidence.first.id],
+    );
+
+    final restored = codec.readResult(codec.result(with_([finding])));
+    expect(restored.payload, isNull);
+    expect(restored.findings.single.toJson(), finding.toJson());
+
+    final before = codec.result(with_([], payload: original.payload));
+    expect(before, isNot(contains('findings')));
+    expect(codec.readResult(before).findings, isEmpty);
+  });
+
   group('while running', () {
     test('behaves exactly like the plain in-memory store', () async {
       final plain = await runTurn(InMemoryWorkflowStateStore(), codec);

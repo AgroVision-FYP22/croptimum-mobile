@@ -121,14 +121,19 @@ const _finalizerAdapters = bool.fromEnvironment(
   defaultValue: true,
 );
 
+/// Lets the model answer the farmer's question above the checked facts, with
+/// `--dart-define=CROPTIMUM_ANSWERING=true` (ADR 0020). The present adapters
+/// only learned to reword, so this leaves both of them out.
+const _answersQuestion = bool.fromEnvironment('CROPTIMUM_ANSWERING');
+
 /// The pinned adapters this build uses. A role is left out when its adapter is
 /// off or supplied by hand.
 const pinnedAdapters = <SlmRole, PinnedFile>{
   if (_wholePlanPlanner && customPlannerAdapter == '')
     SlmRole.planner: plannerAdapter,
-  if (_finalizerAdapters && customSynthesizerAdapter == '')
+  if (_finalizerAdapters && !_answersQuestion && customSynthesizerAdapter == '')
     SlmRole.synthesizer: synthesizerAdapter,
-  if (_finalizerAdapters && customJudgeAdapter == '')
+  if (_finalizerAdapters && !_answersQuestion && customJudgeAdapter == '')
     SlmRole.judge: judgeAdapter,
 };
 
@@ -206,9 +211,10 @@ Future<AssistantTurnService> createAssistantService({
               pinnedAdapters[SlmRole.planner]?.sha256 ?? customPlannerAdapter,
           synthesizerSha256:
               pinnedAdapters[SlmRole.synthesizer]?.sha256 ??
-              customSynthesizerAdapter,
+              (_answersQuestion ? '' : customSynthesizerAdapter),
           judgeSha256:
-              pinnedAdapters[SlmRole.judge]?.sha256 ?? customJudgeAdapter,
+              pinnedAdapters[SlmRole.judge]?.sha256 ??
+              (_answersQuestion ? '' : customJudgeAdapter),
         );
   final hasPlannerAdapter = adapters.containsKey(SlmRole.planner);
   final backend = AndroidSlmBackend(adapters: adapters);
@@ -246,6 +252,7 @@ Future<AssistantTurnService> createAssistantService({
       adapters.keys.toSet(),
       pinned: pinnedAdapters.keys.toSet(),
     ),
+    answersQuestion: _answersQuestion,
     namesDisease: switch (disease.services) {
       null => null,
       final services => (question, crop) => namesDisease(

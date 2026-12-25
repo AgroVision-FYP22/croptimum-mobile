@@ -1,4 +1,5 @@
 import '../disease/disease_messages.dart';
+import '../findings/findings_messages.dart';
 import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
@@ -49,5 +50,6 @@ const englishCatalog = MessageCatalog(
     'abstain.needs_input': 'More information is needed to answer this.',
     ...soilMessagesEn,
     ...diseaseMessagesEn,
+    ...findingsMessagesEn,
   },
 );

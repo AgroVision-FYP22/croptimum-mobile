@@ -18,6 +18,7 @@ export 'src/domain/disease/guidance_section.dart';
 export 'src/domain/disease/lookup_aspect.dart';
 export 'src/evidence/claim.dart';
 export 'src/evidence/evidence_reference.dart';
+export 'src/evidence/finding.dart' hide findingsViolation;
 export 'src/execution/cancellation.dart';
 export 'src/execution/clock.dart';
 export 'src/execution/deadline.dart';

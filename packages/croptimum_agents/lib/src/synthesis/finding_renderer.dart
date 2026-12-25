@@ -28,11 +28,18 @@ class Fragment {
 }
 
 class RenderContext {
-  const RenderContext({required this.now, required this.policy});
+  const RenderContext({
+    required this.now,
+    required this.policy,
+    this.holdDoses = false,
+  });
 
   /// The time the answer is written, for freshness.
   final DateTime now;
   final FreshnessPolicy policy;
+
+  /// Whether the amounts of a cloud result wait until its cause is settled.
+  final bool holdDoses;
 }
 
 /// Turns one kind of task result into fragments.

@@ -1,5 +1,6 @@
 import '../agents/operation_spec.dart';
 import '../evidence/evidence_reference.dart';
+import '../evidence/finding.dart';
 import '../execution/resolved_turn.dart';
 
 enum TaskState {
@@ -182,6 +183,7 @@ class TaskOutcome {
     required this.correlation,
     required this.status,
     this.payload,
+    List<Finding> findings = const [],
     List<ConsumedInputVersion> reads = const [],
     List<EvidenceReference> evidence = const [],
     List<String> gaps = const [],
@@ -189,10 +191,11 @@ class TaskOutcome {
     this.outputDigest,
     required this.producedAt,
     required this.implementationVersion,
-  }) : reads = List.unmodifiable(reads),
+  }) : findings = List.unmodifiable(findings),
+       reads = List.unmodifiable(reads),
        evidence = List.unmodifiable(evidence),
        gaps = List.unmodifiable(gaps) {
-    final hasPayload = payload != null;
+    final hasPayload = payload != null || findings.isNotEmpty;
     final valid = switch (status) {
       TaskResultStatus.succeeded =>
         hasPayload &&
@@ -210,11 +213,23 @@ class TaskOutcome {
         !hasPayload && failure != null && outputDigest == null,
     };
     if (!valid) throw ArgumentError('Task result fields do not match status.');
+    final violation = findingsViolation(this.findings, {
+      for (final reference in this.evidence) reference.id,
+    });
+    if (violation != null) {
+      throw ArgumentError('${violation.field}: ${violation.message}');
+    }
   }
 
   final TaskCorrelation correlation;
   final TaskResultStatus status;
   final TypedValue? payload;
+
+  /// Everything a cloud worker found, or none for a local worker. When there
+  /// are any, they are shown instead of [payload], which may then be missing.
+  ///
+  /// [outputDigest] must cover them, so that a changed one is noticed.
+  final List<Finding> findings;
   final List<ConsumedInputVersion> reads;
   final List<EvidenceReference> evidence;
   final List<String> gaps;

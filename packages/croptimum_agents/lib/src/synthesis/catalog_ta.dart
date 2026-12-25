@@ -1,4 +1,5 @@
 import '../disease/disease_messages.dart';
+import '../findings/findings_messages.dart';
 import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
@@ -51,5 +52,6 @@ const tamilCatalog = MessageCatalog(
     'abstain.needs_input': 'இதற்குப் பதிலளிக்கக் கூடுதல் தகவல் தேவை.',
     ...soilMessagesEn,
     ...diseaseMessagesEn,
+    ...findingsMessagesEn,
   },
 );

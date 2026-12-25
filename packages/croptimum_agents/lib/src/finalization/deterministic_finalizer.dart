@@ -55,10 +55,7 @@ class DeterministicFinalizer implements WorkflowFinalizer {
     final verdict = attempt.verdict;
     switch (verdict.decision) {
       case JudgeDecision.pass:
-        return FinalizationProposal(
-          decision: JudgeDecision.pass,
-          finalText: attempt.draft.text,
-        );
+        return CheckedFacts(attempt.draft);
       case JudgeDecision.revise:
         final tasks = verdict.tasksToRevise;
         return tasks.isEmpty
@@ -119,4 +116,27 @@ class DeterministicFinalizer implements WorkflowFinalizer {
 
   FinalizationProposal _abstain(String reason) =>
       FinalizationProposal(decision: JudgeDecision.abstain, safeReason: reason);
+}
+
+/// An answer that passed every check, still split by the task each part is from,
+/// so that a later step can give each worker a fair share.
+class CheckedFacts extends FinalizationProposal {
+  CheckedFacts(Draft draft)
+    : byTask = _split(draft),
+      super(decision: JudgeDecision.pass, finalText: draft.text);
+
+  /// The parts of [finalText], in order. Joined by line breaks they are equal
+  /// to it.
+  final List<String> byTask;
+
+  static List<String> _split(Draft draft) {
+    final parts = <List<String>>[];
+    String? task;
+    for (final claim in draft.claims) {
+      if (parts.isEmpty || claim.taskIds.first != task) parts.add([]);
+      task = claim.taskIds.first;
+      parts.last.add(draft.textOf(claim));
+    }
+    return List.unmodifiable([for (final part in parts) part.join('\n')]);
+  }
 }

@@ -18,8 +18,10 @@ import 'excerpt.dart';
 /// now.
 const diseaseModelValidity = Duration(hours: 24);
 
-/// The longest passage a disease answer quotes, in characters.
-const diseaseMaxPassageLength = 280;
+/// The longest passage a disease answer quotes, in characters. No passage of the
+/// guide is this long (the longest has 697), so none is cut; it only stops a
+/// faulty pack from filling the answer.
+const diseaseMaxPassageLength = 1000;
 
 const diseaseImplementationVersion = 'disease-2';
 

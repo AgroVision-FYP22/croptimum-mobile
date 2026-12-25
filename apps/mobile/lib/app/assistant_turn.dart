@@ -154,6 +154,7 @@ class AssistantTurnService {
     this.trainedPrompt,
     this.wholePlanPrompt,
     this.finalizerPrompts = const FinalizerPrompts(),
+    this.answersQuestion = false,
     this.namesDisease,
   }) : assert(
          trainedPrompt == null || wholePlanPrompt == null,
@@ -186,6 +187,11 @@ class AssistantTurnService {
 
   /// Must fit the adapters that [inference] applies to those two roles.
   final FinalizerPrompts finalizerPrompts;
+
+  /// Whether the model answers the question above the checked facts, instead of
+  /// rewording them. [finalizerPrompts] is not used then, and [inference] must
+  /// not apply the adapters that were trained for rewording.
+  final bool answersQuestion;
 
   /// When given, a named disease is looked up when there is no photo to check.
   final DiseaseNameCheck? namesDisease;
@@ -591,6 +597,7 @@ class AssistantTurnService {
       retryDelay: retryDelay,
       inference: inference,
       finalizerPrompts: finalizerPrompts,
+      answeredQuestion: answersQuestion ? request.question : null,
       onRunnerError: onRunnerError,
     );
     _executor = executor;

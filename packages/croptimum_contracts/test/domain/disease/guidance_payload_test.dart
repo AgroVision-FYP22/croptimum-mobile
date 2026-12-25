@@ -54,8 +54,8 @@ void main() {
     rejects(golden()..['passageIds'] = [''], r'$.passageIds[0]');
   });
 
-  test('rejects more than three passages or findings', () {
-    final ids = ['p1', 'p2', 'p3', 'p4'];
+  test('rejects more than six passages or findings', () {
+    final ids = [for (var i = 1; i <= 7; i++) 'p$i'];
     final claims = [for (final id in ids) claimNamed(id)];
     expect(() => payload(passageIds: ids), throwsArgumentError);
     expect(() => payload(findings: claims), throwsArgumentError);

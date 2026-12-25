@@ -320,6 +320,9 @@ class WorkflowCodec {
     'correlation': correlation(r.correlation),
     'status': r.status.name,
     'payload': r.payload == null ? null : values.encode(r.payload!),
+    // Written only when there are some, so older stored turns look the same.
+    if (r.findings.isNotEmpty)
+      'findings': [for (final f in r.findings) f.toJson()],
     'reads': [for (final v in r.reads) _version(v)],
     'evidence': [for (final e in r.evidence) _evidence(e)],
     'gaps': r.gaps,
@@ -333,6 +336,10 @@ class WorkflowCodec {
     correlation: readCorrelation(_obj(j['correlation'])),
     status: TaskResultStatus.values.byName(j['status'] as String),
     payload: j['payload'] == null ? null : values.decode(_obj(j['payload'])),
+    findings: [
+      for (final f in j['findings'] as List? ?? const [])
+        Finding.fromJson(_obj(f)),
+    ],
     reads: [for (final v in j['reads'] as List) _readVersion(_obj(v))],
     evidence: [for (final e in j['evidence'] as List) _readEvidence(_obj(e))],
     gaps: (j['gaps'] as List).cast<String>(),

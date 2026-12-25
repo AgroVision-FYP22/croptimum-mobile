@@ -8,7 +8,7 @@ The local SLM contract, under `lib/src/inference/`, defines the role, scoped pro
 
 The contracts form two layers that meet at the Executor's `TaskRunner` port:
 
-- **Worker wire layer** (from the placement and disease work, ADR 0003): `Correlation`, `TaskRequest`, `TaskResult`, `TaskInput`, `TaskPayload`, `TaskError`, `EvidenceReference`, `ExecutionSite`, `ModePreference`, `AgentWorker`. Strict JSON codecs. This is the boundary workers and the cloud bridge use.
+- **Worker wire layer** (from the placement and disease work, ADR 0003): `Correlation`, `TaskRequest`, `TaskResult`, `TaskInput`, `TaskPayload`, `TaskError`, `EvidenceReference`, `ExecutionSite`, `ModePreference`, `AgentWorker`. Strict JSON codecs; only a reply read with `fromCloud` ignores unknown fields. This is the boundary workers and the cloud bridge use.
 - **Workflow layer** (Executor, Dependency Engine, Blackboard): `TaskInvocation`, `TaskOutcome`, `TaskCorrelation`, `ConsumedInputVersion`, `TaskState`, `WorkflowSnapshot`, `TaskRecordSnapshot`, `PlanValidationIssue`, `TaskPlacementDecision` and the planning and mode-resolution messages. Plain in-process values; versions and digests are owned by the Executor.
 
 Where both layers needed the same name, the wire layer keeps it and the workflow type has a distinct name (ADR 0004). `ExecutionSite`, `ModePreference` and `EvidenceReference` are shared, single definitions.
@@ -29,7 +29,7 @@ The monitor's `ResourceSnapshot` is distinct from `PlacementSnapshot` (the Mode 
 | `domain/` | `Crop` |
 | `domain/disease/` | `DiseasePayload`, `GuidancePayload`, `Candidate`, `DiseaseGate`, `NeedsInput`, `GuidanceSection`, `LookupAspect`, `diseasePayloadDecoders` |
 | `tasks/` | Pest Agent types in `pest.dart` (`PestResult`, `PestCandidate`, `PestEvidence` and others), `Correlation`, `TaskInput` (`TextInput`, `ArtifactInput`, `PayloadInput`), `ArtifactRef`, `TaskRequest`, `TaskResult`, `TaskStatus`, `TaskError`, `TaskErrorCode`, `TaskPayload`, `PayloadDecoders` |
-| `evidence/` | `EvidenceReference`, `EvidenceKind`, `Freshness`, `Claim`, `HasClaims` |
+| `evidence/` | `Finding` and `FindingValue` (what a cloud worker found, ADR 0021), `EvidenceReference`, `EvidenceKind`, `Freshness`, `Claim`, `HasClaims` |
 | `agents/` | `AgentWorker`, `AgentCapabilities`, `ExecutionLane`, `Availability`, `ValidationResult`, `ValidationIssue`, `ExecutionContext` |
 | `ports/` | `LeafImageAnalyzer`, `DiseaseKnowledge` and their value types, `PortException`, `PortErrorCode` |
 | `workflow/` (workflow layer) | `WorkflowSnapshot`, `TaskRecordSnapshot`, state-store requests and responses, `WorkflowEvent`, `JudgeDecision` |

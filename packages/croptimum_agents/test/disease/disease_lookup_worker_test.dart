@@ -114,18 +114,18 @@ void main() {
       expect(knowledge.resolvedCrop, Crop.tomato);
     });
 
-    test('asks for at most three passages', () async {
+    test('asks for at most one passage for each section', () async {
       await run();
-      expect(knowledge.requestedLimit, 3);
+      expect(knowledge.requestedLimit, 6);
     });
 
-    test('keeps only three passages when the pack has more', () async {
+    test('keeps only six passages when the pack has more', () async {
       knowledge.rows = [
-        for (var i = 1; i <= 5; i++)
+        for (var i = 1; i <= 8; i++)
           passage('p$i', section: GuidanceSection.symptoms),
       ];
       final payload = guidance(await run());
-      expect(payload.passageIds, ['p1', 'p2', 'p3']);
+      expect(payload.passageIds, ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
     });
 
     test('cuts a long passage to the claim limit', () async {
@@ -348,7 +348,7 @@ void main() {
     });
 
     test('more passages than the limit', () async {
-      await expectBadResult([for (var i = 1; i <= 4; i++) passage('p$i')]);
+      await expectBadResult([for (var i = 1; i <= 7; i++) passage('p$i')]);
     });
 
     test('a blank passage', () async {

@@ -1,5 +1,6 @@
+import '../../findings/select_findings.dart';
+import '../../safety/dose_lines.dart';
 import '../../safety/restricted_pesticides.dart';
-import '../../safety/verbatim_payload.dart';
 import '../issue.dart';
 import '../judge_input.dart';
 
@@ -18,9 +19,11 @@ class ExactDoseRule implements JudgeRule {
   List<Issue> check(JudgeInput input, {required List<Issue> issuesSoFar}) {
     final lines = [
       for (final record in input.snapshot.tasks)
-        if (input.accepted(record.taskId)?.payload?.value
-            case final VerbatimPayload payload)
-          ...payload.verbatimLines,
+        if (input.accepted(record.taskId) case final result?)
+          ...doseLinesOfResult(
+            result,
+            holdDoses: holdsDoses(input.snapshot, record.taskId),
+          ),
     ];
     if (lines.isEmpty) return const [];
     final text = input.draft.text;

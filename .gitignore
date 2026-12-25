@@ -51,3 +51,5 @@ __pycache__/
 /apps/mobile/android/app/pest_bundle/
 # Synthesizer evaluation examples quote passages from the soil and pest packs.
 /evaluation/slm/synthesizer_eval/cases/
+# Test questions and judged answers of the direct answer evaluation stay on the developer's machine.
+/evaluation/slm/answer_eval/*.jsonl

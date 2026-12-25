@@ -1,0 +1,378 @@
+[
+ {
+  "question": "Can I leave my chillies in the open tomorrow?",
+  "tasks": [
+   [
+    "Forecast rain for 2027-12-01: 11.3 mm.",
+    "Expected temperature: 20.5 to 28.7 °C.",
+    "This is a forecast for the wider area, not for this exact field."
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Forecast rain for 2027-12-01: 11.3 mm.",
+   "Expected temperature: 20.5 to 28.7 °C."
+  ]
+ },
+ {
+  "question": "When does the Yala season start?",
+  "tasks": [
+   [
+    "Forecast rain for 2027-03-02: 1.5 mm.",
+    "Expected temperature: 22.5 to 30 °C.",
+    "This is a forecast for the wider area, not for this exact field."
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Forecast rain for 2027-03-02: 1.5 mm.",
+   "Expected temperature: 22.5 to 30 °C."
+  ]
+ },
+ {
+  "question": "should i treat my papaya for papaya wilt on saturday?",
+  "tasks": [
+   [
+    "Guidance for Tomato leaf mould:",
+    "Symptoms: The leaves show dry brown tips. Black sunken lesions on the stem"
+   ],
+   [
+    "Forecast for Thu 2027-09-09: rain 0 mm, chance of rain 0%, lowest temperature 14.1 °C, highest temperature 22.9 °C, strongest wind 14 km/h.",
+    "This is a forecast for the wider area, not for this exact field."
+   ],
+   [
+    "Guidance for Papaya wilt:",
+    "Symptoms: The fruits show a black rot at the tip. The stem shows black sunken lesions. Yellowing from the bottom upwards."
+   ]
+  ],
+  "max": 229,
+  "picked": [
+   "Guidance for Tomato leaf mould:",
+   "Symptoms: The leaves show dry brown tips.…",
+   "This is a forecast for the wider area, not for this exact field.",
+   "Guidance for Papaya wilt:",
+   "Symptoms: The stem shows black sunken lesions.…"
+  ]
+ },
+ {
+  "question": "Can I use Trichoderma for bitter gourd damping-off?",
+  "tasks": [
+   [
+    "Guidance for Bitter gourd damping-off:",
+    "Farm practices: Sterilise the nursery bed before sowing; Remove the lower leaves touching the ground",
+    "Prevention: Grow wind barriers; Deep ploughing before planting; Apply recommended amount of organic fertilizers; Apply Trichoderma spp. and Pseudomonas fluorescens. Do not sow the nursery bed too thickly. Prevent wounds at harvest; Destroy host weeds."
+   ],
+   [
+    "Guidance for Okra stunt virus:",
+    "Symptoms: White powder on the underside on the leaves. Pale rings on the skin on the fruits. Several marks can cover a large part of the surface. In a severe case, whole branches die back. The inner tissue turns brown when it is cut open. Badly affected plants look burnt from a distance. Flowers may open unevenly. The marks are first seen on the lower part of the plant.",
+    "Cause: Vector: whiteflies",
+    "Resistant varieties: Varieties such as Pubudu are resistant."
+   ]
+  ],
+  "max": 264,
+  "picked": [
+   "Guidance for Bitter gourd damping-off:",
+   "Prevention: Grow wind barriers; Deep ploughing before planting; Apply Trichoderma spp.…",
+   "Guidance for Okra stunt virus:",
+   "Symptoms: White powder on the underside on the leaves.…",
+   "Cause: Vector: whiteflies"
+  ]
+ },
+ {
+  "question": "Will controlling thrips help against paddy yellow vein virus?",
+  "tasks": [
+   [
+    "Guidance for Paddy yellow vein virus:",
+    "Symptoms: Soft wet rot near the base on the stem; The marks grow and join each other. The surface of the marks may crack. Affected parts dry up and stay attached to the plant. At first only a few plants show it. The marks feel rough to the touch.",
+    "Cause: The virus is transmitted by thrips.",
+    "When it spreads: More severe in dry, hot weather.",
+    "Farm practices: Established wind barriers (ex. Maize). Plant on raised beds",
+    "Prevention: Use disease free tubers"
+   ]
+  ],
+  "max": 146,
+  "picked": [
+   "Guidance for Paddy yellow vein virus:",
+   "Symptoms: Soft wet rot near the base on the stem;…",
+   "Cause: The virus is transmitted by thrips."
+  ]
+ },
+ {
+  "question": "Did potato tip burn come from my neighbour's field?",
+  "tasks": [
+   [
+    "Guidance for Potato tip burn:",
+    "Symptoms: The leaves show tiny holes with brown margins. The stem shows cracks that ooze gum. Sudden wilting in the hot part of the day.",
+    "Cause: Sclerotium betae"
+   ]
+  ],
+  "max": 171,
+  "picked": [
+   "Guidance for Potato tip burn:",
+   "Symptoms: The leaves show tiny holes with brown margins. The stem shows cracks that ooze gum.…",
+   "Cause: Sclerotium betae"
+  ]
+ },
+ {
+  "question": "What does capsicum rust do to the fruits?",
+  "tasks": [
+   [
+    "Guidance for Capsicum rust:",
+    "Symptoms: A grey furry growth on the fruits.",
+    "Farm practices: Apply straw mulch around plants; Use certified disease free seed tubers; Good weed control."
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Guidance for Capsicum rust:",
+   "Symptoms: A grey furry growth on the fruits.",
+   "Farm practices: Good weed control.…"
+  ]
+ },
+ {
+  "question": "Can I skip watering on 2027-01-03?",
+  "tasks": [
+   [
+    "Forecast for Sun 2027-01-03: rain 0 mm, chance of rain 10%, lowest temperature 21.1 °C, highest temperature 25.2 °C, strongest wind 19 km/h.",
+    "This is a forecast for the wider area, not for this exact field."
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "This is a forecast for the wider area, not for this exact field."
+  ]
+ },
+ {
+  "question": "Does stem canker live in the soil?",
+  "tasks": [
+   [
+    "Guidance for Mango stem canker:",
+    "Symptoms: The stem shows soft wet rot near the base. Flower drop.",
+    "Cause: Botrytis campestris"
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Guidance for Mango stem canker:",
+   "Symptoms: The stem shows soft wet rot near the base.…",
+   "Cause: Botrytis campestris"
+  ]
+ },
+ {
+  "question": "Is a flat bed fine for radish if I had radish brown spot?",
+  "tasks": [
+   [
+    "Guidance for Radish brown spot:",
+    "Symptoms: The leaves show orange pustules. Round sunken spots on the fruits.",
+    "When it spreads: Spreads fast in cool, wet weather.",
+    "Farm practices: Plough the land deeply and expose it to the sun."
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Guidance for Radish brown spot:",
+   "Symptoms: The leaves show orange pustules. Round sunken spots on the fruits."
+  ]
+ },
+ {
+  "question": "How long do the eggs of the flea beetle take to hatch?",
+  "tasks": [
+   [
+    "Guidance for Flea beetle:",
+    "Adults and nymphs suck sap from the leaves, which turn yellow. The eggs hatch in about 12 days. Use light traps to catch the adults. It attacks maize, pumpkin and potato."
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Guidance for Flea beetle:"
+  ]
+ },
+ {
+  "question": "why do i get white mould",
+  "tasks": [
+   [
+    "Guidance for Mango white mould:",
+    "Symptoms: The leaves show yellow veins. The roots show brown rotten tips. Several marks can cover a large part of the surface. Flowers may open unevenly. In a severe case, whole branches die back. The inner tissue turns brown when it is cut open.",
+    "Cause: Septoria graminis",
+    "When it spreads: More severe in dry, hot weather.",
+    "Farm practices: Use the recommended amount of compost; Apply straw mulch around plants; Destroy host weeds. Healthy seeds should be used for cultivation. Water should not be supplied from infected fields to healthy fields; Apply Trichoderma spp. and Pseudomonas fluorescens. Select a well-drained place for the nursery.",
+    "Resistant varieties: Varieties such as Ruwan are resistant."
+   ],
+   [
+    "Guidance for Beetroot bacterial spot:",
+    "Symptoms: The fruits show pale rings on the skin. A black coating on the roots. Early leaf fall. Badly affected plants look burnt from a distance. In a severe case, whole branches die back. Healthy looking plants can stand beside sick ones. New shoots stay small and pale. Several marks can cover a large part of the surface. Flowers may open unevenly. The edge between sick and healthy tissue is clear. Young plants show the signs more clearly than old ones. The marks are first seen on the lower part of the plant.",
+    "Cause: Septoria capsici",
+    "When it spreads: Favourable conditions are warm temperatures and high humidity.",
+    "Farm practices: Do not sow the nursery bed too thickly. Crop rotation; Heat sterilization; Plant maize as a barrier crop around the field. Use the recommended amount of compost; Plough the land deeply and expose it to the sun. Prevent wounds at harvest; Healthy seeds should be used for cultivation. Do not apply too much nitrogen; Use of varieties resistant to the disease; Treat the beds with Trichoderma spp."
+   ]
+  ],
+  "max": 1262,
+  "picked": [
+   "Guidance for Mango white mould:",
+   "Symptoms: The leaves show yellow veins. The roots show brown rotten tips. Several marks can cover a large part of the surface. Flowers may open unevenly. In a severe case, whole branches die back. The inner tissue turns brown when it is cut open.",
+   "Cause: Septoria graminis",
+   "When it spreads: More severe in dry, hot weather.",
+   "Farm practices: Use the recommended amount of compost; Apply straw mulch around plants; Destroy host weeds. Healthy seeds should be used for cultivation. Apply Trichoderma spp. and Pseudomonas fluorescens.…",
+   "Resistant varieties: Varieties such as Ruwan are resistant.",
+   "Guidance for Beetroot bacterial spot:",
+   "Symptoms: The fruits show pale rings on the skin. A black coating on the roots. Early leaf fall. Badly affected plants look burnt from a distance. In a severe case, whole branches die back. Healthy looking plants can stand beside sick ones. New shoots stay small and pale. Several marks can cover a large part of the surface. Flowers may open unevenly. The edge between sick and healthy tissue is clear.…",
+   "Cause: Septoria capsici",
+   "When it spreads: Favourable conditions are warm temperatures and high humidity.",
+   "Farm practices: Do not sow the nursery bed too thickly. Crop rotation;…"
+  ]
+ },
+ {
+  "question": "will better drainage help against brinajl bacterial wilt",
+  "tasks": [
+   [
+    "Guidance for Brinjal bacterial wilt:",
+    "Farm practices: Apply Trichoderma spp. and Pseudomonas fluorescens. Good field drainage should be provided.",
+    "Prevention: Sort out diseased produce before storage. Disease infected plant parts should be removed from the field."
+   ]
+  ],
+  "max": 234,
+  "picked": [
+   "Guidance for Brinjal bacterial wilt:",
+   "Farm practices: Apply Trichoderma spp. and Pseudomonas fluorescens. Good field drainage should be provided.",
+   "Prevention: Sort out diseased produce before storage.…"
+  ]
+ },
+ {
+  "question": "Is it OK to spray against leaf blotch tomorrow?",
+  "tasks": [
+   [
+    "Guidance for Groundnut leaf blotch:",
+    "Cause: Septoria capsici"
+   ],
+   [
+    "Forecast rain for 2027-11-04: 38.5 mm.",
+    "Expected temperature: 21.1 to 29 °C.",
+    "This is a forecast for the wider area, not for this exact field."
+   ]
+  ],
+  "max": 180,
+  "picked": [
+   "Guidance for Groundnut leaf blotch:",
+   "Cause: Septoria capsici",
+   "Forecast rain for 2027-11-04: 38.5 mm.",
+   "Expected temperature: 21.1 to 29 °C."
+  ]
+ },
+ {
+  "question": "Will planting on time help against streak virus?",
+  "tasks": [
+   [
+    "Guidance for Beetroot streak virus:",
+    "Symptoms: The roots show brown rotten tips. The leaves show dry brown tips.",
+    "When it spreads: Severe during long rainy periods.",
+    "Farm practices: Apply recommended amount of organic fertilizers; Plant at the recommended time",
+    "Prevention: Provide proper spacing between plants. Apply Trichoderma spp."
+   ],
+   [
+    "Guidance for Okra leaf blotch:",
+    "Symptoms: The fruits show pale rings on the skin. Flower drop.",
+    "Cause: Phytophthora oxysporum"
+   ]
+  ],
+  "max": 136,
+  "picked": [
+   "Guidance for Beetroot streak virus:",
+   "Guidance for Okra leaf blotch:",
+   "Cause: Phytophthora oxysporum"
+  ]
+ },
+ {
+  "question": "Is a sprinkler OK if I have onion soft rot",
+  "tasks": [
+   [
+    "Forecast rain for 2027-10-07: 0 mm.",
+    "Expected temperature: 22.3 to 28.2 °C.",
+    "This is a forecast for the wider area, not for this exact field."
+   ],
+   [
+    "Guidance for Onion soft rot:",
+    "When it spreads: Spreads fast in cool, wet weather.",
+    "Farm practices: Start cultivation at correct time; Established wind barriers (ex. Maize). Use resistant varieties; Avoid excess nitrogen fertilizer. Deep ploughing before planting…"
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Forecast rain for 2027-10-07: 0 mm.",
+   "Guidance for Onion soft rot:",
+   "Farm practices: Maize).…"
+  ]
+ },
+ {
+  "question": "What should I do about groundnut anthracnose and cucumber white mould",
+  "tasks": [
+   [
+    "Guidance for Groundnut anthracnose:",
+    "Cause: Septoria betae",
+    "Farm practices: Nurseries should be established in well-drained areas."
+   ],
+   [
+    "Guidance for Cucumber white mould:",
+    "Symptoms: A reddish colour inside on the roots.",
+    "When it spreads: Favourable conditions are warm temperatures and high humidity.",
+    "Farm practices: Disease infected plant parts should be removed from the field."
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Guidance for Groundnut anthracnose:",
+   "Cause: Septoria betae",
+   "Guidance for Cucumber white mould:"
+  ]
+ },
+ {
+  "question": "Can I spray for pink rot tomorrow",
+  "tasks": [
+   [
+    "Guidance for Groundnut pink rot:"
+   ],
+   [
+    "Forecast for Fri 2027-02-26: rain 57.5 mm, chance of rain 95%, lowest temperature 17.9 °C, highest temperature 20.9 °C, strongest wind 26 km/h.",
+    "This is a forecast for the wider area, not for this exact field."
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Guidance for Groundnut pink rot:",
+   "This is a forecast for the wider area, not for this exact field."
+  ]
+ },
+ {
+  "question": "Should I give more space between plants because of tomato stripe rot?",
+  "tasks": [
+   [
+    "Guidance for Tomato stripe rot:",
+    "Cause: Botrytis cinerea",
+    "When it spreads: Favoured by cloudy days with heavy dew.",
+    "Farm practices: The recommended spacing should be maintained. Plant maize as a barrier crop around the field."
+   ]
+  ],
+  "max": 120,
+  "picked": [
+   "Guidance for Tomato stripe rot:",
+   "Farm practices: Plant maize as a barrier crop around the field.…"
+  ]
+ },
+ {
+  "question": "which germ gives onion brown spot?",
+  "tasks": [
+   [
+    "Guidance for Onion brown spot:",
+    "Cause: Erwinia cinerea",
+    "When it spreads: Favoured by cloudy days with heavy dew.",
+    "Farm practices: Use raised beds in wet areas. Nurseries should be established in well-drained areas. Cultivating resistant varieties.…"
+   ]
+  ],
+  "max": 171,
+  "picked": [
+   "Guidance for Onion brown spot:",
+   "Cause: Erwinia cinerea",
+   "When it spreads: Favoured by cloudy days with heavy dew.",
+   "Farm practices: Use raised beds in wet areas.…"
+  ]
+ }
+]

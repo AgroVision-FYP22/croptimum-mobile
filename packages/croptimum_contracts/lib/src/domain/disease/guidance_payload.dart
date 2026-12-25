@@ -67,11 +67,11 @@ final class GuidancePayload implements TaskPayload, HasClaims {
   /// The [payloadType] of this class.
   static const String type = 'Guidance';
 
-  /// Most passages reported.
-  static const int maxPassages = 3;
+  /// Most passages reported: one for each section.
+  static const int maxPassages = 6;
 
   /// Most findings reported.
-  static const int maxFindings = 3;
+  static const int maxFindings = 6;
 
   /// The subject the guidance is about.
   final String subjectId;

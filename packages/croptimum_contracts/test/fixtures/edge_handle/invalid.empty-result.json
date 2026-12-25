@@ -1,0 +1,41 @@
+{
+  "description": "An answered task has findings or a payload.",
+  "message": "task-result",
+  "payload": {
+    "correlation": {
+      "v": 1,
+      "turnId": "turn-1",
+      "revision": 1,
+      "taskId": "t1",
+      "attempt": 1,
+      "requestId": "req-t1",
+      "op": "pest.lookup",
+      "site": "cloud",
+      "implId": "pest.lookup.cloud"
+    },
+    "status": "ok",
+    "evidence": [
+      {
+        "id": "E2",
+        "sourceId": "croptimum-cloud-pests",
+        "sourceVersion": "cloud-1",
+        "kind": "document",
+        "locator": "class/7",
+        "retrievedAt": "2026-12-25T06:30:00.000Z",
+        "freshness": "unknown"
+      },
+      {
+        "id": "DOA20",
+        "sourceId": "DOA Pesticide Recommendations",
+        "sourceVersion": "2019",
+        "kind": "document",
+        "locator": "p. 20",
+        "retrievedAt": "2026-12-25T06:30:00.000Z",
+        "freshness": "unknown"
+      }
+    ],
+    "gaps": [],
+    "producedAt": "2026-12-25T06:30:00.000Z",
+    "implementationVersion": "pest-cloud-1"
+  }
+}

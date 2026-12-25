@@ -1,4 +1,5 @@
 import '../disease/disease_messages.dart';
+import '../findings/findings_messages.dart';
 import '../soil/soil_messages.dart';
 import 'message_catalog.dart';
 
@@ -48,5 +49,6 @@ const sinhalaCatalog = MessageCatalog(
     'abstain.needs_input': 'මෙයට පිළිතුරු දීමට තවත් තොරතුරු අවශ්‍යයි.',
     ...soilMessagesEn,
     ...diseaseMessagesEn,
+    ...findingsMessagesEn,
   },
 );

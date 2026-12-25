@@ -5,6 +5,8 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'catalog_en.dart';
 import 'constants.dart';
 import 'draft.dart';
+import '../findings/findings_renderer.dart';
+import '../findings/select_findings.dart';
 import 'finding_renderer.dart';
 import 'message_catalog.dart';
 import 'weather_renderer.dart';
@@ -81,9 +83,17 @@ class TemplateSynthesizer {
               record.state == TaskState.partial);
       if (accepted) {
         final type = result.payload?.type;
-        final rendered =
-            _byType[type]?.render(result, context) ??
-            [_unsupported(record.taskId)];
+        final rendered = result.findings.isNotEmpty
+            ? const FindingsRenderer().render(
+                result,
+                RenderContext(
+                  now: context.now,
+                  policy: context.policy,
+                  holdDoses: holdsDoses(snapshot, record.taskId),
+                ),
+              )
+            : _byType[type]?.render(result, context) ??
+                  [_unsupported(record.taskId)];
         fragments.addAll(rendered);
         showsForecast |=
             type == forecastValueType &&

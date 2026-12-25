@@ -89,7 +89,13 @@ final class EvidenceReference {
   }
 
   /// Decodes a reference found at [path].
-  static EvidenceReference fromJson(Object? json, [String path = r'$']) {
+  ///
+  /// With [fromCloud], unknown fields are ignored.
+  static EvidenceReference fromJson(
+    Object? json, [
+    String path = r'$',
+    bool fromCloud = false,
+  ]) {
     final r = JsonReader(json, path);
     final value = EvidenceReference(
       id: r.requireString('id'),
@@ -103,7 +109,7 @@ final class EvidenceReference {
       extract: r.optionalString('extract', maxLength: maxExtractLength),
       freshness: r.requireEnum('freshness', Freshness.fromWire),
     );
-    r.done();
+    if (!fromCloud) r.done();
     return value;
   }
 

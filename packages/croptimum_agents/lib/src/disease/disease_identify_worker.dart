@@ -69,7 +69,7 @@ final class DiseaseIdentifyWorker implements AgentWorker {
   static const String packId = 'croptimum.disease';
 
   /// Most passages one identification returns.
-  static const int passageLimit = 3;
+  static const int passageLimit = GuidancePayload.maxPassages;
 
   /// The sections searched for an accepted disease, in order.
   static const List<GuidanceSection> guidanceSections = [

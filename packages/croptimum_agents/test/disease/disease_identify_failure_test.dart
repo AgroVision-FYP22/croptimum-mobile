@@ -229,7 +229,7 @@ void main() {
 
     test('more passages than the limit', () async {
       rig.knowledge.passagesOverride = [
-        for (var i = 1; i <= 4; i++) passage('p$i'),
+        for (var i = 1; i <= 7; i++) passage('p$i'),
       ];
       await expectBadResult();
     });

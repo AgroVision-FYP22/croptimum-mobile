@@ -1,0 +1,623 @@
+{
+  "correlation": {
+    "v": 1,
+    "turnId": "turn-1",
+    "revision": 1,
+    "taskId": "t2",
+    "attempt": 1,
+    "requestId": "req-t2",
+    "op": "soil.fertilizer",
+    "site": "cloud",
+    "implId": "soil.fertilizer.cloud"
+  },
+  "status": "partial",
+  "payloadType": "SoilFinding",
+  "payload": {
+    "kind": "fertilizer",
+    "cropName": "paddy",
+    "plan": null,
+    "choices": [
+      "For 3 Month, intermediate/dry zone, irrigated",
+      "For 3 1/2 Month, intermediate/dry zone, irrigated",
+      "For 4 Month, intermediate/dry zone, irrigated",
+      "For 3 Month, intermediate/dry zone, rainfed",
+      "For 3 1/2 Month, intermediate/dry zone, rainfed",
+      "For 3 Month, wet zone, irrigated",
+      "For 3 1/2 Month, wet zone, irrigated",
+      "For 4 Month, wet zone, irrigated",
+      "For 3 Month, wet zone, rainfed",
+      "For 3 1/2 Month, wet zone, rainfed",
+      "For 4 Month, wet zone, rainfed"
+    ],
+    "needs": [
+      "zone",
+      "water",
+      "varietyAge"
+    ],
+    "site": null,
+    "phCheck": null,
+    "testPhTenths": null,
+    "limeTexture": null,
+    "lime": [],
+    "passages": [],
+    "sources": [
+      {
+        "evidenceId": "E1",
+        "title": "doa.gov.lk: rrdi_fertilizerrecomendation_irrigated_izdz",
+        "snapshotDate": "2026-12-07"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "kind": "choices",
+      "importance": "essential",
+      "safety": "none",
+      "subject": "paddy",
+      "text": "Separate official amounts exist for: For 3 Month, intermediate/dry zone, irrigated; For 3 1/2 Month, intermediate/dry zone, irrigated; For 4 Month, intermediate/dry zone, irrigated; For 3 Month, intermediate/dry zone, rainfed; For 3 1/2 Month, intermediate/dry zone, rainfed; For 3 Month, wet zone, irrigated; For 3 1/2 Month, wet zone, irrigated; For 4 Month, wet zone, irrigated; For 3 Month, wet zone, rainfed; For 3 1/2 Month, wet zone, rainfed; For 4 Month, wet zone, rainfed.",
+      "values": [],
+      "evidenceIds": [
+        "E1"
+      ]
+    },
+    {
+      "id": "F2",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 3 Month, intermediate/dry zone, irrigated. Total: urea 225 kg/ha (91.1 kg/acre); tsp 55 kg/ha (22.3 kg/acre); mop 60 kg/ha (24.3 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 3 Month, intermediate/dry zone, irrigated",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:intermediate/dry/irrigated/3_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 225 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 55 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 60 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "E1"
+      ]
+    },
+    {
+      "id": "F3",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 3 1/2 Month, intermediate/dry zone, irrigated. Total: urea 225 kg/ha (91.1 kg/acre); tsp 55 kg/ha (22.3 kg/acre); mop 60 kg/ha (24.3 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 3 1/2 Month, intermediate/dry zone, irrigated",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:intermediate/dry/irrigated/3.5_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 225 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 55 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 60 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "E1"
+      ]
+    },
+    {
+      "id": "F4",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 4 Month, intermediate/dry zone, irrigated. Total: urea 225 kg/ha (91.1 kg/acre); tsp 55 kg/ha (22.3 kg/acre); mop 60 kg/ha (24.3 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 4 Month, intermediate/dry zone, irrigated",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:intermediate/dry/irrigated/4_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 225 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 55 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 60 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "E1"
+      ]
+    },
+    {
+      "id": "F5",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 3 Month, intermediate/dry zone, rainfed. Total: urea 175 kg/ha (70.8 kg/acre); tsp 35 kg/ha (14.2 kg/acre); mop 50 kg/ha (20.2 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 3 Month, intermediate/dry zone, rainfed",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:intermediate/dry/rainfed/3_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 175 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 35 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 50 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T2"
+      ]
+    },
+    {
+      "id": "F6",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 3 1/2 Month, intermediate/dry zone, rainfed. Total: urea 175 kg/ha (70.8 kg/acre); tsp 35 kg/ha (14.2 kg/acre); mop 50 kg/ha (20.2 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 3 1/2 Month, intermediate/dry zone, rainfed",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:intermediate/dry/rainfed/3.5_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 175 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 35 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 50 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T2"
+      ]
+    },
+    {
+      "id": "F7",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 3 Month, wet zone, irrigated. Total: urea 140 kg/ha (56.7 kg/acre); tsp 35 kg/ha (14.2 kg/acre); mop 50 kg/ha (20.2 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 3 Month, wet zone, irrigated",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:wet/irrigated/3_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 140 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 35 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 50 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T3"
+      ]
+    },
+    {
+      "id": "F8",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 3 1/2 Month, wet zone, irrigated. Total: urea 140 kg/ha (56.7 kg/acre); tsp 35 kg/ha (14.2 kg/acre); mop 50 kg/ha (20.2 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 3 1/2 Month, wet zone, irrigated",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:wet/irrigated/3.5_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 140 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 35 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 50 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T3"
+      ]
+    },
+    {
+      "id": "F9",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 4 Month, wet zone, irrigated. Total: urea 140 kg/ha (56.7 kg/acre); tsp 35 kg/ha (14.2 kg/acre); mop 50 kg/ha (20.2 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 4 Month, wet zone, irrigated",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:wet/irrigated/4_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 140 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 35 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 50 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T3"
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 3 Month, wet zone, rainfed. Total: urea 100 kg/ha (40.5 kg/acre); tsp 55 kg/ha (22.3 kg/acre); mop 110 kg/ha (44.5 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 3 Month, wet zone, rainfed",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:wet/rainfed/3_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 100 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 55 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 110 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T4"
+      ]
+    },
+    {
+      "id": "F11",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 3 1/2 Month, wet zone, rainfed. Total: urea 100 kg/ha (40.5 kg/acre); tsp 55 kg/ha (22.3 kg/acre); mop 110 kg/ha (44.5 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 3 1/2 Month, wet zone, rainfed",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:wet/rainfed/3.5_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 100 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 55 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 110 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T4"
+      ]
+    },
+    {
+      "id": "F12",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "For 4 Month, wet zone, rainfed. Total: urea 100 kg/ha (40.5 kg/acre); tsp 55 kg/ha (22.3 kg/acre); mop 110 kg/ha (44.5 kg/acre); zinc sulphate 5 kg/ha (2 kg/acre).",
+      "condition": "Only for: For 4 Month, wet zone, rainfed",
+      "values": [
+        {
+          "name": "row",
+          "value": "paddy_fertilizer:wet/rainfed/4_month/Total"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 100 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 55 kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 110 kg/ha"
+        },
+        {
+          "name": "amount_4",
+          "value": "zinc_sulphate 5 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T4"
+      ]
+    },
+    {
+      "id": "F13",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "organic rice, cattle manure (at least). cattle manure 4 t/ha (4000 kg/ha; 1618.7 kg/acre).",
+      "condition": "Only for: organic rice, cattle manure (at least)",
+      "values": [
+        {
+          "name": "row",
+          "value": "organic:paddy/booklet_cattle_manure/cattle manure"
+        },
+        {
+          "name": "amount_1",
+          "value": "cattle manure 4 t/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T5"
+      ]
+    },
+    {
+      "id": "F14",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "organic rice, compost (about). prepared compost 2.5 t/ha (2500 kg/ha; 1011.7 kg/acre).",
+      "condition": "Only for: organic rice, compost (about)",
+      "values": [
+        {
+          "name": "row",
+          "value": "organic:paddy/booklet_compost/prepared compost"
+        },
+        {
+          "name": "amount_1",
+          "value": "prepared compost 2.5 t/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T5"
+      ]
+    },
+    {
+      "id": "F15",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "organic rice, poultry manure (about). poultry manure 2 t/ha (2000 kg/ha; 809.4 kg/acre).",
+      "condition": "Only for: organic rice, poultry manure (about)",
+      "values": [
+        {
+          "name": "row",
+          "value": "organic:paddy/booklet_poultry_manure/poultry manure"
+        },
+        {
+          "name": "amount_1",
+          "value": "poultry manure 2 t/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T5"
+      ]
+    },
+    {
+      "id": "F16",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "map-based soil reclamation (Kurunegala, Polonnaruwa, Anuradhapura), by soil organic matter. OM 5 t/ha (5000 kg/ha; 2023.4 kg/acre).",
+      "condition": "1-3 %",
+      "values": [
+        {
+          "name": "row",
+          "value": "organic:paddy/om_1_to_3/OM"
+        },
+        {
+          "name": "amount_1",
+          "value": "OM 5 t/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T6"
+      ]
+    },
+    {
+      "id": "F17",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "none",
+      "subject": "paddy",
+      "text": "map-based soil reclamation (Kurunegala, Polonnaruwa, Anuradhapura), by soil organic matter. No need to apply OM.",
+      "condition": ">3%",
+      "values": [],
+      "evidenceIds": [
+        "T6"
+      ]
+    },
+    {
+      "id": "F18",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "paddy",
+      "text": "map-based soil reclamation (Kurunegala, Polonnaruwa, Anuradhapura), by soil organic matter. OM 10 t/ha (10000 kg/ha; 4046.9 kg/acre).",
+      "condition": "<1%",
+      "values": [
+        {
+          "name": "row",
+          "value": "organic:paddy/om_below_1/OM"
+        },
+        {
+          "name": "amount_1",
+          "value": "OM 10 t/ha"
+        }
+      ],
+      "evidenceIds": [
+        "T6"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "sourceId": "https://doa.gov.lk/rrdi_fertilizerrecomendation_irrigated_izdz/",
+      "sourceVersion": "2026-12-07",
+      "kind": "document",
+      "locator": "paddy_fertilizer:intermediate/dry/irrigated/3_month/Total",
+      "retrievedAt": "2026-12-07T19:08:19.000Z",
+      "freshness": "unknown"
+    },
+    {
+      "id": "T2",
+      "sourceId": "https://doa.gov.lk/rrdi_fertilizerrecomendation_rainfed_izdz/",
+      "sourceVersion": "2026-12-07",
+      "kind": "document",
+      "locator": "paddy_fertilizer:intermediate/dry/rainfed/3_month/Total",
+      "retrievedAt": "2026-12-07T19:09:07.000Z",
+      "freshness": "unknown"
+    },
+    {
+      "id": "T3",
+      "sourceId": "https://doa.gov.lk/rrdi_fertilizerrecomendation_irrigated_wz/",
+      "sourceVersion": "2026-12-07",
+      "kind": "document",
+      "locator": "paddy_fertilizer:wet/irrigated/3_month/Total",
+      "retrievedAt": "2026-12-07T19:09:10.000Z",
+      "freshness": "unknown"
+    },
+    {
+      "id": "T4",
+      "sourceId": "https://doa.gov.lk/rrdi_fertilizerrecomendation_rainfed_wz/",
+      "sourceVersion": "2026-12-07",
+      "kind": "document",
+      "locator": "paddy_fertilizer:wet/rainfed/3_month/Total",
+      "retrievedAt": "2026-12-07T19:07:30.000Z",
+      "freshness": "unknown"
+    },
+    {
+      "id": "T5",
+      "sourceId": "soil_knowledge:organic_fertilizer_production_booklet.md#39",
+      "sourceVersion": "2026-08-27",
+      "kind": "document",
+      "locator": "organic:paddy/booklet_cattle_manure/cattle manure",
+      "retrievedAt": "2026-08-27T00:00:00.000Z",
+      "freshness": "unknown"
+    },
+    {
+      "id": "T6",
+      "sourceId": "https://doa.gov.lk/rrdi_technology_soilscience_mapbasedsoilreclamation/",
+      "sourceVersion": "2026-12-07",
+      "kind": "document",
+      "locator": "organic:paddy/om_1_to_3/OM",
+      "retrievedAt": "2026-12-07T19:14:37.000Z",
+      "freshness": "unknown"
+    }
+  ],
+  "gaps": [
+    "soil.schedule_ambiguous"
+  ],
+  "producedAt": "2026-12-25T06:30:00.000Z",
+  "implementationVersion": "soil-cloud-1"
+}

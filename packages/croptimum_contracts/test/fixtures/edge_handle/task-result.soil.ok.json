@@ -1,0 +1,186 @@
+{
+  "correlation": {
+    "v": 1,
+    "turnId": "turn-1",
+    "revision": 1,
+    "taskId": "t2",
+    "attempt": 1,
+    "requestId": "req-t2",
+    "op": "soil.fertilizer",
+    "site": "cloud",
+    "implId": "soil.fertilizer.cloud"
+  },
+  "status": "ok",
+  "payloadType": "SoilFinding",
+  "payload": {
+    "kind": "fertilizer",
+    "cropName": "bean",
+    "plan": {
+      "scheduleId": "fertilizer:bean/bush",
+      "label": "Bush bean",
+      "unit": "kgPerHectare",
+      "stages": [
+        {
+          "label": "Basal dressing",
+          "amounts": [
+            {
+              "fertilizer": "urea",
+              "amountTenths": 850,
+              "soilTestAdvised": false,
+              "fieldTotalTenths": 688
+            },
+            {
+              "fertilizer": "tsp",
+              "amountTenths": 1650,
+              "soilTestAdvised": true,
+              "fieldTotalTenths": 1335
+            },
+            {
+              "fertilizer": "mop",
+              "amountTenths": 650,
+              "soilTestAdvised": true,
+              "fieldTotalTenths": 526
+            }
+          ]
+        },
+        {
+          "label": "Top dressing (three weeks after planting)",
+          "amounts": [
+            {
+              "fertilizer": "urea",
+              "amountTenths": 850,
+              "soilTestAdvised": false,
+              "fieldTotalTenths": 688
+            },
+            {
+              "fertilizer": "mop",
+              "amountTenths": 650,
+              "soilTestAdvised": false,
+              "fieldTotalTenths": 526
+            }
+          ]
+        }
+      ],
+      "note": null,
+      "areaTenThousandthsHa": 8094
+    },
+    "choices": [],
+    "needs": [],
+    "site": null,
+    "phCheck": null,
+    "testPhTenths": null,
+    "limeTexture": null,
+    "lime": [],
+    "passages": [],
+    "sources": [
+      {
+        "evidenceId": "E1",
+        "title": "doa.gov.lk: hordi-crop-bean",
+        "snapshotDate": "2026-12-07"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "kind": "fertilizer",
+      "importance": "essential",
+      "safety": "dose",
+      "subject": "bean",
+      "text": "Bush bean. Basal dressing: urea 85 kg/ha (34.4 kg/acre; 68.8 kg for 2 acres); tsp 165 kg/ha (66.8 kg/acre; 133.5 kg for 2 acres) (better confirmed with a soil test); mop 65 kg/ha (26.3 kg/acre; 52.6 kg for 2 acres) (better confirmed with a soil test).",
+      "values": [
+        {
+          "name": "row",
+          "value": "fertilizer:bean/bush/1"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 85 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "tsp 165* kg/ha"
+        },
+        {
+          "name": "amount_3",
+          "value": "mop 65* kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "E1"
+      ]
+    },
+    {
+      "id": "F2",
+      "kind": "fertilizer",
+      "importance": "essential",
+      "safety": "dose",
+      "subject": "bean",
+      "text": "Bush bean. Top dressing (three weeks after planting): urea 85 kg/ha (34.4 kg/acre; 68.8 kg for 2 acres); mop 65 kg/ha (26.3 kg/acre; 52.6 kg for 2 acres).",
+      "values": [
+        {
+          "name": "row",
+          "value": "fertilizer:bean/bush/2"
+        },
+        {
+          "name": "amount_1",
+          "value": "urea 85 kg/ha"
+        },
+        {
+          "name": "amount_2",
+          "value": "mop 65 kg/ha"
+        }
+      ],
+      "evidenceIds": [
+        "E1"
+      ]
+    },
+    {
+      "id": "F3",
+      "kind": "dose_note",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "bean",
+      "text": "*it is better to apply after a soil test",
+      "values": [],
+      "evidenceIds": [
+        "E1"
+      ]
+    },
+    {
+      "id": "F4",
+      "kind": "fertilizer",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "bean",
+      "text": "before seeding. five or six days before seeding: organic manure 10 t/ha (10000 kg/ha; 4046.9 kg/acre; 8093.7 kg for 2 acres).",
+      "values": [
+        {
+          "name": "row",
+          "value": "organic:bean/basal/organic manure"
+        },
+        {
+          "name": "amount_1",
+          "value": "organic manure 10 t/ha"
+        }
+      ],
+      "evidenceIds": [
+        "E1"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "sourceId": "https://doa.gov.lk/hordi-crop-bean/",
+      "sourceVersion": "2026-12-07",
+      "kind": "document",
+      "locator": "fertilizer:bean/bush/1",
+      "retrievedAt": "2026-12-07T19:07:54.000Z",
+      "freshness": "unknown"
+    }
+  ],
+  "gaps": [],
+  "producedAt": "2026-12-25T06:30:00.000Z",
+  "implementationVersion": "soil-cloud-1"
+}
