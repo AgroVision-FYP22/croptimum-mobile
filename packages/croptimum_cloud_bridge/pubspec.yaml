@@ -7,3 +7,9 @@ environment:
   sdk: ^3.13.5
 
 resolution: workspace
+
+dependencies:
+  croptimum_contracts: ^0.1.0
+
+dev_dependencies:
+  test: ^1.32.0

@@ -1,0 +1,73 @@
+{
+  "correlation": {
+    "v": 1,
+    "turnId": "turn-1",
+    "revision": 1,
+    "taskId": "t1",
+    "attempt": 1,
+    "requestId": "req-t1",
+    "op": "weather.forecast",
+    "site": "cloud",
+    "implId": "weather.forecast.cloud"
+  },
+  "status": "ok",
+  "payloadType": "Forecast",
+  "payload": {
+    "date": "2026-12-26",
+    "utcOffsetSeconds": 19800,
+    "rainTenthsMm": 123,
+    "minTenthsC": 220,
+    "maxTenthsC": 301
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "kind": "forecast",
+      "importance": "essential",
+      "safety": "none",
+      "subject": "Weather",
+      "text": "Forecast for Sat 2026-12-26: rain 12.3 mm, chance of rain 80%, lowest temperature 22 °C, highest temperature 30.1 °C, strongest wind 9 km/h.",
+      "values": [
+        {
+          "name": "rain_mm",
+          "value": "12.3"
+        },
+        {
+          "name": "rain_chance_pct",
+          "value": "80"
+        },
+        {
+          "name": "temp_min_c",
+          "value": "22"
+        },
+        {
+          "name": "temp_max_c",
+          "value": "30.1"
+        },
+        {
+          "name": "wind_max_kmh",
+          "value": "9"
+        }
+      ],
+      "evidenceIds": [
+        "E1"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "sourceId": "open-meteo",
+      "sourceVersion": "v1",
+      "kind": "forecast",
+      "locator": "Open-Meteo 7.29,80.63 2026-12-26",
+      "retrievedAt": "2026-12-25T06:30:00.000Z",
+      "issuedAt": "2026-12-25T00:30:00.000Z",
+      "validUntil": "2026-12-26T18:30:00.000Z",
+      "freshness": "dated"
+    }
+  ],
+  "gaps": [],
+  "producedAt": "2026-12-25T06:30:00.000Z",
+  "implementationVersion": "weather-cloud-1"
+}

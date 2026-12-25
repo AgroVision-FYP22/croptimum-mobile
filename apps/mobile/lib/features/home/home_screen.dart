@@ -4,6 +4,7 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({
     required this.openAssistant,
     this.openOrchestratorSimulator,
+    this.openAccount,
     super.key,
   });
 
@@ -13,11 +14,27 @@ class HomeScreen extends StatelessWidget {
   /// builds), so the scripted-backend simulator is never offered to users.
   final Widget Function()? openOrchestratorSimulator;
 
+  /// Null hides the account button, as when the app has no backend.
+  final Widget Function()? openAccount;
+
   @override
   Widget build(BuildContext context) {
     final openSimulator = openOrchestratorSimulator;
+    final account = openAccount;
     return Scaffold(
-      appBar: AppBar(title: const Text('Croptimum')),
+      appBar: AppBar(
+        title: const Text('Croptimum'),
+        actions: [
+          if (account != null)
+            IconButton(
+              icon: const Icon(Icons.account_circle_outlined),
+              tooltip: 'Account',
+              onPressed: () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => account())),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),

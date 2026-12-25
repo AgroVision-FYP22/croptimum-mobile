@@ -1,0 +1,330 @@
+{
+  "v": 1,
+  "turnId": "turn-1",
+  "revision": 1,
+  "requestId": "fin-1",
+  "question": "Will it rain tomorrow, and how much urea does my bush bean need?",
+  "locale": "en-LK",
+  "deadlineAt": "2026-12-25T06:31:00.000Z",
+  "revisionsLeft": 1,
+  "tasks": [
+    {
+      "taskId": "t1",
+      "op": "weather.forecast",
+      "dependsOn": [],
+      "inputs": {
+        "location": {
+          "kind": "payload",
+          "payloadType": "Location",
+          "value": {
+            "lat": 7.29,
+            "lon": 80.63
+          }
+        },
+        "date": {
+          "kind": "text",
+          "value": "2026-12-26"
+        }
+      },
+      "result": {
+        "correlation": {
+          "v": 1,
+          "turnId": "turn-1",
+          "revision": 1,
+          "taskId": "t1",
+          "attempt": 1,
+          "requestId": "req-t1",
+          "op": "weather.forecast",
+          "site": "cloud",
+          "implId": "weather.forecast.cloud"
+        },
+        "status": "ok",
+        "payloadType": "Forecast",
+        "payload": {
+          "date": "2026-12-26",
+          "utcOffsetSeconds": 19800,
+          "rainTenthsMm": 123,
+          "minTenthsC": 220,
+          "maxTenthsC": 301
+        },
+        "findings": [
+          {
+            "id": "F1",
+            "kind": "forecast",
+            "importance": "essential",
+            "safety": "none",
+            "subject": "Weather",
+            "text": "Forecast for Sat 2026-12-26: rain 12.3 mm, chance of rain 80%, lowest temperature 22 °C, highest temperature 30.1 °C, strongest wind 9 km/h.",
+            "values": [
+              {
+                "name": "rain_mm",
+                "value": "12.3"
+              },
+              {
+                "name": "rain_chance_pct",
+                "value": "80"
+              },
+              {
+                "name": "temp_min_c",
+                "value": "22"
+              },
+              {
+                "name": "temp_max_c",
+                "value": "30.1"
+              },
+              {
+                "name": "wind_max_kmh",
+                "value": "9"
+              }
+            ],
+            "evidenceIds": [
+              "E1"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "id": "E1",
+            "sourceId": "open-meteo",
+            "sourceVersion": "v1",
+            "kind": "forecast",
+            "locator": "Open-Meteo 7.29,80.63 2026-12-26",
+            "retrievedAt": "2026-12-25T06:30:00.000Z",
+            "issuedAt": "2026-12-25T00:30:00.000Z",
+            "validUntil": "2026-12-26T18:30:00.000Z",
+            "freshness": "dated"
+          }
+        ],
+        "gaps": [],
+        "producedAt": "2026-12-25T06:30:00.000Z",
+        "implementationVersion": "weather-cloud-1"
+      }
+    },
+    {
+      "taskId": "t2",
+      "op": "soil.fertilizer",
+      "dependsOn": [
+        "t1"
+      ],
+      "inputs": {
+        "crop": {
+          "kind": "text",
+          "value": "bean"
+        },
+        "conditions": {
+          "kind": "payload",
+          "payloadType": "FertilizerConditions",
+          "value": {
+            "growthHabit": "bush"
+          }
+        },
+        "area": {
+          "kind": "payload",
+          "payloadType": "Area",
+          "value": {
+            "amountTenths": 20,
+            "unit": "acre"
+          }
+        }
+      },
+      "result": {
+        "correlation": {
+          "v": 1,
+          "turnId": "turn-1",
+          "revision": 1,
+          "taskId": "t2",
+          "attempt": 1,
+          "requestId": "req-t2",
+          "op": "soil.fertilizer",
+          "site": "cloud",
+          "implId": "soil.fertilizer.cloud"
+        },
+        "status": "ok",
+        "payloadType": "SoilFinding",
+        "payload": {
+          "kind": "fertilizer",
+          "cropName": "bean",
+          "plan": {
+            "scheduleId": "fertilizer:bean/bush",
+            "label": "Bush bean",
+            "unit": "kgPerHectare",
+            "stages": [
+              {
+                "label": "Basal dressing",
+                "amounts": [
+                  {
+                    "fertilizer": "urea",
+                    "amountTenths": 850,
+                    "soilTestAdvised": false,
+                    "fieldTotalTenths": 688
+                  },
+                  {
+                    "fertilizer": "tsp",
+                    "amountTenths": 1650,
+                    "soilTestAdvised": true,
+                    "fieldTotalTenths": 1335
+                  },
+                  {
+                    "fertilizer": "mop",
+                    "amountTenths": 650,
+                    "soilTestAdvised": true,
+                    "fieldTotalTenths": 526
+                  }
+                ]
+              },
+              {
+                "label": "Top dressing (three weeks after planting)",
+                "amounts": [
+                  {
+                    "fertilizer": "urea",
+                    "amountTenths": 850,
+                    "soilTestAdvised": false,
+                    "fieldTotalTenths": 688
+                  },
+                  {
+                    "fertilizer": "mop",
+                    "amountTenths": 650,
+                    "soilTestAdvised": false,
+                    "fieldTotalTenths": 526
+                  }
+                ]
+              }
+            ],
+            "note": null,
+            "areaTenThousandthsHa": 8094
+          },
+          "choices": [],
+          "needs": [],
+          "site": null,
+          "phCheck": null,
+          "testPhTenths": null,
+          "limeTexture": null,
+          "lime": [],
+          "passages": [],
+          "sources": [
+            {
+              "evidenceId": "E1",
+              "title": "doa.gov.lk: hordi-crop-bean",
+              "snapshotDate": "2026-12-07"
+            }
+          ]
+        },
+        "findings": [
+          {
+            "id": "F1",
+            "kind": "fertilizer",
+            "importance": "essential",
+            "safety": "dose",
+            "subject": "bean",
+            "text": "Bush bean. Basal dressing: urea 85 kg/ha (34.4 kg/acre; 68.8 kg for 2 acres); tsp 165 kg/ha (66.8 kg/acre; 133.5 kg for 2 acres) (better confirmed with a soil test); mop 65 kg/ha (26.3 kg/acre; 52.6 kg for 2 acres) (better confirmed with a soil test).",
+            "values": [
+              {
+                "name": "row",
+                "value": "fertilizer:bean/bush/1"
+              },
+              {
+                "name": "amount_1",
+                "value": "urea 85 kg/ha"
+              },
+              {
+                "name": "amount_2",
+                "value": "tsp 165* kg/ha"
+              },
+              {
+                "name": "amount_3",
+                "value": "mop 65* kg/ha"
+              }
+            ],
+            "evidenceIds": [
+              "E1"
+            ]
+          },
+          {
+            "id": "F2",
+            "kind": "fertilizer",
+            "importance": "essential",
+            "safety": "dose",
+            "subject": "bean",
+            "text": "Bush bean. Top dressing (three weeks after planting): urea 85 kg/ha (34.4 kg/acre; 68.8 kg for 2 acres); mop 65 kg/ha (26.3 kg/acre; 52.6 kg for 2 acres).",
+            "values": [
+              {
+                "name": "row",
+                "value": "fertilizer:bean/bush/2"
+              },
+              {
+                "name": "amount_1",
+                "value": "urea 85 kg/ha"
+              },
+              {
+                "name": "amount_2",
+                "value": "mop 65 kg/ha"
+              }
+            ],
+            "evidenceIds": [
+              "E1"
+            ]
+          },
+          {
+            "id": "F3",
+            "kind": "dose_note",
+            "importance": "detail",
+            "safety": "dose",
+            "subject": "bean",
+            "text": "*it is better to apply after a soil test",
+            "values": [],
+            "evidenceIds": [
+              "E1"
+            ]
+          },
+          {
+            "id": "F4",
+            "kind": "fertilizer",
+            "importance": "detail",
+            "safety": "dose",
+            "subject": "bean",
+            "text": "before seeding. five or six days before seeding: organic manure 10 t/ha (10000 kg/ha; 4046.9 kg/acre; 8093.7 kg for 2 acres).",
+            "values": [
+              {
+                "name": "row",
+                "value": "organic:bean/basal/organic manure"
+              },
+              {
+                "name": "amount_1",
+                "value": "organic manure 10 t/ha"
+              }
+            ],
+            "evidenceIds": [
+              "E1"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "id": "E1",
+            "sourceId": "https://doa.gov.lk/hordi-crop-bean/",
+            "sourceVersion": "2026-12-07",
+            "kind": "document",
+            "locator": "fertilizer:bean/bush/1",
+            "retrievedAt": "2026-12-07T19:07:54.000Z",
+            "freshness": "unknown"
+          }
+        ],
+        "gaps": [],
+        "producedAt": "2026-12-25T06:30:00.000Z",
+        "implementationVersion": "soil-cloud-1"
+      }
+    },
+    {
+      "taskId": "t3",
+      "op": "pest.lookup",
+      "dependsOn": [],
+      "inputs": {
+        "name": {
+          "kind": "text",
+          "value": "aphids"
+        }
+      },
+      "gap": "pest.evidence_missing"
+    }
+  ]
+}

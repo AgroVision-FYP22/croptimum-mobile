@@ -1,7 +1,9 @@
-import 'package:croptimum_contracts/croptimum_contracts.dart' show TaskState;
+import 'package:croptimum_contracts/croptimum_contracts.dart'
+    show ExecutionSite, TaskState;
 import 'package:flutter/material.dart';
 
 import '../../app/assistant_turn.dart';
+import 'answer_text.dart';
 import 'assistant_controller.dart';
 import 'local_model_setup.dart';
 
@@ -191,7 +193,14 @@ class _TaskTile extends StatelessWidget {
                 Text(task.state.name),
               ],
             ),
-            Text('${task.id} · ${task.operation}'),
+            Text(
+              [
+                task.id,
+                task.operation,
+                if (task.site != null)
+                  task.site == ExecutionSite.cloud ? 'Cloud' : 'Phone',
+              ].join(' · '),
+            ),
             Text(task.summary),
             for (final finding in task.findings)
               Padding(
@@ -230,7 +239,7 @@ class _AnswerCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (text != null) SelectableText(text),
+            if (text != null) AnswerText(text),
             if (text == null && notice != null && notice.isNotEmpty)
               Text(notice),
             if (text != null && notice != null && notice.isNotEmpty)
@@ -246,6 +255,11 @@ class _AnswerCard extends StatelessWidget {
                   PlanSource.keywords => 'Planned by keywords',
                 }, style: Theme.of(context).textTheme.bodySmall),
               ),
+            if (answer.answeredBy case final site? when text != null)
+              Text(switch (site) {
+                ExecutionSite.cloud => 'Answer written by: Cloud',
+                ExecutionSite.local => 'Answer written by: Phone',
+              }, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),

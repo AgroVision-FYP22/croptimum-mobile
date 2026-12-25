@@ -149,7 +149,7 @@ void main() {
     test(
       'requires explicit permission for location, crop context and image',
       () {
-        for (final privacy in ['location', 'crop_context', 'image']) {
+        for (final privacy in ['location', 'crop_context', 'photo']) {
           final result = TaskPlacementPolicy().select(
             _request(
               candidates: [_cloud('cloud')],
@@ -692,7 +692,7 @@ ImplementationDescriptor _local(String id) =>
 ImplementationDescriptor _cloud(String id) => _candidate(
   id,
   ExecutionSite.cloud,
-  privacy: const {'public', 'location', 'crop_context', 'image'},
+  privacy: const {'public', 'location', 'crop_context', 'photo'},
 );
 
 ImplementationDescriptor _candidate(

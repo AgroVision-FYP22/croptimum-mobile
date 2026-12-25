@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:croptimum_agents/croptimum_agents.dart';
+import 'package:croptimum_cloud_bridge/croptimum_cloud_bridge.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_local_ai/croptimum_local_ai.dart';
 import 'package:croptimum_orchestration/croptimum_orchestration.dart';
@@ -9,6 +10,9 @@ import 'package:flutter/foundation.dart';
 
 import 'android_local_model.dart';
 import 'assistant_text.dart';
+import 'cloud_access.dart';
+import 'cloud_finalizer.dart';
+import 'cloud_tasks.dart';
 import 'fallback_plan.dart';
 import 'named_disease_plan.dart';
 import 'placement_observations.dart';
@@ -79,6 +83,7 @@ class AssistantTask {
     required this.state,
     required this.summary,
     this.findings = const [],
+    this.site,
   });
 
   final String id;
@@ -93,6 +98,10 @@ class AssistantTask {
 
   /// The lines of the answer this task produced.
   final List<String> findings;
+
+  /// Where the task ran or is running. Null when the app has no cloud, or
+  /// before the task has started.
+  final ExecutionSite? site;
 }
 
 class AssistantAnswer {
@@ -106,6 +115,7 @@ class AssistantAnswer {
     this.missingSlot,
     this.planSource,
     this.detail,
+    this.answeredBy,
   });
 
   final String turnId;
@@ -126,9 +136,14 @@ class AssistantAnswer {
   final String? detail;
   final List<AssistantTask> tasks;
   final TurnInputs inputs;
+
+  /// Where the answer, or the reason for none, was written after the tasks
+  /// ran. Null before that point, and when the farmer has not switched the
+  /// cloud on.
+  final ExecutionSite? answeredBy;
 }
 
-/// Runs one question end to end on the phone: builds the inputs, resolves the
+/// Runs one question end to end from the phone: builds the inputs, resolves the
 /// mode, plans, validates, executes and finalizes.
 ///
 /// The Planner is used when a language model is supplied. When it is absent,
@@ -155,7 +170,10 @@ class AssistantTurnService {
     this.wholePlanPrompt,
     this.finalizerPrompts = const FinalizerPrompts(),
     this.answersQuestion = false,
+    this.answeringPrompts = const AnsweringPrompts(),
     this.namesDisease,
+    this.cloud,
+    this.cloudPhotos,
   }) : assert(
          trainedPrompt == null || wholePlanPrompt == null,
          'One adapter, one prompt.',
@@ -193,9 +211,27 @@ class AssistantTurnService {
   /// not apply the adapters that were trained for rewording.
   final bool answersQuestion;
 
+  /// The prompts for that, which must fit the adapters in use.
+  final AnsweringPrompts answeringPrompts;
+
   /// When given, a named disease is looked up when there is no photo to check.
   final DiseaseNameCheck? namesDisease;
+
+  /// Null when the app has no backend: every turn then stays on the phone.
+  final CloudAccess? cloud;
+
+  /// Reads a photo that a cloud task sends.
+  final PhotoLoader? cloudPhotos;
   final DateTime Function() _clock;
+
+  /// Kept across turns: it learns how far the server's clock is from ours.
+  late final CloudTaskRunner? _cloudRunner = cloud?.taskRunner(
+    codecs: codecsFrom(registrations),
+    photos: cloudPhotos,
+  );
+
+  late final CloudFinalizationClient? _cloudFinalizer = cloud
+      ?.finalizationClient(codecs: codecsFrom(registrations));
 
   late final RequestIdentityGenerator _ids =
       identities ?? RandomIdentityGenerator(clock: _clock);
@@ -296,31 +332,63 @@ class AssistantTurnService {
         (spec) => spec.inputs.any((port) => port.type == photoValueType),
       ),
     );
-    final settings = UserExecutionSettings();
-    // The assistant uses a local keyword fallback even when an injected
-    // Planner is unavailable. Cloud task delegation is not configured.
-    final decision = ExecutionModeResolver(ModeConfig()).resolve(
-      RequestProfile(
-        hasImage: imageBytes > 0,
-        imageBytes: imageBytes > 0 ? imageBytes : 0,
-        likelyOps: const {},
-        liveDataNeeds: const {},
-        cachedDataOps: const {},
-        contextComplete: true,
-        localCoverage: inputs.has(turnSlotPhoto) && !localPhotoSupport ? 0 : 1,
-        fastPathEligible: true,
-        historyRequested: false,
-        hasPoint: inputs.has(turnSlotLocation),
-      ),
-      settings,
-      PlacementSnapshot(takenAt: now.toUtc()),
-      planning: PlanningCapability(
-        fastPathEligible: true,
-        slmInstalled: inference != null,
-      ),
+    ModeResolutionResult resolve(
+      UserExecutionSettings settings,
+      PlacementSnapshot snapshot,
+    ) {
+      // In a hybrid turn, data the farmer does not share stays on the phone
+      // task by task, so it is not a reason to refuse the cloud for the turn.
+      final hybrid = settings.preference == ModePreference.hybrid;
+      final sharing = settings.sharingPolicy;
+      final sendsImage =
+          imageBytes > 0 && (!hybrid || sharing.allowPhotoUpload);
+      // The assistant uses a local keyword fallback even when an injected
+      // Planner is unavailable.
+      final decision =
+          ExecutionModeResolver(ModeConfig(gatewayConfigured: hybrid)).resolve(
+            RequestProfile(
+              hasImage: sendsImage,
+              imageBytes: sendsImage ? imageBytes : 0,
+              likelyOps: const {},
+              liveDataNeeds: const {},
+              cachedDataOps: const {},
+              contextComplete: true,
+              localCoverage: inputs.has(turnSlotPhoto) && !localPhotoSupport
+                  ? 0
+                  : 1,
+              fastPathEligible: true,
+              historyRequested: false,
+              hasPoint:
+                  inputs.has(turnSlotLocation) &&
+                  (!hybrid || sharing.allowLocation),
+            ),
+            settings,
+            snapshot,
+            planning: PlanningCapability(
+              fastPathEligible: true,
+              slmInstalled: inference != null,
+            ),
+          );
+      return const ResolvedTurnBuilder(policyVersion: turnPolicyVersion)
+          .build(turnId: turnId, decision: decision, settings: settings);
+    }
+
+    final asked = await cloud?.settingsForTurn() ?? UserExecutionSettings();
+    var mode = resolve(
+      asked,
+      asked.preference == ModePreference.hybrid
+          ? await _linkSnapshot(now)
+          : PlacementSnapshot(takenAt: now.toUtc()),
     );
-    final mode = const ResolvedTurnBuilder(policyVersion: turnPolicyVersion)
-        .build(turnId: turnId, decision: decision, settings: settings);
+    // When the cloud cannot be used the turn runs on the phone, and the phone
+    // never hands the turn itself to the cloud.
+    if (asked.preference == ModePreference.hybrid &&
+        (mode is! ModeResolved || mode.turn.mode != ExecutionMode.hybrid)) {
+      mode = resolve(
+        UserExecutionSettings(),
+        PlacementSnapshot(takenAt: now.toUtc()),
+      );
+    }
     if (mode is! ModeResolved) {
       return stop(
         AssistantStatus.failed,
@@ -399,8 +467,26 @@ class AssistantTurnService {
       planned.source,
       notCovered,
       onUpdate,
+      cloudWanted: asked.preference == ModePreference.hybrid,
     );
   }
+
+  /// Whether there is a network is observed. Nothing measures the server
+  /// before a turn, so its speed and failures are assumed to be acceptable:
+  /// the first cloud task is the test, and a failure sends the rest back to the
+  /// phone.
+  Future<PlacementSnapshot> _linkSnapshot(DateTime now) async {
+    final seen = await observations.read(now);
+    return PlacementSnapshot(
+      takenAt: now.toUtc(),
+      link: seen.networkConnected ? LinkState.up : LinkState.down,
+      metered: seen.metered,
+      rttMsEwma: seen.roundTripTime?.inMilliseconds.toDouble() ?? _assumedRttMs,
+      failureRateEwma: 0,
+    );
+  }
+
+  static const _assumedRttMs = 500.0;
 
   /// The name the 'not covered' notice knows an operation by. One without a
   /// Planner label goes by its agent.
@@ -578,27 +664,54 @@ class AssistantTurnService {
     TurnInputs inputs,
     PlanSource source,
     String? notCovered,
-    void Function(List<AssistantTask> tasks)? onUpdate,
-  ) async {
+    void Function(List<AssistantTask> tasks)? onUpdate, {
+    required bool cloudWanted,
+  }) async {
     // The executor measures deadlines on the real clock. [_clock] is for
     // what the answer says about time, such as the age of a forecast.
     final deadline = DateTime.now().add(turnTimeout);
+    final access = cloud;
+    final cloudTurn = access != null && plan.turn.mode == ExecutionMode.hybrid
+        ? CloudTurn(
+            runner: _cloudRunner!,
+            signedIn: () => access.session.state == AccountState.signedIn,
+            attemptLimit: access.attemptLimit,
+          )
+        : null;
+    CloudFirstFinalizer? finalizer;
     final executor = buildWorkflowExecutor(
-      registrations: registrations,
+      registrations: cloudTurn?.extend(registrations) ?? registrations,
       store: store,
       inputs: inputs,
       turn: plan.turn,
       deadline: deadline,
       locale: request.locale,
       observations: observations,
-      readiness: readiness,
+      readiness: cloudTurn == null
+          ? readiness
+          : (implementation) async => implementation.site == ExecutionSite.cloud
+                ? cloudTurn.unready
+                : await readiness?.call(implementation),
       identities: _ids,
       clock: _clock,
       retryDelay: retryDelay,
       inference: inference,
       finalizerPrompts: finalizerPrompts,
       answeredQuestion: answersQuestion ? request.question : null,
+      answeringPrompts: answeringPrompts,
       onRunnerError: onRunnerError,
+      wrapFinalizer: cloudTurn == null
+          ? null
+          : (phone) => finalizer = CloudFirstFinalizer(
+              phone: phone,
+              client: _cloudFinalizer!,
+              cloud: cloudTurn,
+              plan: plan,
+              inputs: inputs,
+              question: request.question.trim(),
+              identities: _ids,
+              answerLimit: access!.answerLimit,
+            ),
     );
     _executor = executor;
     _activeTurnId = plan.turn.turnId;
@@ -626,7 +739,20 @@ class AssistantTurnService {
         report = await executor.advance(plan, deadline, locale: request.locale);
         onUpdate?.call(_tasks(report.snapshot, plan, request.locale));
       }
-      return _answer(report, plan, inputs, source, notCovered, request.locale);
+      return _answer(
+        report,
+        plan,
+        inputs,
+        source,
+        notCovered,
+        request.locale,
+        answeredBy: !cloudWanted
+            ? null
+            : finalizer?.writtenBy ??
+                  (report.outcome?.finalText == null
+                      ? null
+                      : ExecutionSite.local),
+      );
     } finally {
       _executor = null;
       _activeTurnId = null;
@@ -639,8 +765,9 @@ class AssistantTurnService {
     TurnInputs inputs,
     PlanSource source,
     String? notCovered,
-    String locale,
-  ) {
+    String locale, {
+    ExecutionSite? answeredBy,
+  }) {
     final outcome = report.outcome;
     final tasks = _tasks(report.snapshot, plan, locale);
     final text = outcome?.finalText;
@@ -668,6 +795,7 @@ class AssistantTurnService {
       text: text,
       notice: text == null ? (reason ?? '') : reason,
       planSource: source,
+      answeredBy: answeredBy,
     );
   }
 
@@ -700,6 +828,9 @@ class AssistantTurnService {
             label: _label(operation, language),
             state: record.state,
             summary: _summary(record, result),
+            site: cloud == null
+                ? null
+                : result?.correlation.site ?? record.activeAttempt?.site,
             findings: [
               for (final claim in draft.claims)
                 if (claim.taskIds.length == 1 &&

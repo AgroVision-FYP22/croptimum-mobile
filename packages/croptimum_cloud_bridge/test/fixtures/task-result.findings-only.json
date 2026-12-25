@@ -1,0 +1,201 @@
+{
+  "correlation": {
+    "v": 1,
+    "turnId": "turn-1",
+    "revision": 1,
+    "taskId": "t1",
+    "attempt": 1,
+    "requestId": "req-t1",
+    "op": "pest.lookup",
+    "site": "cloud",
+    "implId": "pest.lookup.cloud"
+  },
+  "status": "ok",
+  "findings": [
+    {
+      "id": "F1",
+      "kind": "identification",
+      "importance": "essential",
+      "safety": "none",
+      "subject": "brown planthopper",
+      "text": "The farmer asked about brown planthopper.",
+      "values": [
+        {
+          "name": "cause_confirmed",
+          "value": "yes"
+        }
+      ],
+      "evidenceIds": [
+        "E2"
+      ]
+    },
+    {
+      "id": "F2",
+      "kind": "control",
+      "importance": "essential",
+      "safety": "none",
+      "subject": "brown planthopper",
+      "text": "Cultivate resistant varieties.",
+      "values": [],
+      "evidenceIds": [
+        "E2"
+      ]
+    },
+    {
+      "id": "F3",
+      "kind": "control",
+      "importance": "essential",
+      "safety": "none",
+      "subject": "brown planthopper",
+      "text": "Draining the paddy field to reduce moisture help prevent BPH multiplication.",
+      "values": [],
+      "evidenceIds": [
+        "E2"
+      ]
+    },
+    {
+      "id": "F4",
+      "kind": "control",
+      "importance": "essential",
+      "safety": "none",
+      "subject": "brown planthopper",
+      "text": "Indiscriminate use of insecticides during vegetative stage known to cause BPH outbreaks. Use insecticides only when and where needed during vegetative stage especially for the control of leaf eating caterpillars.",
+      "values": [],
+      "evidenceIds": [
+        "E2"
+      ]
+    },
+    {
+      "id": "F5",
+      "kind": "control",
+      "importance": "essential",
+      "safety": "none",
+      "subject": "brown planthopper",
+      "text": "Monitor crop regularly for signs of early BPH infestations.",
+      "values": [],
+      "evidenceIds": [
+        "E2"
+      ]
+    },
+    {
+      "id": "F6",
+      "kind": "control",
+      "importance": "essential",
+      "safety": "none",
+      "subject": "brown planthopper",
+      "text": "Select a safer insecticide if required.",
+      "values": [],
+      "evidenceIds": [
+        "E2"
+      ]
+    },
+    {
+      "id": "F7",
+      "kind": "chemical_control",
+      "importance": "essential",
+      "safety": "dose",
+      "subject": "brown planthopper",
+      "text": "Buprofezin 10% WP. Mix in 16 litres of water: 10 g. Rate per hectare: 200 g to 240 g. Days to wait before harvest: 14.",
+      "values": [
+        {
+          "name": "product",
+          "value": "Buprofezin 10% WP"
+        },
+        {
+          "name": "active_ingredient",
+          "value": "Buprofezin"
+        },
+        {
+          "name": "crop",
+          "value": "RICE"
+        },
+        {
+          "name": "target",
+          "value": "Rice Brown Plant-hopper Nilaparvata lugens"
+        },
+        {
+          "name": "dilution_per_16l",
+          "value": "10 g"
+        },
+        {
+          "name": "rate_low",
+          "value": "200 g"
+        },
+        {
+          "name": "rate_high",
+          "value": "240 g"
+        },
+        {
+          "name": "phi_days",
+          "value": "14"
+        },
+        {
+          "name": "page",
+          "value": "20"
+        }
+      ],
+      "evidenceIds": [
+        "DOA20"
+      ]
+    },
+    {
+      "id": "F8",
+      "kind": "scientific_name",
+      "importance": "detail",
+      "safety": "none",
+      "subject": "brown planthopper",
+      "text": "Scientific name: Nilaparvata lugens.",
+      "values": [],
+      "evidenceIds": [
+        "E2"
+      ]
+    },
+    {
+      "id": "F9",
+      "kind": "damage",
+      "importance": "detail",
+      "safety": "none",
+      "subject": "brown planthopper",
+      "text": "Heavy infestations produce symptoms of hopper burn.Leaves dry and turn brown after insect feeding, and patches of burned plants are often lodged.It is a vector of grassy stunt and ragged stunt virus diseases.; The rice plant is most sensitive to attack at late vegetative and reproductive stages.",
+      "values": [],
+      "evidenceIds": [
+        "E2"
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "dose_note",
+      "importance": "detail",
+      "safety": "dose",
+      "subject": "brown planthopper",
+      "text": "Apply insecticides only when number of BPH (nymphs+ Adults) exceeds 5 /hill at tillering and 8/ hill at reproductive stage. When sprays are used direct to the base of the plant.",
+      "values": [],
+      "evidenceIds": [
+        "DOA20"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E2",
+      "sourceId": "croptimum-cloud-pests",
+      "sourceVersion": "cloud-1",
+      "kind": "document",
+      "locator": "class/7",
+      "retrievedAt": "2026-12-25T06:30:00.000Z",
+      "freshness": "unknown"
+    },
+    {
+      "id": "DOA20",
+      "sourceId": "DOA Pesticide Recommendations",
+      "sourceVersion": "2019",
+      "kind": "document",
+      "locator": "p. 20",
+      "retrievedAt": "2026-12-25T06:30:00.000Z",
+      "freshness": "unknown"
+    }
+  ],
+  "gaps": [],
+  "producedAt": "2026-12-25T06:30:00.000Z",
+  "implementationVersion": "pest-cloud-1"
+}

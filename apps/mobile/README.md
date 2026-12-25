@@ -33,6 +33,16 @@ flutter build apk --debug --target-platform android-arm64
 - An APK holds only the phone type asked for. An x86_64 emulator needs `--target-platform android-x64`, and `--android-project-arg=localSlmEmulatorAvx2=true` if its CPU supports AVX2.
 - The Pest agent is left out. `includePestBundle=true` packages its files again, but the app does not use them.
 
+## Accounts (optional)
+
+`--dart-define=CROPTIMUM_BACKEND_URL=https://...` adds an account button to the home screen: sign in, create a farmer account, give consent, sign out. Without it, the default, there is no button, no token storage is touched and no account request is made. An address that is not https (or http to this device or the emulator's host) counts as not set. Without it, questions are answered on the phone.
+
+The signed-in account view has three switches, all off: use the cloud when online, share my approximate location, and share photos I pick. With the first on, the weather and disease tasks of a question run in the cloud when it is reachable and the farmer shares what they need; anything else, and any task the cloud fails, runs on the phone. The phone still plans and runs the turn. Each task row says `Phone` or `Cloud`.
+
+With the switch on, the question and what was found are also sent so that the cloud writes and judges the answer, which is shown with its sources and without the phone's own facts. The phone writes it instead when the cloud fails or is too slow, when a task used a location that is not shared, or when the phone found official spray products. The answer says `Answer written by: Cloud` or `Phone` ([ADR 0023](../../docs/decisions/0023-cloud-written-answers.md)). Signing out turns the switches off. Nothing here has been run against the real server ([ADR 0022](../../docs/decisions/0022-cloud-tasks.md)).
+
+`test/live_backend_test.dart` asks one question of a real backend. It is skipped unless `CROPTIMUM_LIVE_BACKEND` holds the address; the account comes from `CROPTIMUM_LIVE_EMAIL` and `CROPTIMUM_LIVE_PASSWORD`.
+
 ## Files the app looks for on the phone
 
 None of these are in git or in the APK. Each agent works, or is left out, by what is there. The folders are inside the app's documents folder.

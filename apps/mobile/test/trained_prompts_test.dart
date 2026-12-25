@@ -50,4 +50,24 @@ void main() {
       throwsStateError,
     );
   });
+
+  test(
+    'answering uses trained prompts only for the adapters that are ready',
+    () {
+      final one = trainedAnsweringPrompts({SlmRole.synthesizer});
+      expect(one.synthesizer, AnsweringPrompts.trainedSynthesizer);
+      expect(one.synthesizerExamples, isEmpty);
+      expect(one.judge, AnsweringPrompts.judgeInstructions);
+      expect(one.judgeExamples, isNotEmpty);
+
+      final none = trainedAnsweringPrompts(const {});
+      expect(none.synthesizer, AnsweringPrompts.synthesizerInstructions);
+      expect(none.synthesizerExamples, isNotEmpty);
+
+      expect(
+        trainedAnsweringPrompts(both).judge,
+        AnsweringPrompts.trainedJudge,
+      );
+    },
+  );
 }

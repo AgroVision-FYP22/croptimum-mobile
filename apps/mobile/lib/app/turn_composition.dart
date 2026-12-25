@@ -6,6 +6,8 @@ import 'package:croptimum_blackboard/croptimum_blackboard.dart';
 import 'package:croptimum_contracts/croptimum_contracts.dart';
 import 'package:croptimum_orchestration/croptimum_orchestration.dart';
 
+import 'cloud_finalizer.dart';
+import 'cloud_first_placement.dart';
 import 'placement_observations.dart';
 import 'turn_inputs/turn_input_resolver.dart';
 import 'turn_inputs/turn_inputs.dart';
@@ -20,6 +22,13 @@ const turnTransferBudgetBytes = 5 * 1024 * 1024;
 
 /// How many times a task may be tried in one turn, as the placement budget.
 const turnAttemptBudget = 4;
+
+/// Tries of one task in a turn on the phone, the executor's usual number.
+const phoneTaskAttempts = 2;
+
+/// Tries of one task in a hybrid turn: one in the cloud, then as many on the
+/// phone as a task has without it.
+const hybridTaskAttempts = 3;
 
 /// Says why an implementation cannot run right now, or null when it can.
 /// Used for things only the device knows, such as a missing model file.
@@ -66,7 +75,8 @@ Future<int> abandonUnfinishedTurns(DurableWorkflowStateStore store) async {
 /// placement budget's, so a task is not placed that cannot finish in time.
 ///
 /// With [answeredQuestion] and [inference], the model answers that question
-/// above the checked facts instead of rewording them.
+/// above the checked facts instead of rewording them. [wrapFinalizer] may put
+/// another finalizer around the phone's.
 WorkflowExecutor buildWorkflowExecutor({
   required List<AgentRegistration> registrations,
   required WorkflowStateStore store,
@@ -81,8 +91,10 @@ WorkflowExecutor buildWorkflowExecutor({
   Duration retryDelay = const Duration(seconds: 1),
   SlmInference? inference,
   FinalizerPrompts finalizerPrompts = const FinalizerPrompts(),
+  AnsweringPrompts answeringPrompts = const AnsweringPrompts(),
   String? answeredQuestion,
   void Function(OperationId, Object, StackTrace)? onRunnerError,
+  WorkflowFinalizer Function(WorkflowFinalizer phone)? wrapFinalizer,
 }) {
   final now = clock ?? DateTime.now;
   final context = _RegistrationPlacementContext(
@@ -94,11 +106,19 @@ WorkflowExecutor buildWorkflowExecutor({
     readiness: readiness,
     clock: now,
   );
+  final phoneFinalizer = _finalizer(
+    registrations,
+    now,
+    inference,
+    finalizerPrompts,
+    answeringPrompts,
+    answeredQuestion,
+  );
   return WorkflowExecutor(
     stateStore: store,
     catalogProvider: (plan) => _catalogFor(registrations, plan),
     placement: PolicyTaskPlacementCoordinator(
-      policy: TaskPlacementPolicy(),
+      policy: CloudFirstPlacementPolicy(),
       requestProvider: CatalogPlacementRequestProvider(context),
       implementationResolver: context,
     ),
@@ -118,14 +138,12 @@ WorkflowExecutor buildWorkflowExecutor({
       onRunnerError: onRunnerError,
     ),
     identityGenerator: identities ?? RandomIdentityGenerator(),
-    finalizer: _finalizer(
-      registrations,
-      now,
-      inference,
-      finalizerPrompts,
-      answeredQuestion,
-    ),
+    finalizer: wrapFinalizer?.call(phoneFinalizer) ?? phoneFinalizer,
+    maxJudgeRevisions: judgeRevisions,
     retryDelay: retryDelay,
+    maxTaskAttempts: turn.mode == ExecutionMode.hybrid
+        ? hybridTaskAttempts
+        : phoneTaskAttempts,
   );
 }
 
@@ -134,6 +152,7 @@ WorkflowFinalizer _finalizer(
   DateTime Function() now,
   SlmInference? inference,
   FinalizerPrompts prompts,
+  AnsweringPrompts answeringPrompts,
   String? answeredQuestion,
 ) {
   final gate = DeterministicFinalizer(
@@ -148,6 +167,7 @@ WorkflowFinalizer _finalizer(
           question: answeredQuestion,
           inference: inference,
           evidenceGate: gate,
+          prompts: answeringPrompts,
         );
 }
 

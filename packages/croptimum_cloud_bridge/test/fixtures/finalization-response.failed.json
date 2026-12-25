@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "turnId": "turn-1",
+  "revision": 1,
+  "requestId": "fin-1",
+  "taskIdsToRevise": [],
+  "citations": [],
+  "partial": false,
+  "error": {
+    "code": "unavailable"
+  },
+  "producedAt": "2026-12-25T06:30:00.000Z",
+  "implementationVersion": "finalizer-1"
+}

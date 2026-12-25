@@ -1,0 +1,29 @@
+{
+  "correlation": {
+    "v": 1,
+    "turnId": "turn-1",
+    "revision": 1,
+    "taskId": "t1",
+    "attempt": 1,
+    "requestId": "req-t1",
+    "op": "weather.forecast",
+    "site": "cloud",
+    "implId": "weather.forecast.cloud"
+  },
+  "inputs": {
+    "location": {
+      "kind": "payload",
+      "payloadType": "Location",
+      "value": {
+        "lat": 7.29,
+        "lon": 80.63
+      }
+    },
+    "date": {
+      "kind": "text",
+      "value": "2026-12-26"
+    }
+  },
+  "deadlineAt": "2026-12-25T06:30:20.000Z",
+  "locale": "en-LK"
+}

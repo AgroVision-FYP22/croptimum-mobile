@@ -14,6 +14,7 @@ import 'android_photos.dart';
 import 'android_residency_backend.dart';
 import 'android_slm_backend.dart';
 import 'assistant_turn.dart';
+import 'cloud_access.dart';
 import 'disease_files.dart';
 import 'local_models.dart';
 import 'placement_observations.dart';
@@ -122,8 +123,9 @@ const _finalizerAdapters = bool.fromEnvironment(
 );
 
 /// Lets the model answer the farmer's question above the checked facts, with
-/// `--dart-define=CROPTIMUM_ANSWERING=true` (ADR 0020). The present adapters
-/// only learned to reword, so this leaves both of them out.
+/// `--dart-define=CROPTIMUM_ANSWERING=true` (ADR 0020). Both roles then
+/// have their own adapters. For development only: that Judge stopped 7 of the 70
+/// wrong answers of that Synthesizer.
 const _answersQuestion = bool.fromEnvironment('CROPTIMUM_ANSWERING');
 
 /// The pinned adapters this build uses. A role is left out when its adapter is
@@ -131,9 +133,13 @@ const _answersQuestion = bool.fromEnvironment('CROPTIMUM_ANSWERING');
 const pinnedAdapters = <SlmRole, PinnedFile>{
   if (_wholePlanPlanner && customPlannerAdapter == '')
     SlmRole.planner: plannerAdapter,
-  if (_finalizerAdapters && !_answersQuestion && customSynthesizerAdapter == '')
+  if (_finalizerAdapters && _answersQuestion)
+    SlmRole.synthesizer: answeringSynthesizerAdapter
+  else if (_finalizerAdapters && customSynthesizerAdapter == '')
     SlmRole.synthesizer: synthesizerAdapter,
-  if (_finalizerAdapters && !_answersQuestion && customJudgeAdapter == '')
+  if (_finalizerAdapters && _answersQuestion)
+    SlmRole.judge: answeringJudgeAdapter
+  else if (_finalizerAdapters && customJudgeAdapter == '')
     SlmRole.judge: judgeAdapter,
 };
 
@@ -166,6 +172,7 @@ Future<AssistantTurnService> createAssistantService({
   SlmBackend Function(SlmBackend backend)? observeBackend,
   PhotoBytes? readPhoto,
   DateTime Function()? clock,
+  CloudAccess? cloud,
 }) async {
   if (_trainedPlanner && _wholePlanPlanner) {
     throw StateError('Choose one trained Planner, not both.');
@@ -219,6 +226,8 @@ Future<AssistantTurnService> createAssistantService({
   final hasPlannerAdapter = adapters.containsKey(SlmRole.planner);
   final backend = AndroidSlmBackend(adapters: adapters);
   return AssistantTurnService(
+    cloud: cloud,
+    cloudPhotos: readPhoto ?? AndroidPhotos().bytes,
     registrations: registrations,
     store: store,
     inputBuilder: TurnInputBuilder(
@@ -253,6 +262,7 @@ Future<AssistantTurnService> createAssistantService({
       pinned: pinnedAdapters.keys.toSet(),
     ),
     answersQuestion: _answersQuestion,
+    answeringPrompts: trainedAnsweringPrompts(adapters.keys.toSet()),
     namesDisease: switch (disease.services) {
       null => null,
       final services => (question, crop) => namesDisease(

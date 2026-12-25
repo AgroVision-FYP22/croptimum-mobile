@@ -1,21 +1,21 @@
 # Croptimum cloud bridge
 
-The Cloud Bridge connects the mobile app to the authenticated `product-agrovision` gateway. It handles transport, authentication, and request mapping. Report authentication expiry, transport failures, and cancellation where supported as typed outcomes. The orchestration components handle turn ownership, placement, and workflow state.
+The Cloud Bridge connects the mobile app to the authenticated `product-agrovision` gateway. It handles transport, sign-in and request mapping. The orchestration components handle turn ownership, placement and workflow state. The wire behaviour is in [the bridge contract](../../docs/contracts/bridge.md).
 
-## Cloud mode
+## Built
 
-Send the whole turn through the existing chat APIs. Map the final answer and any WebSocket progress back to the mobile app. If the link drops after submission, the turn stays cloud-owned. Refresh the transcript after reconnection and reconcile the outcome when the saved exchange is unambiguous. Reliable status lookup by client turn ID and safe resubmission would need separate backend support.
+- `CloudTaskRunner`: a `TaskRunner` that sends one specialist task to `POST /edge/tasks` and returns a `TaskOutcome`. Expected problems are failed or cancelled outcomes, never exceptions.
+- `CloudFinalizationClient`: sends a turn's blackboard to `POST /edge/finalizations` and returns a pass, revise or abstain decision, or throws `CloudFailure`. It checks that the reply answers the request and that its content matches the decision.
+- Both send by the same rules: one token refresh, one resend of the same bytes after a dropped connection, a deadline corrected for the server's clock, cancellation, and one meaning for each status.
+- `HttpSend` and `DartIoHttpTransport`: one exchange with a 2 MB reply limit and no redirects.
+- `AuthClient`: the backend's `/auth` routes, with typed failures.
+- `AccountSession`: the sign-in, over `AuthClient` and a `TokenStore` the app supplies. It is the runner's `AccessTokenSource`.
+- Privacy: positions are rounded to two decimals, photo metadata (including GPS) is removed before hashing and upload, the phone's photo reference is not sent, and nothing is logged.
 
-## Hybrid mode
+A JPEG's orientation is kept, written into a new EXIF block that holds nothing else.
 
-Send one supported specialist operation with its permitted typed inputs and an attempt ID. Return the typed finding with its provenance, or report a confirmed failure or an unknown remote outcome. After an ambiguous disconnect, use the same request ID to recover the task status or result.
+The app supplies the `ValueCodec`s for structured inputs and result payloads (they live with the agents), a photo loader, and the implementation version it registered. The bridge depends only on `croptimum_contracts`.
 
-The phone keeps ownership of the workflow. The [Workflow Executor](../croptimum_orchestration/lib/src/workflow_executor/README.md) checks that the reply matches an eligible attempt and the current input versions before committing it. Report transfer sizes and timings to support placement estimates. Transcript synchronization remains a separate operation.
+## Not built
 
-## Backend changes in `product-agrovision`
-
-- **Gateway.** Add authenticated task submission and status or result lookup. Validate each operation against the supported set, check its inputs and caller access, and return a typed outcome.
-- **Task records.** Persist the request and outcome so the phone can recover after disconnecting. Resubmitting the same request ID and inputs should return the existing status or result. Reject reuse of an ID with different inputs.
-- **Operation adapters.** Execute the requested operation through an existing backend service or an internal single-worker adapter in `agentic-engine`. Return findings and evidence that meet the operation's contract. The existing chat API continues to handle whole-turn execution.
-
-Test the mobile flows with fake transports first. A read-only Weather operation is a candidate for the first live integration. Check that the available forecast fields and provenance meet its needs, then test recovery when the backend finishes but the phone loses the reply. Decide the exact request and result contracts, status transitions, and implementation during development.
+The whole-turn chat API, synchronization and transfer measurements. Placement and fallback to the phone are the app's ([ADR 0022](../../docs/decisions/0022-cloud-tasks.md)). Tests use fake transports and a loopback server; the bridge has not been run against the real backend.

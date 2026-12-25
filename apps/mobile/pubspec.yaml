@@ -13,6 +13,7 @@ dependencies:
   croptimum_agent_runtime: ^0.1.0
   croptimum_agents: ^0.1.0
   croptimum_blackboard: ^0.1.0
+  croptimum_cloud_bridge: ^0.1.0
   croptimum_contracts: ^0.1.0
   croptimum_device_runtime: ^0.1.0
   croptimum_knowledge: ^0.1.0
@@ -21,6 +22,7 @@ dependencies:
   crypto: ^3.0.8
   flutter:
     sdk: flutter
+  flutter_secure_storage: ^11.2.0
   geolocator: ^14.2.0
   path_provider: ^2.1.7
 

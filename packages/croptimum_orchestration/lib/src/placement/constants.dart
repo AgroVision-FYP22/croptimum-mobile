@@ -14,4 +14,4 @@ const placementHysteresisFraction = 0.10;
 const placementPublicPrivacyClass = 'public';
 const placementLocationPrivacyClass = 'location';
 const placementCropContextPrivacyClass = 'crop_context';
-const placementImagePrivacyClass = 'image';
+const placementImagePrivacyClass = 'photo';

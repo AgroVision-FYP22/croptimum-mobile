@@ -8,13 +8,21 @@ import 'package:croptimum_contracts/croptimum_contracts.dart';
 /// (`llama-server --jinja`). The Planner still builds the prompt, grammar and
 /// token limit; only the runtime differs from the phone.
 final class HttpSlmInference implements SlmInference {
-  HttpSlmInference({required this.endpoint, this.adapterScale});
+  HttpSlmInference({
+    required this.endpoint,
+    this.adapterScale,
+    this.adapterId = 0,
+  });
 
   final Uri endpoint;
 
   /// How strongly the server applies its LoRA adapter, so that one server can
   /// serve roles with and without it. Null keeps the server's own setting.
   final double? adapterScale;
+
+  /// Which of the server's `--lora` files [adapterScale] applies to, in the
+  /// order they were given. The server leaves the others out.
+  final int adapterId;
 
   String? lastOutput;
   String? lastFinishReason;
@@ -66,7 +74,7 @@ final class HttpSlmInference implements SlmInference {
         'grammar': ?request.outputGrammar,
         if (adapterScale case final scale?)
           'lora': [
-            {'id': 0, 'scale': scale},
+            {'id': adapterId, 'scale': scale},
           ],
         ...settings,
       }).timeout(request.timeout ?? const Duration(minutes: 5));

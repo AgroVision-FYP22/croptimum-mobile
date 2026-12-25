@@ -37,6 +37,21 @@ FinalizerPrompts trainedFinalizerPrompts(
         },
 );
 
+/// The prompts for answering the question that fit the adapters that are
+/// [ready]. Trained instructions go without examples, as in the training.
+AnsweringPrompts trainedAnsweringPrompts(Set<SlmRole> ready) {
+  const bare = AnsweringPrompts();
+  const trained = AnsweringPrompts.trained();
+  final synthesizer = ready.contains(SlmRole.synthesizer) ? trained : bare;
+  final judge = ready.contains(SlmRole.judge) ? trained : bare;
+  return AnsweringPrompts(
+    synthesizer: synthesizer.synthesizer,
+    synthesizerExamples: synthesizer.synthesizerExamples,
+    judge: judge.judge,
+    judgeExamples: judge.judgeExamples,
+  );
+}
+
 /// The adapters [pinned] in `local_models.dart` were trained with `short`.
 String _setting(SlmRole role, String setting, Set<SlmRole> pinned) {
   if (!pinned.contains(role)) return setting;

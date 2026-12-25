@@ -1,8 +1,8 @@
 # Cloud Bridge and synchronization
 
-**Earlier proposal.** The existing chat routes are a source reference. The new task and sync routes below are design candidates. See the [Cloud Bridge package guide](../../packages/croptimum_cloud_bridge/README.md) and the [Executor guide](../../packages/croptimum_orchestration/lib/src/workflow_executor/README.md) for the current handling of unresolved remote outcomes.
+Section B describes what the mobile bridge implements today: `POST /edge/tasks` and sign-in. Section A and the parts of section C about sync are design notes that are not built. See the [Cloud Bridge package guide](../../packages/croptimum_cloud_bridge/README.md) and the [Executor guide](../../packages/croptimum_orchestration/lib/src/workflow_executor/README.md) for the handling of unresolved remote outcomes.
 
-Use one authenticated backend gateway. Never call the engine, its evaluation route or its checkpoint store directly from the app. The existing **whole-turn** API and the proposed **task** API have different ownership and retry guarantees. Feature flags for delegation and sync default off until server contract tests pass.
+Use one authenticated backend gateway. Never call the engine, its evaluation route or its checkpoint store directly from the app. The **whole-turn** API and the **task** API have different ownership and retry guarantees.
 
 ## A. Current server-owned chat
 
@@ -20,26 +20,51 @@ The server can finish a turn after the socket disconnects. Mirror `pending → s
 
 Cloud Judge owns final text. The backend stores the public reasoning graph and a private audit snapshot separately. It currently drops the engine's top-level citations from the chat message contract. Display only returned provenance. Add a citation column and response mapping in the cloud repo before claiming end-to-end citation parity. Never expose `state_snapshot` to reconstruct citations.
 
-## B. Proposed phone-owned task protocol
+## B. Phone-owned tasks: `POST /edge/tasks`
 
-**These routes are new work in the cloud repository.** A delegated task is one bounded, read-only specialist operation. The phone still plans, schedules, synthesizes, judges and finalizes. Do not tunnel requests through chat. The gateway maps a mobile session to the authenticated account for authorization without creating a LangGraph conversation. A local UUID is correlation data, never proof of ownership.
+A delegated task is one bounded, read-only specialist operation. The phone still plans, schedules, synthesizes, judges and finalizes. The server side is defined in `product-agrovision` (`shared/src/agrovision_shared/edge_handle/wire.py`, `backend/src/api/routes/edge_routes.py`); at the time of writing it is on the branch `feat/edge-cloud-handover`, so it is not assumed to be deployed. The phone client is `CloudTaskRunner`. The app uses it for `weather.forecast`, `disease.identify` and `disease.lookup` in a hybrid turn ([ADR 0022](../decisions/0022-cloud-tasks.md)).
 
-| Gateway route | v1 contract |
+**Request.** Bearer token. The body is a `TaskRequest` ([runtime contracts](runtime.md)) with `site: cloud`, as `application/json`, or as `multipart/form-data` with the JSON in the field `request` and each photo as a file part (at most 2 photos of 5 MiB). A photo is matched to its `ArtifactRef` by size, type and SHA-256. There is no version envelope and no `Idempotency-Key` header: `correlation.requestId` identifies the request.
+
+**Reply.** The request is answered synchronously with 200 and a `TaskResult`; a task that could not be done is `failed` or `cancelled` with a typed error. `findings` carry what was found; `payload` may be absent. The result's correlation must equal the request's.
+
+| HTTP status | Phone's failure code |
 |---|---|
-| `GET /v1/capabilities` | Return `{v,expiresAt,implementations:AgentCapabilities[],limits}`. Match a compiled allowlist. Missing, expired or incompatible catalog disables delegation. |
-| `POST /v1/artifacts` | Authorized multipart upload of a sanitized image plus digest and operation ID. Return `{id,sha256,mime,bytes,expiresAt}`. Private owner-scoped handle, 15-minute pilot TTL. Recheck digest before use. |
-| `POST /v1/tasks` | Header `Idempotency-Key: <requestId>`. Body `{v:1,policyVersion,request:TaskRequest}` per [runtime contracts](runtime.md). Return 202 `{requestId,state,nextPollMs}` or 200 `{requestId,state,result:TaskResult}`. |
-| `GET /v1/tasks/{requestId}` | Return same representation. States queued, running, succeeded, failed or cancelled. Terminal states always include the typed result. |
-| `DELETE /v1/tasks/{requestId}` | Best-effort cancel. Return the current status, including an already finished outcome. Never assume cancellation erased work. |
-| `POST /v1/sync/turns` | Consented public record `{v,operationId,sessionId,turnId,revision,parentId?,baseVersion,question,answer,citations,steps,origin}`. Return `{operationId,serverVersion}` or 409. No graph execution. |
+| 400, 413 | `invalidInput` |
+| 401 | refresh once and resend, then `auth` |
+| 403 | `denied` (includes missing AI-processing consent) |
+| 409 (request id reused for a different request) | `conflict` |
+| 429 | `rateLimited`, with `Retry-After` |
+| 503 and other 5xx | `unavailable`, retryable |
+| anything else, or an unreadable 200 | `badResult` |
 
-1. Route → service → repository/client. Gateway authenticates, checks operation scope, attachment ownership, payload size, rate limit, expiry, input digest and contract. Persist a unique account/request ID with canonical body digest before execution. Same key and body returns recorded status. Changed body returns 409. Keep status and deduplication for at least 24 h in the pilot. An expired key is unresolved, never proof of nonexecution.
-2. The backend calls an internal engine adapter for exactly one registry operation. Map `requestId → AgentRequest.request_id`, prefix of `op → target`, allowlisted intent and a bounded subquestion from declared inputs. Map the scoped photo, limited field context and declared peer values explicitly. Reject an operation the cloud implementation cannot faithfully restrict. Never run the whole graph, change checkpoint history or trigger a product write.
-3. Map `AgentResult.source/status/payload_type` and worker-specific fields to the declared tag. Require source evidence and coverage. For example, one matching daily forecast becomes `Forecast`, with issue and validity supplied by the source adapter. A weather payload lacking dates or units cannot substantiate current conditions. A peer request becomes a gap. Strip private notes, drafts, internal tool traces, prompts and unapproved fields. Validate again on the phone before acceptance.
-4. Use HTTPS/WSS, a 5 s connection timeout and the remaining task deadline. Poll after 1, 2, then at most every 5 s, respecting longer server delays. Read-only polling does not mint attempts. On disconnect, continue independent tasks, then query status using the same ID. Retransmit identical bytes at most once while the deduplication window is valid. A new compatible local attempt requires a fenced remote attempt, remaining budget and permission. The same invocation has at most one accepted result.
-5. Map 400/422 to invalid input, 401 to one shared refresh, 403 to denied, 404 to unavailable or unknown status, 409 to conflict, 413 to invalid size, 429 to rate limiting and 5xx to transient unavailability. For an ambiguous POST consult status first. Invalid correlation, evidence, site, model identity or payload never becomes a successful result.
+**Resends.** The gateway replays its answer for a repeated request id and ignores `deadlineAt` when comparing, so the phone resends after a dropped connection (same bytes, once) and, once, after an early `timeout` when the reply's `Date` header shows that the phone's clock is wrong. One run sends at most 3 requests. It waits about 1 s past the deadline so that the server's own timeout arrives.
+
+### Writing the answer: `POST /edge/finalizations`
+
+The phone client is `CloudFinalizationClient` ([ADR 0023](../decisions/0023-cloud-written-answers.md)). The body is `v` 1, `turnId`, `revision`, `requestId` (new for each revision, kept on a resend), `question`, `locale`, `deadlineAt`, `revisionsLeft` and 1 to 8 `tasks`, each with `taskId`, `op`, `dependsOn`, `inputs` and either `result` or `gap`. Sending follows the same rules as a task.
+
+A reply is accepted only when `v`, `turnId`, `revision` and `requestId` are the request's, it has exactly one of a decision or an error, the content matches the decision (`pass`: `finalText` of at most 20 000 characters, with `citations` and `partial`; `revise`: `taskIdsToRevise` among those sent, while a revision remains; `abstain`: `safeReason`). Unknown fields are ignored. An error or a refused reply leaves the writing to the phone.
+
+**Not built** on the phone: a capability catalogue, status polling, remote cancel (closing the connection only stops the phone waiting), and history sync.
+
+### Sign-in
+
+The app has accounts only when built with `--dart-define=CROPTIMUM_BACKEND_URL=...` (https, or http to `localhost`, `127.0.0.1`, `[::1]` or `10.0.2.2`).
+
+| Route | Body | Notes |
+|---|---|---|
+| `POST /auth/login` | OAuth2 form, `username` is the email | 401 wrong credentials |
+| `POST /auth/register` | JSON with `first_name`, `last_name`, `email`, `password`, optional `phone`, and `accept_terms`, `confirm_age`, `consent_ai_processing` all true | 201; 409 email used. No `role`: the server default is farmer |
+| `POST /auth/refresh`, `/auth/logout` | JSON `refresh_token` | The refresh token changes at every refresh |
+| `GET /auth/me` | | `terms_current` false means the consents are needed |
+| `POST /auth/me/consents` | JSON, the three consents | Sent only when the farmer ticks them |
+
+Only the refresh token is stored, encrypted and excluded from Android backups. One refresh runs at a time. Offline or a 5xx keeps the sign-in; only a 401 ends it. A refresh is not resent after a dropped connection, so if the server had already rotated the token, the next refresh ends the sign-in. A 403 with `code: consent_required` on a task marks the account as needing consent.
 
 ## C. Privacy, continuity and synchronization
+
+Built parts are those section B describes: the client strips photo metadata, rounds positions to two decimals, keeps tokens and content out of failure text and writes no logs.
 
 - Use `/auth/login`, `/auth/refresh` and `/auth/logout`. Send bearer credentials in headers, including the WebSocket handshake. Protect refresh credentials in platform secure storage, replace tokens together after refresh and clear them on logout. No tokens in logs or URLs. Reauthenticate on failed refresh. Device-only guest records stay private until an explicit account import.
 - Track permission per data class, destination and purpose. Remove photo metadata, omit unneeded location and field identifiers, send no chat history by default and avoid raw prompts in telemetry. Recheck permissions on retry and sync. Remote execution consent and history synchronization consent are independent.

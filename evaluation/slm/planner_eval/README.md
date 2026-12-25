@@ -32,6 +32,18 @@ cd apps/mobile && CROPTIMUM_LIVE_MODEL=http://127.0.0.1:8093 CROPTIMUM_LIVE_PACK
 
 ## The evaluation set through the app's code
 
+`apps/mobile/test/full_pipeline_live_test.dart` does the same for the app as it is now, in answering mode: the weather and disease agents, the real disease pack and leaf-photo model, and all three adapters. Give the adapters in the order Planner, Synthesizer, Judge, and use the phone's own model file:
+
+```bash
+llama-server -m MODEL.gguf --lora planner-v5-long.gguf --lora synthesizer-v3-answering.gguf --lora judge-v4-answering.gguf --jinja -c 4096 -np 1 --port 8093
+```
+
+```bash
+cd apps/mobile && TFLITE_LIB_PATH=LIBTENSORFLOWLITE_C CROPTIMUM_LIVE_MODEL=http://127.0.0.1:8093 CROPTIMUM_LIVE_PACKS=FOLDER CROPTIMUM_LIVE_PHOTOS=PHOTOS flutter test test/full_pipeline_live_test.dart
+```
+
+`FOLDER` holds `packs/disease` and `models/disease`, as on the phone. Without `CROPTIMUM_LIVE_PHOTOS` the photo questions are left out. `CROPTIMUM_LIVE_BACKEND`, `CROPTIMUM_LIVE_EMAIL` and `CROPTIMUM_LIVE_PASSWORD` also use a cloud; photos are never sent to it.
+
 `apps/mobile/test/planner_eval_live_test.dart` plans each development question of the separate `planner_eval_v2` set three ways: with the labelled inputs, as a whole assistant turn that reads the inputs itself, and with the keyword plan. It records the model's reply, the Plan Validator's result and the reason for any fallback, and refuses the test questions unless `CROPTIMUM_PLANNER_EVAL_FINAL` is `yes`, which needs reviewed labels, or `unreviewed`, whose result must be reported as preliminary. The set's own `final_run.py` sets it. The agents are fakes. The set lies outside this repository, with the scoring script and the report.
 
 ```bash

@@ -56,9 +56,25 @@ const synthesizerAdapter = PinnedFile(
   sha256: '8d7f974d5ee34910dc91f2f56a9bec7b88262e511d0caef0c0bfbf86c17a18c0',
 );
 
+/// The Synthesizer's adapter for answering the question (ADR 0020), trained with
+/// `AnsweringPrompts.trainedSynthesizer`. It cannot do the rewording one's job.
+const answeringSynthesizerAdapter = PinnedFile(
+  name: 'synthesizer-v3-answering.gguf',
+  sizeBytes: 20212352,
+  sha256: '7bcb64985af5290ffad4719169e106dd7716645460bbb34cb2eff1844d254ea7',
+);
+
 /// The Judge's adapter, trained with its short prompt.
 const judgeAdapter = PinnedFile(
   name: 'judge-v3-short.gguf',
   sizeBytes: 20212352,
   sha256: '534952806255af6a9241e40c51b4a1806a3f9bf8d5c001dbd14d379021e2b9f9',
+);
+
+/// The Judge's adapter for answering the question (ADR 0020), trained with
+/// `AnsweringPrompts.trainedJudge`.
+const answeringJudgeAdapter = PinnedFile(
+  name: 'judge-v4-answering.gguf',
+  sizeBytes: 20212352,
+  sha256: '34a6ee76035803d9c68de458a435e35d7b7139e5546451eff7a7d0efcf4992a0',
 );
