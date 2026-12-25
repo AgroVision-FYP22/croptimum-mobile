@@ -76,7 +76,8 @@ Future<int> abandonUnfinishedTurns(DurableWorkflowStateStore store) async {
 ///
 /// With [answeredQuestion] and [inference], the model answers that question
 /// above the checked facts instead of rewording them. [wrapFinalizer] may put
-/// another finalizer around the phone's. [overEvidenceGate] replaces both: it
+/// another finalizer around the phone's, and is also given the check of the
+/// facts. [placementPolicy] replaces the cloud-first rule. [overEvidenceGate] replaces both: it
 /// gets only the check of the facts, which no model takes part in.
 WorkflowExecutor buildWorkflowExecutor({
   required List<AgentRegistration> registrations,
@@ -95,7 +96,9 @@ WorkflowExecutor buildWorkflowExecutor({
   AnsweringPrompts answeringPrompts = const AnsweringPrompts(),
   String? answeredQuestion,
   void Function(OperationId, Object, StackTrace)? onRunnerError,
-  WorkflowFinalizer Function(WorkflowFinalizer phone)? wrapFinalizer,
+  WorkflowFinalizer Function(WorkflowFinalizer phone, WorkflowFinalizer gate)?
+  wrapFinalizer,
+  TaskPlacementPolicy? placementPolicy,
   WorkflowFinalizer Function(WorkflowFinalizer gate)? overEvidenceGate,
 }) {
   final now = clock ?? DateTime.now;
@@ -124,7 +127,7 @@ WorkflowExecutor buildWorkflowExecutor({
     stateStore: store,
     catalogProvider: (plan) => _catalogFor(registrations, plan),
     placement: PolicyTaskPlacementCoordinator(
-      policy: CloudFirstPlacementPolicy(),
+      policy: placementPolicy ?? CloudFirstPlacementPolicy(),
       requestProvider: CatalogPlacementRequestProvider(context),
       implementationResolver: context,
     ),
@@ -146,7 +149,7 @@ WorkflowExecutor buildWorkflowExecutor({
     identityGenerator: identities ?? RandomIdentityGenerator(),
     finalizer:
         overEvidenceGate?.call(gate) ??
-        wrapFinalizer?.call(phoneFinalizer) ??
+        wrapFinalizer?.call(phoneFinalizer, gate) ??
         phoneFinalizer,
     maxJudgeRevisions: judgeRevisions,
     retryDelay: retryDelay,

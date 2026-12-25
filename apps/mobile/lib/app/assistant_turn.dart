@@ -13,14 +13,21 @@ import 'answer_sites.dart';
 import 'assistant_text.dart';
 import 'cloud_access.dart';
 import 'cloud_finalizer.dart';
+import 'cloud_planner.dart';
 import 'cloud_tasks.dart';
+import 'cost_placement.dart';
+import 'cost_task_placement.dart';
 import 'fallback_plan.dart';
 import 'named_disease_plan.dart';
+import 'placed_finalizer.dart';
+import 'placed_runner.dart';
+import 'placed_turn.dart';
 import 'placement_observations.dart';
 import 'turn_composition.dart';
 import 'turn_inputs/message_text.dart';
 import 'turn_inputs/turn_input_builder.dart';
 import 'turn_inputs/turn_inputs.dart';
+import 'turn_inputs/turn_location.dart';
 import 'turn_timing.dart';
 
 /// What the farmer asked for in one turn.
@@ -71,14 +78,24 @@ enum AssistantStatus {
 }
 
 /// Which planner made the plan.
-enum PlanSource { languageModel, keywords }
+enum PlanSource { languageModel, cloudModel, keywords }
 
-/// A plan, or none when [result] is null, and the names of the Planner choices
-/// it does not cover.
+/// A plan, or none when [result] is null, the names of the Planner choices it
+/// does not cover, and the inputs it binds to.
 typedef _Planned = ({
   PlanValidationResult? result,
   PlanSource source,
   List<String> notCovered,
+  TurnInputs inputs,
+});
+
+/// Builds an answer that ends the turn before any task runs.
+typedef _Stop = AssistantAnswer Function(
+  AssistantStatus status,
+  String notice, {
+  String? slot,
+  PlanSource? source,
+  String? detail,
 });
 
 /// A task as shown on screen.
@@ -183,6 +200,7 @@ class AssistantAnswer {
     this.answeredBy,
     this.parts,
     this.siteTest,
+    this.placement,
   });
 
   final String turnId;
@@ -214,6 +232,25 @@ class AssistantAnswer {
 
   /// What happened when the sites were chosen by a developer, or null.
   final AnswerTest? siteTest;
+
+  /// The record of cost placement, as JSON values, or null when it is off.
+  final Map<String, Object?>? placement;
+
+  AssistantAnswer withPlacement(Map<String, Object?> record) => AssistantAnswer(
+    turnId: turnId,
+    status: status,
+    tasks: tasks,
+    inputs: inputs,
+    text: text,
+    notice: notice,
+    missingSlot: missingSlot,
+    planSource: planSource,
+    detail: detail,
+    answeredBy: answeredBy,
+    parts: parts,
+    siteTest: siteTest,
+    placement: record,
+  );
 }
 
 /// Runs one question end to end from the phone: builds the inputs, resolves the
@@ -247,6 +284,7 @@ class AssistantTurnService {
     this.namesDisease,
     this.cloud,
     this.cloudPhotos,
+    this.placement,
     bool choosesSites = answerSitesSwitch,
   }) : choosesSites = !kReleaseMode && choosesSites,
        assert(
@@ -295,6 +333,10 @@ class AssistantTurnService {
   /// Null when the app has no backend: every turn then stays on the phone.
   final CloudAccess? cloud;
 
+  /// Places the steps of a hybrid turn by cost (ADR 0027). Null, the default,
+  /// keeps the cloud-first rule.
+  final CostPlacement? placement;
+
   /// Whether a request may choose its [AssistantRequest.sites]. Never in a
   /// release build.
   final bool choosesSites;
@@ -311,6 +353,8 @@ class AssistantTurnService {
 
   late final CloudFinalizationClient? _cloudFinalizer = cloud
       ?.finalizationClient(codecs: codecsFrom(registrations));
+
+  late final CloudPlanClient? _cloudPlans = cloud?.planClient();
 
   late final RequestIdentityGenerator _ids =
       identities ?? RandomIdentityGenerator(clock: _clock);
@@ -378,6 +422,7 @@ class AssistantTurnService {
     AssistantRequest request, {
     void Function(List<AssistantTask> tasks)? onUpdate,
   }) async {
+    final elapsed = Stopwatch()..start();
     final now = _clock();
     final turnId = 'turn-${_ids.createId()}';
     final inputs = await inputBuilder.build(
@@ -453,12 +498,10 @@ class AssistantTurnService {
     }
 
     final asked = await cloud?.settingsForTurn() ?? UserExecutionSettings();
-    var mode = resolve(
-      asked,
-      asked.preference == ModePreference.hybrid
-          ? await _linkSnapshot(now)
-          : PlacementSnapshot(takenAt: now.toUtc()),
-    );
+    final snapshot = asked.preference == ModePreference.hybrid
+        ? await _linkSnapshot(now)
+        : PlacementSnapshot(takenAt: now.toUtc());
+    var mode = resolve(asked, snapshot);
     // When the cloud cannot be used the turn runs on the phone, and the phone
     // never hands the turn itself to the cloud.
     if (asked.preference == ModePreference.hybrid &&
@@ -467,6 +510,9 @@ class AssistantTurnService {
         UserExecutionSettings(),
         PlacementSnapshot(takenAt: now.toUtc()),
       );
+      if (snapshot.link == LinkState.down) {
+        await placement?.startedOffline(await observations.read(now));
+      }
     }
     if (mode is! ModeResolved) {
       return stop(
@@ -474,7 +520,88 @@ class AssistantTurnService {
         AssistantText.couldNotStart(request.locale),
       );
     }
-    final turn = mode.turn;
+    var turn = mode.turn;
+
+    final costs = placement;
+    final access = cloud;
+    var cloudTurn = access == null || turn.mode != ExecutionMode.hybrid
+        ? null
+        : CloudTurn(
+            runner: _cloudRunner!,
+            signedIn: () => access.session.state == AccountState.signedIn,
+            attemptLimit: access.attemptLimit,
+          );
+    PlacedTurn? placed;
+    if (costs != null && cloudTurn != null) {
+      final permissions = turn.permissions;
+      final measured = placed = await costs.begin(
+        observations: observations,
+        inference: inference,
+        phoneModelInstalled:
+            inference != null && (await localModel?.isInstalled() ?? true),
+        permissions: permissions,
+        question: (
+          text: request.question,
+          hasPhoto: imageBytes > 0,
+          photoBytes: imageBytes,
+          placeCount: inputs.location?.source == LocationSource.questionPlace
+              ? 1
+              : inputs.locationProblem == LocationProblem.ambiguousPlace
+              ? 2
+              : 0,
+        ),
+        elapsed: elapsed,
+        pollInterval: pollInterval,
+        clock: _clock,
+      );
+      cloudTurn = CloudTurn(
+        runner: _cloudRunner!,
+        signedIn: cloudTurn.signedIn,
+        attemptLimit: cloudTurn.attemptLimit,
+        onLostLink: (operation, until, cancellation) =>
+            measured.waitForLink(stepOf(operation), until, cancellation),
+      );
+      measured.cloud = cloudTurn;
+      if (await measured.chooseStart() == StartChoice.phoneOnly) {
+        // Today's phone turn: nothing of it goes to the cloud.
+        final alone = resolve(
+          UserExecutionSettings(),
+          PlacementSnapshot(takenAt: now.toUtc()),
+        );
+        if (alone is ModeResolved) turn = alone.turn;
+        cloudTurn = measured.cloud = null;
+      }
+    }
+    try {
+      final answer = await _run(
+        request,
+        turn,
+        inputs,
+        stop,
+        cloudTurn: cloudTurn,
+        placed: placed,
+        onUpdate: onUpdate,
+        cloudWanted: asked.preference == ModePreference.hybrid,
+      );
+      return placed == null
+          ? answer
+          : answer.withPlacement(await placed.finish());
+    } finally {
+      await placed?.finish();
+    }
+  }
+
+  /// Plans [turn], validates the plan and runs it.
+  Future<AssistantAnswer> _run(
+    AssistantRequest request,
+    ResolvedTurn turn,
+    TurnInputs inputs,
+    _Stop stop, {
+    required CloudTurn? cloudTurn,
+    required PlacedTurn? placed,
+    required void Function(List<AssistantTask> tasks)? onUpdate,
+    required bool cloudWanted,
+  }) async {
     final catalog = catalogForTurn(registrations, turn);
 
     final answerable = {
@@ -482,8 +609,22 @@ class AssistantTurnService {
     };
 
     final planning = _planningCancel = Completer<void>();
-    final planned = await _plan(request, turn, catalog, inputs, planning);
+    final planTimer = Stopwatch()..start();
+    final planned = await _plan(
+      request,
+      turn,
+      catalog,
+      inputs,
+      planning,
+      placed: placed,
+      cloudTurn: cloudTurn,
+    );
     _planningCancel = null;
+    placed?.planningDone(switch (planned?.source) {
+      PlanSource.cloudModel => StepPlace.cloud,
+      PlanSource.languageModel => StepPlace.phone,
+      PlanSource.keywords || null => null,
+    }, planTimer.elapsed);
     if (planning.isCompleted) {
       return stop(AssistantStatus.cancelled, '', source: planned?.source);
     }
@@ -538,15 +679,18 @@ class AssistantTurnService {
       );
     }
 
+    await placed?.placeWorkers(result.plan!);
     return _execute(
       request,
       result.plan!,
       catalog,
-      inputs,
+      planned.inputs,
       planned.source,
       notCovered,
       onUpdate,
-      cloudWanted: asked.preference == ModePreference.hybrid,
+      cloudWanted: cloudWanted,
+      cloudTurn: cloudTurn,
+      placed: placed,
     );
   }
 
@@ -580,7 +724,8 @@ class AssistantTurnService {
       spec.plannerLabel?.name ?? spec.id.value.split('.').first;
 
   /// One local planning call when a model is available, then the keyword
-  /// plan if the model is absent, fails or is rejected by validation.
+  /// plan if the model is absent, fails or is rejected by validation. When
+  /// [placed] chose a cloud plan, the cloud is asked first.
   ///
   /// The trained Planner may also decline. That is its answer, so the keyword
   /// rules do not overrule it. Only an attached photo is still looked at,
@@ -591,33 +736,113 @@ class AssistantTurnService {
     ResolvedTurn turn,
     OperationCatalog catalog,
     TurnInputs inputs,
-    Completer<void> cancellation,
-  ) async {
+    Completer<void> cancellation, {
+    required PlacedTurn? placed,
+    required CloudTurn? cloudTurn,
+  }) async {
     final slots = inputs.planningInputs;
-    Future<PlanValidationResult> validate(PlannerProposal proposal) async =>
-        PlanValidator().validate(
-          ValidatePlanRequest(
-            proposal: await _withNamedDisease(
-              proposal,
-              request.question,
-              catalog,
-              inputs,
-            ),
-            turn: turn,
-            catalog: catalog,
-            inputs: slots,
+    Future<PlanValidationResult> validate(
+      PlannerProposal proposal, [
+      TurnInputs? extended,
+    ]) async {
+      final known = extended ?? inputs;
+      return PlanValidator().validate(
+        ValidatePlanRequest(
+          proposal: await _withNamedDisease(
+            proposal,
+            request.question,
+            catalog,
+            known,
           ),
-        );
+          turn: turn,
+          catalog: catalog,
+          inputs: known.planningInputs,
+        ),
+      );
+    }
 
-    final model = inference;
+    PlanningRequest ask(DateTime deadline) => PlanningRequest(
+      turn: turn,
+      question: request.question.trim(),
+      catalog: catalog,
+      inputs: slots,
+      locale: request.locale,
+      deadline: deadline,
+      cancellation: cancellation.future,
+    );
+
     var declined = false;
+    var declinedBy = PlanSource.languageModel;
     var notCovered = const <String>[];
+    // The cloud and the phone share one planning time.
+    final planningEnd = placed == null
+        ? null
+        : DateTime.now().add(planningTimeout);
+    if (placed != null &&
+        cloudTurn != null &&
+        placed.choice == StartChoice.cloudPlan) {
+      final planner = CloudPlanner(
+        client: _cloudPlans!,
+        inputs: inputs,
+        today: _date(_clock().toLocal()),
+        requestId: _ids.createId(),
+        onLostLink: (until, cancelled) =>
+            placed.waitForLink(TurnStep.planner, until, cancelled),
+      );
+      final limit = DateTime.now().add(placed.placement.planLimit);
+      try {
+        final proposal = await planner.propose(
+          ask(limit.isBefore(planningEnd!) ? limit : planningEnd),
+        );
+        final result = await validate(proposal, planner.inputs);
+        placed.cloudPlanReplied(emergency: planner.emergency!);
+        if (result.status != PlanValidationStatus.invalid) {
+          return (
+            result: result,
+            source: PlanSource.cloudModel,
+            notCovered: notCovered,
+            inputs: planner.inputs,
+          );
+        }
+        placed.cloudPlanRejected('invalidPlan');
+      } on PlannerException catch (error) {
+        if (error.code == PlannerFailureCode.cancelled) return null;
+        if (planner.emergency case final emergency?) {
+          placed.cloudPlanReplied(emergency: emergency);
+        }
+        final failure = planner.failure;
+        if (failure == null &&
+            error.code == PlannerFailureCode.unsupportedRequest) {
+          declined = true;
+          declinedBy = PlanSource.cloudModel;
+        }
+        placed.cloudPlanRejected(failure?.name ?? error.code.name);
+        switch (failure) {
+          case TaskFailureCode.unsupported:
+            placed.placement.cloudPlansMissing = true;
+          case TaskFailureCode.network ||
+              TaskFailureCode.timeout ||
+              TaskFailureCode.unavailable ||
+              TaskFailureCode.auth ||
+              TaskFailureCode.denied:
+            cloudTurn.fail(failure!);
+          default:
+            break;
+        }
+      }
+    }
+
+    final model =
+        placed == null || placed.phoneModelAllowed && placed.choice != null
+        ? inference
+        : null;
     final trained = trainedPrompt;
     final wholePlan = wholePlanPrompt;
     final usesAdapter = trained != null || wholePlan != null;
     // A photo without words leaves a trained Planner nothing to read.
     final readable = !usesAdapter || request.question.trim().isNotEmpty;
-    if (readable &&
+    if (!declined &&
+        readable &&
         model != null &&
         (await localModel?.isInstalled() ?? true)) {
       final onMetrics = traceTurnTiming ? logPlannerTiming : null;
@@ -644,17 +869,9 @@ class AssistantTurnService {
               onMetrics: onMetrics,
             );
       try {
+        // The planner measures its deadline on the real clock.
         final proposal = await planner.propose(
-          PlanningRequest(
-            turn: turn,
-            question: request.question.trim(),
-            catalog: catalog,
-            inputs: slots,
-            locale: request.locale,
-            // The planner measures its deadline on the real clock.
-            deadline: DateTime.now().add(planningTimeout),
-            cancellation: cancellation.future,
-          ),
+          ask(planningEnd ?? DateTime.now().add(planningTimeout)),
         );
         final result = await validate(proposal);
         if (result.status != PlanValidationStatus.invalid) {
@@ -662,8 +879,10 @@ class AssistantTurnService {
             result: result,
             source: PlanSource.languageModel,
             notCovered: notCovered,
+            inputs: inputs,
           );
         }
+        placed?.phonePlanFailed();
         // The keyword plan starts over, so nothing is known to be left out.
         notCovered = const [];
         if (kDebugMode && localModel != null) {
@@ -682,6 +901,7 @@ class AssistantTurnService {
         }
         declined =
             usesAdapter && error.code == PlannerFailureCode.unsupportedRequest;
+        if (!declined) placed?.phonePlanFailed();
         // Any other planner failure falls through to the keyword plan.
       }
     }
@@ -692,8 +912,9 @@ class AssistantTurnService {
         !catalog.operations.any((spec) => _subject(spec) == 'disease')) {
       return (
         result: null,
-        source: PlanSource.languageModel,
+        source: declinedBy,
         notCovered: notCovered.isEmpty ? const ['disease'] : notCovered,
+        inputs: inputs,
       );
     }
 
@@ -708,10 +929,16 @@ class AssistantTurnService {
     if (proposal == null && !declined) return null;
     return (
       result: proposal == null ? null : await validate(proposal),
-      source: declined ? PlanSource.languageModel : PlanSource.keywords,
+      source: declined ? declinedBy : PlanSource.keywords,
       notCovered: notCovered,
+      inputs: inputs,
     );
   }
+
+  static String _date(DateTime day) =>
+      '${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
 
   /// See [lookUpNamedDisease]. If the guide cannot be read, [proposal] stays.
   Future<PlannerProposal> _withNamedDisease(
@@ -745,29 +972,49 @@ class AssistantTurnService {
     String? notCovered,
     void Function(List<AssistantTask> tasks)? onUpdate, {
     required bool cloudWanted,
+    required CloudTurn? cloudTurn,
+    required PlacedTurn? placed,
   }) async {
     // The executor measures deadlines on the real clock. [_clock] is for
     // what the answer says about time, such as the age of a forecast.
     final deadline = DateTime.now().add(turnTimeout);
     final access = cloud;
-    final cloudTurn = access != null && plan.turn.mode == ExecutionMode.hybrid
-        ? CloudTurn(
-            runner: _cloudRunner!,
-            signedIn: () => access.session.state == AccountState.signedIn,
-            attemptLimit: access.attemptLimit,
-          )
-        : null;
+    final model = placed == null || placed.phoneModelAllowed ? inference : null;
     CloudFirstFinalizer? finalizer;
+    PlacedFinalizer? placedFinalizer;
     ChosenSitesFinalizer? chosen;
     final sites = choosesSites ? request.sites : null;
     final phoneModel =
         sites != null &&
             answersQuestion &&
             (await localModel?.isInstalled() ?? true)
-        ? inference
+        ? model
         : null;
+    CloudFirstFinalizer cloudFinalizer(WorkflowFinalizer otherwise) =>
+        finalizer = CloudFirstFinalizer(
+          phone: otherwise,
+          client: _cloudFinalizer!,
+          cloud: cloudTurn!,
+          plan: plan,
+          inputs: inputs,
+          question: request.question.trim(),
+          identities: _ids,
+          answerLimit: access!.answerLimit,
+          onLostLink: placed == null
+              ? null
+              : (until, cancellation) => placed.waitForLink(
+                  TurnStep.synthesizer,
+                  until,
+                  cancellation,
+                ),
+          onFailure: placed?.cloudAnswerFailed,
+        );
+    var agents = cloudTurn?.extend(registrations) ?? registrations;
+    if (placed != null) {
+      agents = [for (final agent in agents) placedRegistration(agent, placed)];
+    }
     final executor = buildWorkflowExecutor(
-      registrations: cloudTurn?.extend(registrations) ?? registrations,
+      registrations: agents,
       store: store,
       inputs: inputs,
       turn: plan.turn,
@@ -782,23 +1029,24 @@ class AssistantTurnService {
       identities: _ids,
       clock: _clock,
       retryDelay: retryDelay,
-      inference: inference,
+      inference: model,
+      placementPolicy: placed == null ? null : CostTaskPlacementPolicy(placed),
       finalizerPrompts: finalizerPrompts,
       answeredQuestion: answersQuestion ? request.question : null,
       answeringPrompts: answeringPrompts,
       onRunnerError: onRunnerError,
-      wrapFinalizer: cloudTurn == null
-          ? null
-          : (phone) => finalizer = CloudFirstFinalizer(
+      wrapFinalizer: placed != null
+          ? (phone, gate) => placedFinalizer = PlacedFinalizer(
+              turn: placed,
               phone: phone,
-              client: _cloudFinalizer!,
-              cloud: cloudTurn,
+              gate: gate,
               plan: plan,
-              inputs: inputs,
               question: request.question.trim(),
-              identities: _ids,
-              answerLimit: access!.answerLimit,
-            ),
+              inCloud: cloudTurn == null ? null : cloudFinalizer,
+            )
+          : cloudTurn == null
+          ? null
+          : (phone, _) => cloudFinalizer(phone),
       overEvidenceGate: sites == null
           ? null
           : (gate) => chosen = ChosenSitesFinalizer(
@@ -860,7 +1108,9 @@ class AssistantTurnService {
             ? chosen!.sites.writer
             : !cloudWanted
             ? null
-            : finalizer?.writtenBy ??
+            : (placed == null
+                      ? finalizer?.writtenBy
+                      : placedFinalizer?.writtenBy) ??
                   (report.outcome?.finalText == null
                       ? null
                       : ExecutionSite.local),

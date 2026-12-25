@@ -44,6 +44,9 @@ final class LocalSlmHost implements SlmInference {
 
   bool get modelLoaded => _loaded;
 
+  /// The roles whose prompt is kept ready. Empty without a KV controller.
+  Set<SlmRole> get loadedRoles => _kv?.residentRoles ?? const {};
+
   /// Call when the chat visibility or authoritative turn state changes.
   void updateActivity(SlmActivity activity) {
     if (_activity == activity || _closing != null) return;
@@ -164,8 +167,9 @@ final class LocalSlmHost implements SlmInference {
           if (plan != null && plan.retainAfter && !job.isStopped) {
             final candidate = KvRoleCheckpoint(
               role: job.request.role,
-              compatibilityIdentity:
-                  residency!.compatibilityIdentityFor(job.request.role),
+              compatibilityIdentity: residency!.compatibilityIdentityFor(
+                job.request.role,
+              ),
               tokenIds: prompt.fixedPrefixTokens,
             );
             retained = await residency.retainRole(job.request.role, candidate);

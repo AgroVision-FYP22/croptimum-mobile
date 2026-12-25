@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "status": "Trial values. Fix them before the final test. English questions only.",
+  "formula": "points = seconds / targetSeconds + qualityWeight * (1 - quality) + tokenWeight * cloudTokens / referenceTokens",
+  "targetSeconds": 15,
+  "qualityWeight": 2,
+  "tokenWeight": 0.6,
+  "referenceTokens": 21600,
+  "quality": {
+    "basis": "phone: rated runs; cloud: design assumption, not a measurement",
+    "easy": {
+      "phone": 0.94,
+      "cloud": 0.95
+    },
+    "hard": {
+      "phone": 0.3,
+      "cloud": 0.85
+    }
+  },
+  "costs": {
+    "basis": "phone: median of the 24 Dec pilot; cloud: median time and mean tokens of the 300-question run, without internet time; hard: phone pilot median when it answered, deployed cloud median, tokens assumed average",
+    "photo": {
+      "phoneSeconds": 10.1,
+      "cloudSeconds": 7.9,
+      "cloudTokens": 20450
+    },
+    "namedDisease": {
+      "phoneSeconds": 10.3,
+      "cloudSeconds": 7.9,
+      "cloudTokens": 20450
+    },
+    "weather": {
+      "phoneSeconds": 11.7,
+      "cloudSeconds": 5.1,
+      "cloudTokens": 17856
+    },
+    "photoAndWeather": {
+      "phoneSeconds": 27.0,
+      "cloudSeconds": 8.1,
+      "cloudTokens": 26453
+    },
+    "namedDiseaseAndWeather": {
+      "phoneSeconds": 19.4,
+      "cloudSeconds": 8.1,
+      "cloudTokens": 26453
+    },
+    "hard": {
+      "phoneSeconds": 11.6,
+      "cloudSeconds": 10.7,
+      "cloudTokens": 21600
+    }
+  },
+  "terms": {
+    "weather": [
+      "\\b(?:weather|rain\\w*|forecast\\w*|temperatures?|hot|hott(?:er|est)|cold(?:er|est)?|cool(?:er|est)?|warm(?:er|est)?|wind\\w*|showers?|sunny)\\b",
+      "\\bdry (?:enough|days?|weather|spell)\\b",
+      "\\b(?:driest|wettest)\\b"
+    ],
+    "plantPart": [
+      "\\b(?:lea(?:f|ves|flets?)|stems?|plants?|fruits?|tubers?|roots?|flowers?|pods?|skins?|vines?|tomato(?:es)?|potato(?:es)?|capsicums?)\\b"
+    ],
+    "symptom": [
+      "\\b(?:spots?|spotted|specks?|yellow\\w*|brown\\w*|black\\w*|grey|gray|white|bronze\\w*|purple|pale|curl\\w*|wilt\\w*|droop\\w*|streaks?|rings?|holes?|rott?\\w*|mou?ld\\w*|patch(?:es)?|lesions?|powder(?:y)?|dying|dead|drop(?:s|ping)?|stunted|small|crack\\w*|sunken|corky|mushy|soft|water-?soaked|burn\\w*)\\b"
+    ],
+    "dayWord": [
+      "\\bday after tomorrow\\b",
+      "\\btoday\\b|\\btonight\\b",
+      "(?<!after )\\btomorrow\\b",
+      "\\bmonday\\b",
+      "\\btuesday\\b",
+      "\\bwednesday\\b",
+      "\\bthursday\\b",
+      "\\bfriday\\b",
+      "\\bsaturday\\b",
+      "\\bsunday\\b"
+    ]
+  },
+  "diseases": {
+    "early blight": "\\bearly blight\\b",
+    "late blight": "\\blate blight\\b",
+    "bacterial spot": "\\bbacterial (?:leaf )?spot\\b",
+    "bacterial canker": "\\b(?:bacterial )?canker\\b",
+    "bacterial wilt": "\\bbacterial wilt\\b",
+    "fusarium wilt": "\\bfusarium(?: wilt)?\\b",
+    "leaf mould": "\\bleaf mou?ld\\b",
+    "mosaic virus": "\\bmosaic(?: virus)?\\b",
+    "septoria leaf spot": "\\bseptoria(?: leaf spot)?\\b",
+    "target spot": "\\btarget spot\\b",
+    "yellow leaf curl virus": "\\byellow leaf curl(?: virus)?\\b",
+    "curly top virus": "\\bcurly top(?: virus)?\\b",
+    "spotted wilt virus": "\\bspotted wilt(?: virus)?\\b",
+    "powdery mildew": "\\bpowdery mildew\\b",
+    "downy mildew": "\\bdowny mildew\\b",
+    "common scab": "\\bcommon scab\\b",
+    "powdery scab": "\\bpowdery scab\\b",
+    "black scurf": "\\bblack scurf\\b",
+    "black leg": "\\bblack ?leg\\b",
+    "soft rot": "\\bsoft rot\\b",
+    "ring rot": "\\bring rot\\b",
+    "brown rot": "\\bbrown rot\\b",
+    "anthracnose": "\\banthracnose\\b",
+    "damping off": "\\bdamping[ -]off\\b",
+    "leaf spot": "(?<!septoria )(?<!bacterial )\\b(?:cercospora )?leaf spot\\b",
+    "leaf roll virus": "\\bleaf ?roll(?: virus)?\\b",
+    "collar rot": "\\bcollar rot\\b"
+  },
+  "hardSigns": {
+    "severalDays": [
+      "\\b(?:next|coming|following)\\s+(?:few|couple of|two|three|four|five|six|seven|ten|\\d+)\\s+days\\b",
+      "\\b(?:this|next|coming|the|all|whole)\\s+(?:week|weekend|month)\\b",
+      "\\b(?:which|what)\\s+(?:of\\s+[\\w\\s]{0,20})?days?\\b",
+      "\\b(?:better|best|good|safest|driest|wettest|coolest|hottest|coldest|warmest|right)\\s+days?\\b",
+      "\\bover the (?:days|weekend)\\b",
+      "\\b(?:every|each) day\\b"
+    ],
+    "severalDiseases": [
+      "\\b(?:which|what)\\s+(?:\\w+\\s+){0,3}(?:diseases|viruses|infections|problems)\\b",
+      "\\b(?:which|any)\\s+(?:of\\s+)?(?:these|those|them)\\b",
+      "\\bdifference between\\b",
+      "\\btell\\b[^?.]*\\b(?:apart|from)\\b",
+      "\\bboth\\b[^?.]*\\b(?:blights?|diseases|scabs?|mildews?|virus(?:es)?)\\b"
+    ],
+    "decision": [
+      "\\bshould (?:i|we|my|the)\\b",
+      "\\b(?:is|would|will)\\b[^?.]*\\b(?:good|bad|safe|ok|okay|wise|right|best)\\s+(?:idea|day|time|to)\\b",
+      "(?<!what )(?<!products )(?<!sprays )\\bcan (?:i|we)(?: \\w+)? (?:spray|harvest|plant|sow|dry|irrigate|water|transplant|pick|wait|skip|stop)\\b",
+      "\\bneeds? (?:to be )?(?:spray\\w*|treat\\w*)\\b",
+      "\\b(?:or|better to) (?:wait|leave|hold)\\b",
+      "\\b(?:make|get|getting|spread)\\b[^?.]*\\b(?:worse|faster)\\b",
+      "\\bdry enough\\b",
+      "\\bdo i (?:need|have) to\\b",
+      "\\bworth\\b",
+      "\\brisk\\w*\\b",
+      "\\bis (?:that|this|it) (?:ok|okay|safe|fine|all ?right|wise)\\b"
+    ],
+    "calculation": [
+      "\\bfirst (?:day|date)\\b",
+      "\\bwhen can (?:i|we)\\b",
+      "\\bhow (?:long|soon|many (?:days|weeks|times|sprays|tanks|litres|liters|grams|packets))\\b",
+      "\\bsafely (?:pick|harvest|eat|sell)\\b",
+      "\\bhow much\\b[^?.]*\\b(?:acres?|hectares?|perch(?:es)?|tanks)\\b",
+      "\\b\\d+\\s*(?:acres?|hectares?|perch(?:es)?)\\b"
+    ],
+    "followUp": [
+      "\\b(?:for|against|spreads?|treat|stop|prevent|causes?|caused|control|about|kills?|avoid)\\s+(?:it|that|this|them)\\b(?!\\s+(?:tomato|potato|capsicum|leaf|plant|crop|disease|week|weekend|month))",
+      "\\bthe same (?:one|disease|spray|product)\\b",
+      "\\byou (?:said|told|mentioned)\\b"
+    ]
+  }
+}

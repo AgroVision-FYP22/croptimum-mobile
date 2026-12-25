@@ -15,7 +15,9 @@ import 'android_residency_backend.dart';
 import 'android_slm_backend.dart';
 import 'assistant_turn.dart';
 import 'cloud_access.dart';
+import 'cost_placement.dart';
 import 'disease_files.dart';
+import 'link_history_store.dart';
 import 'local_models.dart';
 import 'placement_observations.dart';
 import 'role_adapters.dart';
@@ -234,7 +236,14 @@ Future<AssistantTurnService> createAssistantService({
     adapters.remove(SlmRole.judge);
   }
   final backend = AndroidSlmBackend(adapters: adapters);
+  final placement = costPlacementSwitch && cloud != null
+      ? await CostPlacement.load(
+          bundle: rootBundle,
+          store: FileLinkHistoryStore(() async => directory.path),
+        )
+      : null;
   return AssistantTurnService(
+    placement: placement,
     cloud: cloud,
     cloudPhotos: readPhoto ?? AndroidPhotos().bytes,
     registrations: registrations,

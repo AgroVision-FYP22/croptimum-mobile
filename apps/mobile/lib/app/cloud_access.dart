@@ -59,6 +59,13 @@ class CloudAccess {
     onConsentRequired: session.reportConsentNeeded,
   );
 
+  CloudPlanClient planClient() => CloudPlanClient(
+    transport: transport,
+    baseAddress: baseAddress,
+    tokens: session,
+    onConsentRequired: session.reportConsentNeeded,
+  );
+
   CloudFinalizationClient finalizationClient({
     required Iterable<ValueCodec> codecs,
   }) => CloudFinalizationClient(

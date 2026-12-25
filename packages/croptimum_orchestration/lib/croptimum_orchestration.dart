@@ -3,6 +3,9 @@ library;
 
 export 'src/dependency_engine/dependency_engine.dart';
 export 'src/placement/budgets.dart';
+export 'src/placement/cost/cost_policy.dart';
+export 'src/placement/cost/cost_policy_config.dart';
+export 'src/placement/cost/link_history.dart';
 export 'src/placement/gate_rejection.dart';
 export 'src/placement/gates.dart';
 export 'src/placement/implementation_option.dart';

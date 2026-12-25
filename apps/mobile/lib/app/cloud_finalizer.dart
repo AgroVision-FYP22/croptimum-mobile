@@ -32,6 +32,8 @@ class CloudFirstFinalizer implements WorkflowFinalizer {
     required this.question,
     required this.identities,
     this.answerLimit = cloudAnswerLimit,
+    this.onLostLink,
+    this.onFailure,
   });
 
   /// The phone's own finalizer.
@@ -47,6 +49,15 @@ class CloudFirstFinalizer implements WorkflowFinalizer {
   final String question;
   final RequestIdentityGenerator identities;
   final Duration answerLimit;
+
+  /// Asked when the connection was lost: true once the same request may be
+  /// sent again. [until] is when the wait for the answer ends. Null never
+  /// waits.
+  final Future<bool> Function(DateTime until, Future<void> cancellation)?
+  onLostLink;
+
+  /// Told why the cloud wrote nothing.
+  final void Function(TaskFailureCode code)? onFailure;
 
   /// Where the answer, or the reason for none, was written. Null until then.
   ExecutionSite? get writtenBy => _writtenBy;
@@ -81,23 +92,37 @@ class CloudFirstFinalizer implements WorkflowFinalizer {
     );
     if (wait <= cloudReplyGrace || obstacle != null) return onPhone();
 
+    final requestId = identities.createId();
+    final until = DateTime.now().add(wait);
+    Future<FinalizationReply> send() => client.finalize(
+      snapshot: snapshot,
+      plan: plan,
+      turnInputs: inputs.values,
+      question: question,
+      locale: locale,
+      requestId: requestId,
+      revisionsLeft: max(
+        0,
+        judgeRevisions - (snapshot.revision - plan.turn.revision),
+      ),
+      // The client waits a little past the deadline it is given.
+      deadline: until.toUtc().subtract(cloudReplyGrace),
+      cancellation: cancellation,
+    );
+
     final FinalizationReply reply;
     try {
-      reply = await client.finalize(
-        snapshot: snapshot,
-        plan: plan,
-        turnInputs: inputs.values,
-        question: question,
-        locale: locale,
-        requestId: identities.createId(),
-        revisionsLeft: max(
-          0,
-          judgeRevisions - (snapshot.revision - plan.turn.revision),
-        ),
-        // The client waits a little past the deadline it is given.
-        deadline: DateTime.now().toUtc().add(wait - cloudReplyGrace),
-        cancellation: cancellation,
-      );
+      FinalizationReply? first;
+      try {
+        first = await send();
+      } on CloudFailure catch (failure) {
+        if (failure.code != TaskFailureCode.network ||
+            !await (onLostLink?.call(until, cancellation) ??
+                Future.value(false))) {
+          rethrow;
+        }
+      }
+      reply = first ?? await send();
     } on CloudFailure catch (failure) {
       if (failure.code == TaskFailureCode.cancelled) {
         return FinalizationProposal(
@@ -110,6 +135,7 @@ class CloudFirstFinalizer implements WorkflowFinalizer {
       if (failure.code != TaskFailureCode.incompatible) {
         cloud.fail(failure.code);
       }
+      onFailure?.call(failure.code);
       return onPhone();
     }
 

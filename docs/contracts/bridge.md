@@ -1,6 +1,6 @@
 # Cloud Bridge and synchronization
 
-Section B describes what the mobile bridge implements today: `POST /edge/tasks` and sign-in. Section A and the parts of section C about sync are design notes that are not built. See the [Cloud Bridge package guide](../../packages/croptimum_cloud_bridge/README.md) and the [Executor guide](../../packages/croptimum_orchestration/lib/src/workflow_executor/README.md) for the handling of unresolved remote outcomes.
+Section B describes what the mobile bridge implements today: `POST /edge/tasks` and sign-in. A client for `POST /edge/plans` is also built, for a route the server does not have yet ([placement messages](placement-messages.md)). Section A and the parts of section C about sync are design notes that are not built. See the [Cloud Bridge package guide](../../packages/croptimum_cloud_bridge/README.md) and the [Executor guide](../../packages/croptimum_orchestration/lib/src/workflow_executor/README.md) for the handling of unresolved remote outcomes.
 
 Use one authenticated backend gateway. Never call the engine, its evaluation route or its checkpoint store directly from the app. The **whole-turn** API and the **task** API have different ownership and retry guarantees.
 

@@ -59,7 +59,8 @@ class TurnInputs {
   /// refused area does not belong in a forecast.
   final Map<String, InputReading<Object>> readings;
 
-  /// What the Planner is shown: every slot, and whether it is filled.
+  /// What the Planner is shown: every slot, and whether it is filled, then any
+  /// value added by [adding].
   List<PlanningInput> get planningInputs => [
     for (final slot in slotTypes.entries)
       PlanningInput(
@@ -68,7 +69,33 @@ class TurnInputs {
         present: values.containsKey(slot.key),
         sourceText: _words(slot.key),
       ),
+    for (final MapEntry(key: name, value: value) in values.entries)
+      if (!slotTypes.containsKey(name))
+        PlanningInput(name: name, type: value.type, present: true),
   ];
+
+  /// A copy with more values under new names, such as the question a cloud
+  /// plan gives one of its tasks.
+  TurnInputs adding(Map<String, TypedValue> extra) => TurnInputs(
+    values: {...values, ...extra},
+    versions: {
+      ...versions,
+      for (final MapEntry(key: name, value: value) in extra.entries)
+        name: ConsumedInputVersion(
+          key: name,
+          version: 1,
+          digest: canonicalDigest({
+            'type': value.type.value,
+            'value': '${value.value}',
+          }),
+        ),
+    },
+    date: date,
+    location: location,
+    dateProblem: dateProblem,
+    locationProblem: locationProblem,
+    readings: readings,
+  );
 
   /// The farmer's words for a value, as the whole-plan Planner was trained to
   /// see them: the first ones read, only the number of a pH, and no place

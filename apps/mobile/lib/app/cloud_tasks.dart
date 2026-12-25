@@ -35,6 +35,10 @@ const _cloudCosts = {
   ),
 };
 
+/// Whether the cloud has an implementation of [operation].
+bool cloudOffers(OperationId operation) =>
+    _cloudCosts.containsKey(operation.value);
+
 /// The cloud side of one turn: which tasks it may take, and whether it has
 /// failed. Independent tasks run side by side. Once a failure is known, no new
 /// attempt starts in the turn; those already running may finish.
@@ -43,6 +47,7 @@ class CloudTurn {
     required this.runner,
     required this.signedIn,
     this.attemptLimit = cloudAttemptLimit,
+    this.onLostLink,
   });
 
   final TaskRunner runner;
@@ -50,6 +55,16 @@ class CloudTurn {
   /// Whether the farmer is signed in and has consented, asked at each task.
   final bool Function() signedIn;
   final Duration attemptLimit;
+
+  /// Asked when a task's connection was lost, before the phone takes it over:
+  /// true once the same request may be sent again. [until] is when the attempt
+  /// ends. Null never waits.
+  final Future<bool> Function(
+    OperationId operation,
+    DateTime until,
+    Future<void> cancellation,
+  )?
+  onLostLink;
 
   TaskFailureCode? _failedWith;
 
@@ -133,16 +148,24 @@ class CloudTurn {
     }
     // The runner waits a little past the deadline it is given.
     final limit = DateTime.now().add(attemptLimit - cloudReplyGrace);
-    final outcome = await runner.run(
-      TaskInvocation(
-        correlation: request.correlation,
-        inputs: request.inputs,
-        reads: request.reads,
-        deadline: limit.isBefore(request.deadline) ? limit : request.deadline,
-        locale: request.locale,
-        cancellation: request.cancellation,
-      ),
+    final sent = TaskInvocation(
+      correlation: request.correlation,
+      inputs: request.inputs,
+      reads: request.reads,
+      deadline: limit.isBefore(request.deadline) ? limit : request.deadline,
+      locale: request.locale,
+      cancellation: request.cancellation,
     );
+    var outcome = await runner.run(sent);
+    if (outcome.failure?.code == TaskFailureCode.network &&
+        await (onLostLink?.call(
+              request.correlation.operationId,
+              sent.deadline.add(cloudReplyGrace),
+              request.cancellation,
+            ) ??
+            Future.value(false))) {
+      outcome = await runner.run(sent);
+    }
     final failure = outcome.failure;
     if (failure?.code == TaskFailureCode.cancelled) return outcome;
     if (failure != null) {

@@ -43,6 +43,15 @@ RoleResidencyCapabilities withAdapterBytes(int bytes) =>
     );
 
 void main() {
+  test('the roles kept ready are named to the caller', () async {
+    final rig = rigFor(FakeBackend(), KvPolicyMode.fixedOnDemand);
+    expect(rig.host.loadedRoles, isEmpty);
+
+    await rig.host.infer(request(SlmRole.planner));
+
+    expect(rig.host.loadedRoles, rig.controller.residentRoles);
+  });
+
   test(
     'a checkpoint is restored only under the adapter that made it',
     () async {

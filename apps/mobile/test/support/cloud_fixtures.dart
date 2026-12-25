@@ -80,6 +80,10 @@ class FakeCloud {
 
   CloudStep onTask;
   CloudStep onFinalize = (call) => cannotWrite(call, 'incompatible');
+
+  /// Today's server has no route for plans.
+  CloudStep onPlan = (_) => jsonReply(const {}, status: 404);
+  final List<CloudCall> plans = [];
   final List<CloudCall> tasks = [];
   final List<CloudCall> finalizations = [];
 
@@ -105,6 +109,10 @@ class FakeCloud {
     if (uri.path == '/edge/finalizations') {
       finalizations.add(call);
       return onFinalize(call);
+    }
+    if (uri.path == '/edge/plans') {
+      plans.add(call);
+      return onPlan(call);
     }
     tasks.add(call);
     return onTask(call);
@@ -187,6 +195,25 @@ HttpReply cannotWrite(CloudCall call, String code, [String? field]) =>
     _finalized(call, {
       'error': {'code': code, 'field': ?field},
     });
+
+/// A reply to a request for a plan, with what the server made of it.
+HttpReply plansReply(CloudCall call, Map<String, Object?> content) =>
+    jsonReply({
+      'v': 1,
+      'turnId': call.request['turnId'],
+      'revision': call.request['revision'],
+      'requestId': call.request['requestId'],
+      'producedAt': _now(),
+      'implementationVersion': 'planner-1',
+      ...content,
+    });
+
+Map<String, Object?> planTask(
+  String id,
+  String op,
+  String question, {
+  List<String> dependsOn = const [],
+}) => {'id': id, 'op': op, 'question': question, 'dependsOn': dependsOn};
 
 /// The server writes times to the millisecond.
 String _now() => DateTime.fromMillisecondsSinceEpoch(

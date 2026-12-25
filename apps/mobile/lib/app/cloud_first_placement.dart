@@ -9,34 +9,35 @@ class CloudFirstPlacementPolicy extends TaskPlacementPolicy {
   @override
   TaskPlacementDecision select(PlacementRequest request) {
     if (request.turn.mode != ExecutionMode.hybrid) return super.select(request);
-    final cloud = super.select(_only(request, ExecutionSite.cloud));
+    final cloud = super.select(placementAt(request, ExecutionSite.cloud));
     return cloud.status == PlacementStatus.selected
         ? cloud
-        : super.select(_only(request, ExecutionSite.local));
+        : super.select(placementAt(request, ExecutionSite.local));
   }
-
-  PlacementRequest _only(PlacementRequest request, ExecutionSite site) =>
-      PlacementRequest(
-        turn: request.turn,
-        task: request.task,
-        candidates: [
-          for (final candidate in request.candidates)
-            if (candidate.site == site) candidate,
-        ],
-        availability: request.availability,
-        inputDigest: request.inputDigest,
-        contractVersion: request.contractVersion,
-        resources: request.resources,
-        network: request.network,
-        budget: request.budget,
-        now: request.now,
-        locale: request.locale,
-        requiredPrivacyClasses: request.requiredPrivacyClasses,
-        estimates: request.estimates,
-        maximumQualityLoss: request.maximumQualityLoss,
-        previousImplementationId: request.previousImplementationId,
-        previousImplementationSelectedAt:
-            request.previousImplementationSelectedAt,
-        localInferenceEstimate: request.localInferenceEstimate,
-      );
 }
+
+/// [request] with only the implementations that run at [site].
+PlacementRequest placementAt(PlacementRequest request, ExecutionSite site) =>
+    PlacementRequest(
+      turn: request.turn,
+      task: request.task,
+      candidates: [
+        for (final candidate in request.candidates)
+          if (candidate.site == site) candidate,
+      ],
+      availability: request.availability,
+      inputDigest: request.inputDigest,
+      contractVersion: request.contractVersion,
+      resources: request.resources,
+      network: request.network,
+      budget: request.budget,
+      now: request.now,
+      locale: request.locale,
+      requiredPrivacyClasses: request.requiredPrivacyClasses,
+      estimates: request.estimates,
+      maximumQualityLoss: request.maximumQualityLoss,
+      previousImplementationId: request.previousImplementationId,
+      previousImplementationSelectedAt:
+          request.previousImplementationSelectedAt,
+      localInferenceEstimate: request.localInferenceEstimate,
+    );

@@ -43,6 +43,12 @@ With the switch on, the question and what was found are also sent so that the cl
 
 `test/live_backend_test.dart` asks one question of a real backend. It is skipped unless `CROPTIMUM_LIVE_BACKEND` holds the address; the account comes from `CROPTIMUM_LIVE_EMAIL` and `CROPTIMUM_LIVE_PASSWORD`.
 
+## Placing steps by cost (development)
+
+Build with `--dart-define=CROPTIMUM_PLACEMENT=cost` and `CROPTIMUM_BACKEND_URL` to choose the site of each step of a hybrid turn by its expected cost, in place of "cloud whenever it can" ([ADR 0027](../../docs/decisions/0027-place-by-cost.md)). It has no effect in a release build, without a backend, or with the cloud switch off. The phone's model is used only with enough free memory, a known battery above 10% or charging, and no severe heat.
+
+`AssistantAnswer.placement` records what was chosen and what ran, without the question; add `CROPTIMUM_TRACE_TIMINGS=true` to print it. `assets/placement/` holds copies of the two settings files of `croptimum_orchestration`, and a test keeps them equal. The server has no `/edge/plans` route yet, so the phone plans. It is not tuned and has not been run on a phone or against the real server.
+
 ## Testing the Synthesizer and the Judge apart (development)
 
 Two selectors on the assistant screen choose where each one runs, so the cloud can judge a phone answer and the phone a cloud answer ([ADR 0024](../../docs/decisions/0024-choose-synthesizer-and-judge-site.md)).

@@ -310,6 +310,7 @@ class _Workings extends StatelessWidget {
         if (planSource case final source?)
           Text(switch (source) {
             PlanSource.languageModel => 'Planned by the local model',
+            PlanSource.cloudModel => 'Planned in the cloud',
             PlanSource.keywords => 'Planned by keywords',
           }, style: Theme.of(context).textTheme.bodySmall),
         for (final task in tasks) _TaskTile(task: task),

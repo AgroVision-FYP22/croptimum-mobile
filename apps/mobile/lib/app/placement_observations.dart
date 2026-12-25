@@ -57,11 +57,19 @@ class FixedPlacementObservations implements PlacementObservationSource {
     this.availableMemoryBytes = 1024 * 1024 * 1024,
     this.thermalState = ThermalState.nominal,
     this.networkConnected = true,
+    this.batteryFraction,
+    this.isCharging,
+    this.roundTripTime,
+    this.uploadBytesPerSecond,
   });
 
   final int availableMemoryBytes;
   final ThermalState thermalState;
   final bool networkConnected;
+  final double? batteryFraction;
+  final bool? isCharging;
+  final Duration? roundTripTime;
+  final int? uploadBytesPerSecond;
 
   @override
   Future<PlacementObservations> read(DateTime now) async =>
@@ -71,6 +79,10 @@ class FixedPlacementObservations implements PlacementObservationSource {
         thermalState: thermalState,
         networkObservedAt: now,
         networkConnected: networkConnected,
+        batteryFraction: batteryFraction,
+        isCharging: isCharging,
+        roundTripTime: roundTripTime,
+        uploadBytesPerSecond: uploadBytesPerSecond,
       );
 }
 
