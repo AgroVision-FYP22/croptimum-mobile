@@ -52,7 +52,7 @@ None of these are in git or in the APK. Each agent works, or is left out, by wha
 | `packs/disease/`: `disease_pack.sqlite`, `manifest.json` | No disease agent |
 | `models/disease/`: `disease_int8.tflite`, `manifest.json` (a copy of `ml/disease_classifier/manifest.json`) | A named disease is still looked up. A photo is answered with "The photo was not checked for plant diseases" |
 
-The pack builders are described in [knowledge_packs](../../knowledge_packs/README.md). The language model is downloaded from the app. The three role adapters are not published yet and are copied by hand ([ADR 0018](../../docs/decisions/0018-trained-adapters-by-default.md)).
+The pack builders are described in [knowledge_packs](../../knowledge_packs/README.md). The language model is downloaded from the app. The three role adapters are downloaded with it, in one tap, 545 MB together ([ADR 0018](../../docs/decisions/0018-trained-adapters-by-default.md)).
 
 ## Photos
 

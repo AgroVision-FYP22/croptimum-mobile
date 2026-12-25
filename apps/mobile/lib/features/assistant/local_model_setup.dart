@@ -57,7 +57,9 @@ class _LocalModelSetupState extends State<LocalModelSetup> {
         // Which adapters are ready is decided when the Assistant is created.
         return const Padding(
           padding: EdgeInsets.only(bottom: 12),
-          child: Text('Planner downloaded. Restart the app to use it.'),
+          child: Text(
+            'Offline assistant downloaded. Restart the app to use it.',
+          ),
         );
       }
       if (snapshot.data == true) return const SizedBox.shrink();
@@ -71,8 +73,8 @@ class _LocalModelSetupState extends State<LocalModelSetup> {
             onPressed: widget.enabled && !_downloading ? _install : null,
             child: Text(
               _downloading
-                  ? 'Downloading local Planner ($_percent%)'
-                  : 'Download local Planner '
+                  ? 'Downloading offline assistant ($_percent%)'
+                  : 'Download offline assistant '
                         '(${(widget.model.sizeBytes / 1e6).round()} MB)',
             ),
           ),

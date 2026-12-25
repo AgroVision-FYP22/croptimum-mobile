@@ -1,6 +1,6 @@
 # ADR 0018: trained adapters for all three roles by default
 
-Status: in the code, on by default. The three files are **not published yet**, and the project owner has not approved [ADR 0015](0015-synthesizer-adapter.md), which this builds on. Date: 24 December 2026.
+Status: in the code, on by default. **Since 25 December 2026** the app answers the question instead of rewording ([ADR 0020](0020-answering-synthesizer.md)), so it uses the three published files below and not the Synthesizer and Judge files in point 1. The project owner has not approved [ADR 0015](0015-synthesizer-adapter.md), which this builds on. Date: 24 December 2026.
 
 ## Decision
 
@@ -11,6 +11,12 @@ Status: in the code, on by default. The three files are **not published yet**, a
    | Planner | `planner-v5-long.gguf` | long |
    | Synthesizer | `synthesizer-v2-short.gguf` | short |
    | Judge | `judge-v3-short.gguf` | short |
+
+   | Now used | Trained as | Published in |
+   |---|---|---|
+   | `planner-v2.gguf` | planner v5, long | [mobile-planner-lora](https://huggingface.co/croptimum/mobile-planner-lora) |
+   | `synthesizer-v1.gguf` | `synthesizer_lora_pack_v3` | [mobile-synthesizer-lora](https://huggingface.co/croptimum/mobile-synthesizer-lora) |
+   | `judge-v1.gguf` | `judge_lora_pack_v4` | [mobile-judge-lora](https://huggingface.co/croptimum/mobile-judge-lora) |
 
 2. **Until a file is published, it is copied by hand.** Its `url` is null. The download then installs the model and stops with an `UnpublishedFile` that names the file. To publish one, upload it and set its `url` at a fixed commit.
 3. **Answers with doses are still never reworded** ([ADR 0017](0017-doses-on-the-phone.md)).

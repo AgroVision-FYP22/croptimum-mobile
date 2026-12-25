@@ -35,7 +35,7 @@ cd apps/mobile && CROPTIMUM_LIVE_MODEL=http://127.0.0.1:8093 CROPTIMUM_LIVE_PACK
 `apps/mobile/test/full_pipeline_live_test.dart` does the same for the app as it is now, in answering mode: the weather and disease agents, the real disease pack and leaf-photo model, and all three adapters. Give the adapters in the order Planner, Synthesizer, Judge, and use the phone's own model file:
 
 ```bash
-llama-server -m MODEL.gguf --lora planner-v5-long.gguf --lora synthesizer-v3-answering.gguf --lora judge-v4-answering.gguf --jinja -c 4096 -np 1 --port 8093
+llama-server -m MODEL.gguf --lora planner-v2.gguf --lora synthesizer-v1.gguf --lora judge-v1.gguf --jinja -c 4096 -np 1 --port 8093
 ```
 
 ```bash

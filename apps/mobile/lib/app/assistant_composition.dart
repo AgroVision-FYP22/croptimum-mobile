@@ -122,11 +122,14 @@ const _finalizerAdapters = bool.fromEnvironment(
   defaultValue: true,
 );
 
-/// Lets the model answer the farmer's question above the checked facts, with
-/// `--dart-define=CROPTIMUM_ANSWERING=true` (ADR 0020). Both roles then
-/// have their own adapters. For development only: that Judge stopped 7 of the 70
-/// wrong answers of that Synthesizer.
-const _answersQuestion = bool.fromEnvironment('CROPTIMUM_ANSWERING');
+/// Lets the model answer the farmer's question above the checked facts (ADR
+/// 0020). The default; `--dart-define=CROPTIMUM_ANSWERING=false` rewords the
+/// facts instead, with other adapters that must be copied by hand. The Judge
+/// lets most wrong answers through, so the facts must stay below the answer.
+const _answersQuestion = bool.fromEnvironment(
+  'CROPTIMUM_ANSWERING',
+  defaultValue: true,
+);
 
 /// The pinned adapters this build uses. A role is left out when its adapter is
 /// off or supplied by hand.
@@ -210,7 +213,7 @@ Future<AssistantTurnService> createAssistantService({
     }
   }
   final adapters = modelPath == null
-      ? const <SlmRole, RoleAdapter>{}
+      ? <SlmRole, RoleAdapter>{}
       : await usableRoleAdapters(
           modelPath,
           trainedPlanner: _trainedPlanner || _wholePlanPlanner,
@@ -224,6 +227,12 @@ Future<AssistantTurnService> createAssistantService({
               (_answersQuestion ? '' : customJudgeAdapter),
         );
   final hasPlannerAdapter = adapters.containsKey(SlmRole.planner);
+  final answers = _answersQuestion && canAnswer(adapters.keys.toSet());
+  if (_answersQuestion && !answers) {
+    // Adapters trained to answer cannot reword, so neither is used.
+    adapters.remove(SlmRole.synthesizer);
+    adapters.remove(SlmRole.judge);
+  }
   final backend = AndroidSlmBackend(adapters: adapters);
   return AssistantTurnService(
     cloud: cloud,
@@ -261,7 +270,7 @@ Future<AssistantTurnService> createAssistantService({
       adapters.keys.toSet(),
       pinned: pinnedAdapters.keys.toSet(),
     ),
-    answersQuestion: _answersQuestion,
+    answersQuestion: answers,
     answeringPrompts: trainedAnsweringPrompts(adapters.keys.toSet()),
     namesDisease: switch (disease.services) {
       null => null,

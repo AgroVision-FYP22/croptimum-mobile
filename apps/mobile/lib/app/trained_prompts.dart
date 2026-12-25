@@ -37,6 +37,11 @@ FinalizerPrompts trainedFinalizerPrompts(
         },
 );
 
+/// Whether the model may answer the question: only with both adapters trained
+/// for it. The bare model is not good enough (ADR 0020).
+bool canAnswer(Set<SlmRole> ready) =>
+    ready.containsAll({SlmRole.synthesizer, SlmRole.judge});
+
 /// The prompts for answering the question that fit the adapters that are
 /// [ready]. Trained instructions go without examples, as in the training.
 AnsweringPrompts trainedAnsweringPrompts(Set<SlmRole> ready) {

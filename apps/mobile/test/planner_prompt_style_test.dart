@@ -15,11 +15,14 @@ void main() {
     expect(style(false, false), WholePlanPromptStyle.short);
   });
 
-  test('a normal build uses the three pinned adapters', () {
+  test('a normal build uses three pinned adapters that can be downloaded', () {
+    for (final file in pinnedAdapters.values) {
+      expect(file.url, isNotNull, reason: file.name);
+    }
     expect(pinnedAdapters, {
       SlmRole.planner: plannerAdapter,
-      SlmRole.synthesizer: synthesizerAdapter,
-      SlmRole.judge: judgeAdapter,
+      SlmRole.synthesizer: answeringSynthesizerAdapter,
+      SlmRole.judge: answeringJudgeAdapter,
     });
   });
 }

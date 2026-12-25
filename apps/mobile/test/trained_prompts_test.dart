@@ -70,4 +70,10 @@ void main() {
       );
     },
   );
+
+  test('the model answers only with both adapters', () {
+    expect(canAnswer(both), isTrue);
+    expect(canAnswer({SlmRole.planner, SlmRole.synthesizer}), isFalse);
+    expect(canAnswer({SlmRole.judge}), isFalse);
+  });
 }

@@ -6,7 +6,7 @@ State on 24 December 2026, branch `feat/mobile-end-to-end`. Read this first, the
 
 **In short:** the whole workflow runs on an Android emulator with the real Pest and Disease models. It has not run on a phone. Two adapters are still being trained and a new Planner pack is ready to train.
 
-**Changed after this was written:** the app now uses the weather and disease agents only. Read [ADR 0016](decisions/0016-weather-and-disease-only.md) before the parts below on pest and soil. The disease pack was rebuilt from the cloud's latest version and now gives doses: read [ADR 0017](decisions/0017-doses-on-the-phone.md). The pack in `disease-assets.zip` no longer opens in the app. Planner v5 and the trained Synthesizer and Judge are now the defaults, but their files are not online yet: read [ADR 0018](decisions/0018-trained-adapters-by-default.md). Next steps 1 and 2 are done, and step 3 is done except for publishing the files and approving ADR 0015. Step 4 is not needed while the short Synthesizer prompt is used.
+**Changed after this was written:** the app now uses the weather and disease agents only. Read [ADR 0016](decisions/0016-weather-and-disease-only.md) before the parts below on pest and soil. The disease pack was rebuilt from the cloud's latest version and now gives doses: read [ADR 0017](decisions/0017-doses-on-the-phone.md). The pack in `disease-assets.zip` no longer opens in the app. Planner v5 and a trained Synthesizer and Judge are now the defaults and are downloaded with the model: read [ADR 0018](decisions/0018-trained-adapters-by-default.md). Steps 6 and 7 below changed too: the Synthesizer answers the question above the checked facts ([ADR 0020](decisions/0020-answering-synthesizer.md)). The app can also use the cloud ([ADR 0022](decisions/0022-cloud-tasks.md)). Next steps 1 to 3 are done. Step 4 is not needed while the short Synthesizer prompt is used.
 
 ## How one question is answered
 
@@ -48,7 +48,7 @@ Ask Vihanga for these. Do not commit them or share them outside the team: the ri
 | `planner_plan_pack_v5.zip`, `synthesizer_lora_pack_v2.zip`, `judge_lora_pack_v3.zip` | Training on the GPU server. Each has its own README and CLAUDE.md |
 | `planner_eval_v2/`, `planner_eval_v3/` | Test questions. Read the rules below first |
 
-The app downloads the language model (484 MB) when you tap the button. The three adapters are not published yet: copy them by hand, as the [Local AI README](../packages/croptimum_local_ai/README.md#role-adapters) shows.
+The app downloads the language model and the three adapters (545 MB together) when you tap the button.
 
 ## Build and run
 
