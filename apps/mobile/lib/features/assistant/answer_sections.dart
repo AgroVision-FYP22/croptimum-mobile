@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/assistant_turn.dart';
+import 'answer_text.dart';
 
 /// An answer written on the phone, laid out to be read at a glance:
 ///
@@ -30,12 +31,16 @@ class AnswerSections extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (parts.direct case final direct?)
-            Text(
-              direct,
-              key: const Key('answer-direct'),
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(height: 1.4),
-            ),
+            // Only a text the cloud wrote has more than one line.
+            if (direct.contains('\n'))
+              AnswerText(direct, key: const Key('answer-direct'))
+            else
+              Text(
+                direct,
+                key: const Key('answer-direct'),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(height: 1.4),
+              ),
           for (final MapEntry(key: taskId, value: lines) in byTask.entries)
             _Section(label: labels[taskId], lines: lines),
         ],

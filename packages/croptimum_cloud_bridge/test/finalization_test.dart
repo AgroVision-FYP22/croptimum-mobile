@@ -322,6 +322,100 @@ void main() {
     expect(await _finalize(_client(transport)), isA<AnswerPassed>());
   });
 
+  group('one stage alone', () {
+    Future<UnjudgedDraft> write(Object? answer, [FakeTransport? transport]) =>
+        _client(transport ?? FakeTransport([(_) => reply(answer)])).writeDraft(
+          snapshot: _snapshot,
+          plan: _plan,
+          turnInputs: _turnInputs,
+          question: _question,
+          locale: 'en-LK',
+          requestId: 'fin-1',
+          deadline: DateTime.utc(2026, 12, 25, 6, 31),
+          cancellation: Completer<void>().future,
+        );
+    Future<CloudRuling> judge(Object? answer, [FakeTransport? transport]) =>
+        _client(transport ?? FakeTransport([(_) => reply(answer)])).judgeDraft(
+          'Yes, take an umbrella: rain is forecast.',
+          snapshot: _snapshot,
+          plan: _plan,
+          turnInputs: _turnInputs,
+          question: _question,
+          locale: 'en-LK',
+          requestId: 'fin-1',
+          deadline: DateTime.utc(2026, 12, 25, 6, 31),
+          cancellation: Completer<void>().future,
+        );
+
+    test("the requests name it as the server's fixtures do", () async {
+      final writing = FakeTransport([(_) => reply(_answer('draft'))]);
+      await write(null, writing);
+      final judging = FakeTransport([(_) => reply(_answer('judged'))]);
+      await judge(null, judging);
+
+      final toWrite = bodyJson(writing.sent.single) as Map;
+      expect(toWrite['stage'], fixture('finalization-request.write')['stage']);
+      expect(toWrite.containsKey('draft'), isFalse);
+      final toJudge = bodyJson(judging.sent.single) as Map;
+      for (final field in ['stage', 'draft']) {
+        expect(toJudge[field], fixture('finalization-request.judge')[field]);
+      }
+      expect(toJudge['revisionsLeft'], 0);
+    });
+
+    test('a draft and a ruling are read', () async {
+      final draft = await write(_answer('draft'));
+      expect(draft.text, 'Rain is expected tomorrow.');
+      expect(draft.cited, 'Rain is expected tomorrow [F1].');
+
+      final refused = await judge(_answer('judged'));
+      expect(refused.passed, isFalse);
+      expect(refused.note, startsWith('REJECTED'));
+      final passed = await judge({..._answer('pass'), 'judgeNote': 'ok'});
+      expect(passed.approvedText, 'Rain is expected tomorrow.');
+      expect(passed.note, 'ok');
+    });
+
+    test('a server that does not allow it says so', () async {
+      final refusal = {
+        ..._answer('failed'),
+        'error': {'code': 'unsupported', 'field': 'stage'},
+      };
+      for (final ask in [write, judge]) {
+        await expectLater(
+          ask(refusal),
+          throwsA(
+            isA<CloudFailure>()
+                .having((f) => f.code, 'code', TaskFailureCode.unsupported)
+                .having((f) => f.detail, 'detail', contains('not set to')),
+          ),
+        );
+        await expectLater(
+          ask(_answer('failed')),
+          _fails(TaskFailureCode.unavailable),
+        );
+      }
+    });
+
+    test('a reply of the other kind is refused', () async {
+      await expectLater(
+        write(_answer('pass')),
+        _fails(TaskFailureCode.badResult),
+      );
+      for (final name in ['draft', 'revise']) {
+        await expectLater(
+          judge(_answer(name)),
+          _fails(TaskFailureCode.badResult),
+        );
+      }
+      // Unjudged text never counts as an answer.
+      await expectLater(
+        _finalize(_client(FakeTransport([(_) => reply(_answer('draft'))]))),
+        _fails(TaskFailureCode.badResult),
+      );
+    });
+  });
+
   group('a reply is refused when', () {
     final wrong = <String, Map<String, Object?>>{
       'the version differs': {..._answer('pass'), 'v': 2},

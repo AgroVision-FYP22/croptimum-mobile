@@ -1,10 +1,14 @@
 import 'package:croptimum_agents/croptimum_agents.dart';
 import 'package:croptimum_blackboard/croptimum_blackboard.dart';
+import 'package:croptimum_contracts/croptimum_contracts.dart'
+    show ExecutionSite, JudgeDecision;
+import 'package:croptimum_mobile/app/answer_sites.dart';
 import 'package:croptimum_mobile/app/assistant_turn.dart';
 import 'package:croptimum_mobile/app/croptimum_app.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_date_reader.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_input_builder.dart';
 import 'package:croptimum_mobile/app/turn_inputs/turn_location.dart';
+import 'package:croptimum_mobile/features/assistant/answer_test_views.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,7 +17,10 @@ import 'support/assistant_fixtures.dart';
 /// The assistant screen over the real turn service. The store is in memory,
 /// and the network and the phone are fakes.
 void main() {
-  Future<AssistantTurnService> service({FakePhone? phone}) async {
+  Future<AssistantTurnService> service({
+    FakePhone? phone,
+    bool choosesSites = false,
+  }) async {
     final http = FakeWeatherHttp();
     final registrations = defaultRegistrations(
       weather: WeatherForecastWorker(
@@ -32,6 +39,7 @@ void main() {
       ),
       retryDelay: Duration.zero,
       pollInterval: const Duration(milliseconds: 10),
+      choosesSites: choosesSites,
     );
   }
 
@@ -72,6 +80,82 @@ void main() {
 
     expect(find.text('Orchestrator simulator'), findsOneWidget);
     expect(find.text('Ask Croptimum'), findsOneWidget);
+  });
+
+  testWidgets('a developer build chooses both sites or neither', (
+    tester,
+  ) async {
+    // Tall enough for the list to build the card below the answer.
+    tester.view.physicalSize = const Size(1200, 4000);
+    addTearDown(tester.view.resetPhysicalSize);
+    late AssistantTurnService made;
+    await tester.runAsync(
+      () async =>
+          made = await service(phone: FakePhone(kandy), choosesSites: true),
+    );
+    await open(tester, factory: () async => made);
+    Set<ExecutionSite?> selected(String name) => tester
+        .widget<SegmentedButton<ExecutionSite?>>(find.byKey(Key('site-$name')))
+        .selected;
+    Finder option(String name, String label) => find.descendant(
+      of: find.byKey(Key('site-$name')),
+      matching: find.text(label),
+    );
+    expect(selected('synthesizer'), {null});
+
+    await tester.tap(option('synthesizer', 'Cloud'));
+    await tester.pump();
+    expect(selected('judge'), {ExecutionSite.local});
+    await tester.tap(option('judge', 'Auto'));
+    await tester.pump();
+    expect(selected('synthesizer'), {null});
+
+    // There is no cloud here, so the chosen Judge cannot run.
+    await tester.tap(option('synthesizer', 'Cloud'));
+    await tester.pump();
+    await ask(tester, 'Will it rain tomorrow?');
+    await waitFor(tester, find.byKey(const Key('answer-test')));
+
+    expect(find.textContaining('UNAVAILABLE'), findsOneWidget);
+    expect(find.textContaining('Synthesizer (Cloud)'), findsOneWidget);
+  });
+
+  testWidgets('other builds have no choice of sites', (tester) async {
+    late AssistantTurnService made;
+    await tester.runAsync(() async => made = await service());
+    await open(tester, factory: () async => made);
+
+    expect(find.byKey(const Key('answer-sites')), findsNothing);
+  });
+
+  testWidgets('a refused draft is marked as not an answer', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AnswerTestCard(
+            AnswerTest(
+              (writer: ExecutionSite.local, judge: ExecutionSite.cloud),
+              AnswerTestEnd.refusedByJudge,
+              draft: 'Some words.',
+              verdict: JudgeDecision.abstain,
+              judgeReason: 'REJECTED: a fact is missing',
+              judgeRead: 'the answer alone',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    for (final text in [
+      'Synthesizer: Phone   Judge: Cloud',
+      'REFUSED by the Judge. Only the facts are shown.',
+      "Judge's verdict: ABSTAIN",
+      'Reason: REJECTED: a fact is missing',
+      'Draft, NOT an approved answer',
+      'Some words.',
+    ]) {
+      expect(find.text(text), findsOneWidget);
+    }
   });
 
   testWidgets('shows the answer first, with the tasks folded below it', (

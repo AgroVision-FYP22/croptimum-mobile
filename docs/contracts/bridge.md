@@ -46,6 +46,8 @@ The phone client is `CloudFinalizationClient` ([ADR 0023](../decisions/0023-clou
 
 A reply is accepted only when `v`, `turnId`, `revision` and `requestId` are the request's, it has exactly one of a decision or an error, the content matches the decision (`pass`: `finalText` of at most 20 000 characters, with `citations` and `partial`; `revise`: `taskIdsToRevise` among those sent, while a revision remains; `abstain`: `safeReason`). Unknown fields are ignored. An error or a refused reply leaves the writing to the phone.
 
+**One part alone, for development** ([ADR 0024](../decisions/0024-choose-synthesizer-and-judge-site.md)). `writeDraft` adds `stage: "write"` and accepts only `unjudgedDraft` with `unjudgedDraftCited` (the same text with fact markers) and no decision. `judgeDraft` adds `stage: "judge"` and `draft`, and accepts a `pass` or an `abstain`, with the developer's `judgeNote`. A server refuses both with `unsupported` and the field `stage` unless `EDGE_SPLIT_FINALIZATION_ENABLED` is on; an older one answers 400. `finalize` never accepts a draft. The server side is on the branch `feat/edge-split-finalization`.
+
 **Not built** on the phone: a capability catalogue, status polling, remote cancel (closing the connection only stops the phone waiting), and history sync.
 
 ### Sign-in

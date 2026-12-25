@@ -12,7 +12,9 @@ export 'src/finalization_reply.dart'
         AnswerAbstain,
         AnswerPassed,
         AnswerRevise,
+        AnswerSource,
+        CloudRuling,
         FinalizationReply,
-        AnswerSource;
+        UnjudgedDraft;
 export 'src/task_failure.dart' show CloudFailure;
 export 'src/http_transport.dart';

@@ -1,9 +1,12 @@
 import 'package:croptimum_contracts/croptimum_contracts.dart'
     show ExecutionSite, TaskState;
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 
+import '../../app/answer_sites.dart';
 import '../../app/assistant_turn.dart';
 import 'answer_sections.dart';
+import 'answer_test_views.dart';
 import 'answer_text.dart';
 import 'assistant_controller.dart';
 import 'local_model_setup.dart';
@@ -58,6 +61,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
             children: [
               if (controller.service.localModel case final model?)
                 LocalModelSetup(model: model, enabled: !controller.isRunning),
+              if (!kReleaseMode && controller.service.choosesSites)
+                AnswerSiteSelectors(controller: controller),
               SegmentedButton<String>(
                 segments: const [
                   ButtonSegment(value: 'en-LK', label: Text('English')),
@@ -159,6 +164,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 ),
               if (controller.answer case final answer?) ...[
                 _AnswerCard(answer),
+                if (answer.siteTest case final AnswerTest test
+                    when !kReleaseMode)
+                  AnswerTestCard(test),
                 if (controller.tasks.isNotEmpty)
                   _Workings(
                     // A new question starts folded again.

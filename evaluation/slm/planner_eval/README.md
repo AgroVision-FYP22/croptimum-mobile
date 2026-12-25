@@ -44,6 +44,8 @@ cd apps/mobile && TFLITE_LIB_PATH=LIBTENSORFLOWLITE_C CROPTIMUM_LIVE_MODEL=http:
 
 `FOLDER` holds `packs/disease` and `models/disease`, as on the phone. Without `CROPTIMUM_LIVE_PHOTOS` the photo questions are left out. `CROPTIMUM_LIVE_BACKEND`, `CROPTIMUM_LIVE_EMAIL` and `CROPTIMUM_LIVE_PASSWORD` also use a cloud; photos are never sent to it.
 
+The same file can run every pair of Synthesizer and Judge site ([ADR 0024](../../../docs/decisions/0024-choose-synthesizer-and-judge-site.md)). Add `CROPTIMUM_LIVE_SITES=true` and `--plain-name 'each site judges each site'`; it needs a backend whose engine has `EDGE_SPLIT_FINALIZATION_ENABLED=true`. Each line that starts with `SITES` is one question and pair, as JSON. It fails when a chosen site was unavailable, and never because of a verdict.
+
 `apps/mobile/test/planner_eval_live_test.dart` plans each development question of the separate `planner_eval_v2` set three ways: with the labelled inputs, as a whole assistant turn that reads the inputs itself, and with the keyword plan. It records the model's reply, the Plan Validator's result and the reason for any fallback, and refuses the test questions unless `CROPTIMUM_PLANNER_EVAL_FINAL` is `yes`, which needs reviewed labels, or `unreviewed`, whose result must be reported as preliminary. The set's own `final_run.py` sets it. The agents are fakes. The set lies outside this repository, with the scoring script and the report.
 
 ```bash

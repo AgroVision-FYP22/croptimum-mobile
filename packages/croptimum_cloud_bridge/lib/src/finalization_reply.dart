@@ -65,16 +65,7 @@ ReadFinalization readFinalizationReply(
   required int revisionsLeft,
 }) {
   try {
-    final json = jsonDecode(utf8.decode(body)) as Map<String, Object?>;
-    if (json['v'] != 1 ||
-        json['turnId'] != turnId ||
-        json['revision'] != revision ||
-        json['requestId'] != requestId) {
-      throw const CloudFailure(
-        TaskFailureCode.badResult,
-        'The reply answers another request.',
-      );
-    }
+    final json = _envelope(body, turnId, revision, requestId);
     final decision = json['decision'] as String?;
     final error = json['error'] as Map<String, Object?>?;
     final text = json['finalText'] as String?;
@@ -101,10 +92,7 @@ ReadFinalization readFinalizationReply(
     }
 
     if (decision == null) {
-      final code = TaskErrorCode.values.firstWhere(
-        (code) => code.wireName == error!['code'],
-      );
-      return (decision: null, error: TaskFailureCode.values.byName(code.name));
+      return (decision: null, error: _codeOf(error!));
     }
     final FinalizationReply reply;
     switch (decision) {
@@ -139,6 +127,127 @@ ReadFinalization readFinalizationReply(
     // A wrong shape arrives as an Error from a cast.
     throw _unreadable;
   }
+}
+
+/// A text the cloud wrote and nobody has judged. It must not be shown as an
+/// answer before a Judge has passed it.
+final class UnjudgedDraft {
+  const UnjudgedDraft({required this.text, required this.cited});
+
+  /// As the farmer would read it.
+  final String text;
+
+  /// The same text with the writer's fact markers, which the cloud's Judge
+  /// reads.
+  final String cited;
+}
+
+/// The cloud's ruling on a text it was given.
+final class CloudRuling {
+  const CloudRuling({this.approvedText, this.note});
+
+  /// The text that passed, or null when it was refused. The server may have put
+  /// fixed safety lines before it.
+  final String? approvedText;
+
+  /// Why, for developers.
+  final String? note;
+
+  bool get passed => approvedText != null;
+}
+
+/// A readable reply to a request for one stage: an answer or a failure.
+typedef ReadStage<T> = ({T? answer, CloudFailure? failure});
+
+/// Reads the reply to a request for a draft, like [readFinalizationReply].
+ReadStage<UnjudgedDraft> readDraftReply(
+  List<int> body, {
+  required String turnId,
+  required int revision,
+  required String requestId,
+}) => _readStage(body, turnId, revision, requestId, (json) {
+  final text = json['unjudgedDraft']! as String;
+  final cited = json['unjudgedDraftCited']! as String;
+  if (json['decision'] != null ||
+      json['finalText'] != null ||
+      !_usable(text, _maxAnswerLength) ||
+      !_usable(cited, _maxAnswerLength)) {
+    throw _unreadable;
+  }
+  return UnjudgedDraft(text: text, cited: cited);
+});
+
+/// Reads the reply to a request for a ruling, like [readFinalizationReply].
+ReadStage<CloudRuling> readRulingReply(
+  List<int> body, {
+  required String turnId,
+  required int revision,
+  required String requestId,
+}) => _readStage(body, turnId, revision, requestId, (json) {
+  final decision = readFinalizationReply(
+    body,
+    turnId: turnId,
+    revision: revision,
+    requestId: requestId,
+    taskIds: const {},
+    revisionsLeft: 0,
+  ).decision;
+  return CloudRuling(
+    approvedText: decision is AnswerPassed ? decision.text : null,
+    note: json['judgeNote'] as String?,
+  );
+});
+
+ReadStage<T> _readStage<T>(
+  List<int> body,
+  String turnId,
+  int revision,
+  String requestId,
+  T Function(Map<String, Object?> json) read,
+) {
+  try {
+    final json = _envelope(body, turnId, revision, requestId);
+    final error = json['error'] as Map<String, Object?>?;
+    if (error == null) return (answer: read(json), failure: null);
+    final failure = error['field'] == 'stage'
+        ? const CloudFailure(
+            TaskFailureCode.unsupported,
+            'The server is not set to write and judge apart.',
+          )
+        : CloudFailure(_codeOf(error), 'The cloud could not do this part.');
+    return (answer: null, failure: failure);
+  } on CloudFailure {
+    rethrow;
+  } catch (_) {
+    throw _unreadable;
+  }
+}
+
+/// The reply, if it belongs to the request.
+Map<String, Object?> _envelope(
+  List<int> body,
+  String turnId,
+  int revision,
+  String requestId,
+) {
+  final json = jsonDecode(utf8.decode(body)) as Map<String, Object?>;
+  if (json['v'] != 1 ||
+      json['turnId'] != turnId ||
+      json['revision'] != revision ||
+      json['requestId'] != requestId) {
+    throw const CloudFailure(
+      TaskFailureCode.badResult,
+      'The reply answers another request.',
+    );
+  }
+  return json;
+}
+
+TaskFailureCode _codeOf(Map<String, Object?> error) {
+  final code = TaskErrorCode.values.firstWhere(
+    (code) => code.wireName == error['code'],
+  );
+  return TaskFailureCode.values.byName(code.name);
 }
 
 bool _usable(String text, int limit) =>

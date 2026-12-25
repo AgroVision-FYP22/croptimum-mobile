@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "turnId": "turn-1",
+  "revision": 1,
+  "requestId": "fin-1",
+  "taskIdsToRevise": [],
+  "citations": [],
+  "partial": false,
+  "producedAt": "2026-12-25T06:30:00.000Z",
+  "implementationVersion": "finalizer-1",
+  "unjudgedDraft": "Rain is expected tomorrow.",
+  "unjudgedDraftCited": "Rain is expected tomorrow [F1]."
+}

@@ -61,34 +61,16 @@ class CloudFinalizationClient {
     required DateTime deadline,
     required Future<void> cancellation,
   }) async {
-    final reply = await _sender.send(
-      endpoint: _endpoint,
+    final reply = await _send(
+      snapshot: snapshot,
+      plan: plan,
+      turnInputs: turnInputs,
+      question: question,
+      locale: locale,
+      requestId: requestId,
+      revisionsLeft: revisionsLeft,
       deadline: deadline,
       cancellation: cancellation,
-      prepare: () async {
-        final tasks = boardTasks(
-          snapshot: snapshot,
-          plan: plan,
-          turnInputs: turnInputs,
-          codecs: _codecs,
-        );
-        return (deadlineAt) => (
-          contentType: 'application/json',
-          bytes: utf8.encode(
-            jsonEncode({
-              'v': 1,
-              'turnId': snapshot.turnId,
-              'revision': snapshot.revision,
-              'requestId': requestId,
-              'question': question,
-              'locale': locale,
-              'deadlineAt': _wireTime(deadlineAt),
-              'revisionsLeft': revisionsLeft,
-              'tasks': tasks,
-            }),
-          ),
-        );
-      },
       read: (body) => readFinalizationReply(
         body,
         turnId: snapshot.turnId,
@@ -105,6 +87,119 @@ class CloudFinalizationClient {
           'The cloud could not write the answer.',
         ));
   }
+
+  /// Asks for one draft that nobody has judged, for development. It is refused
+  /// unless the server is set to allow it. Throws like [finalize].
+  Future<UnjudgedDraft> writeDraft({
+    required WorkflowSnapshot snapshot,
+    required ValidatedPlan plan,
+    required Map<String, TypedValue> turnInputs,
+    required String question,
+    required String locale,
+    required String requestId,
+    required DateTime deadline,
+    required Future<void> cancellation,
+  }) async {
+    final reply = await _send(
+      snapshot: snapshot,
+      plan: plan,
+      turnInputs: turnInputs,
+      question: question,
+      locale: locale,
+      requestId: requestId,
+      deadline: deadline,
+      cancellation: cancellation,
+      stage: const {'stage': 'write'},
+      read: (body) => readDraftReply(
+        body,
+        turnId: snapshot.turnId,
+        revision: snapshot.revision,
+        requestId: requestId,
+      ),
+      codeOf: (reply) => reply.failure?.code,
+    );
+    return reply.answer ?? (throw reply.failure!);
+  }
+
+  /// Asks for one ruling on [draft], whoever wrote it, for development. It is
+  /// refused unless the server is set to allow it. Throws like [finalize].
+  Future<CloudRuling> judgeDraft(
+    String draft, {
+    required WorkflowSnapshot snapshot,
+    required ValidatedPlan plan,
+    required Map<String, TypedValue> turnInputs,
+    required String question,
+    required String locale,
+    required String requestId,
+    required DateTime deadline,
+    required Future<void> cancellation,
+  }) async {
+    final reply = await _send(
+      snapshot: snapshot,
+      plan: plan,
+      turnInputs: turnInputs,
+      question: question,
+      locale: locale,
+      requestId: requestId,
+      deadline: deadline,
+      cancellation: cancellation,
+      stage: {'stage': 'judge', 'draft': draft},
+      read: (body) => readRulingReply(
+        body,
+        turnId: snapshot.turnId,
+        revision: snapshot.revision,
+        requestId: requestId,
+      ),
+      codeOf: (reply) => reply.failure?.code,
+    );
+    return reply.answer ?? (throw reply.failure!);
+  }
+
+  Future<T> _send<T>({
+    required WorkflowSnapshot snapshot,
+    required ValidatedPlan plan,
+    required Map<String, TypedValue> turnInputs,
+    required String question,
+    required String locale,
+    required String requestId,
+    required DateTime deadline,
+    required Future<void> cancellation,
+    required T Function(List<int> body) read,
+    required TaskFailureCode? Function(T reply) codeOf,
+    int revisionsLeft = 0,
+    Map<String, Object?> stage = const {},
+  }) => _sender.send(
+    endpoint: _endpoint,
+    deadline: deadline,
+    cancellation: cancellation,
+    prepare: () async {
+      final tasks = boardTasks(
+        snapshot: snapshot,
+        plan: plan,
+        turnInputs: turnInputs,
+        codecs: _codecs,
+      );
+      return (deadlineAt) => (
+        contentType: 'application/json',
+        bytes: utf8.encode(
+          jsonEncode({
+            'v': 1,
+            'turnId': snapshot.turnId,
+            'revision': snapshot.revision,
+            'requestId': requestId,
+            'question': question,
+            'locale': locale,
+            'deadlineAt': _wireTime(deadlineAt),
+            'revisionsLeft': revisionsLeft,
+            'tasks': tasks,
+            ...stage,
+          }),
+        ),
+      );
+    },
+    read: read,
+    codeOf: codeOf,
+  );
 
   /// UTC with milliseconds, the only form the server accepts.
   static String _wireTime(DateTime value) =>

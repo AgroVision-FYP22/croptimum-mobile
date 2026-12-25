@@ -73,7 +73,13 @@ class CloudFirstFinalizer implements WorkflowFinalizer {
 
     final spare = deadline.difference(DateTime.now()) - phoneAnswerReserve;
     final wait = spare < answerLimit ? spare : answerLimit;
-    if (wait <= cloudReplyGrace || !_mayAskCloud(snapshot)) return onPhone();
+    final obstacle = cloudObstacle(
+      cloud: cloud,
+      plan: plan,
+      snapshot: snapshot,
+      question: question,
+    );
+    if (wait <= cloudReplyGrace || obstacle != null) return onPhone();
 
     final FinalizationReply reply;
     try {
@@ -140,37 +146,6 @@ class CloudFirstFinalizer implements WorkflowFinalizer {
     return proposal;
   }
 
-  bool _mayAskCloud(WorkflowSnapshot snapshot) {
-    if (cloud.unready != null || question.trim().isEmpty) return false;
-    final accepted = [
-      for (final record in snapshot.tasks)
-        if (record.state == TaskState.succeeded ||
-            record.state == TaskState.partial)
-          ?snapshot.acceptedResults[record.taskId],
-    ];
-    if (accepted.isEmpty) return false;
-    // A task that used the location can show it in what it found, such as the
-    // source line of a forecast.
-    final usedLocation = plan.tasks.any(
-      (task) => task.inputs.values.any(
-        (binding) =>
-            binding.sourceKind != InputSourceKind.absentOptional &&
-            binding.valueType == locationValueType,
-      ),
-    );
-    if (usedLocation && !plan.turn.permissions.shareLocation) return false;
-    // The server's disease finding has no field for the phone's official
-    // products, so it would refuse the whole request.
-    return !accepted.any(
-      (result) =>
-          result.correlation.site == ExecutionSite.local &&
-          switch (result.payload?.value) {
-            final DiseaseFinding finding => finding.treatments != null,
-            _ => false,
-          },
-    );
-  }
-
   /// The cloud's answer unchanged, then each source it does not name itself.
   static String _withSources(AnswerPassed answer) {
     final notes = [
@@ -189,4 +164,48 @@ class CloudFirstFinalizer implements WorkflowFinalizer {
   static bool _names(String text, String source, int? page) =>
       text.contains(source) &&
       (page == null || RegExp('\\bp\\. ?$page\\b').hasMatch(text));
+}
+
+/// Why the cloud must not be asked to write or judge an answer to [question],
+/// or null when it may.
+String? cloudObstacle({
+  required CloudTurn cloud,
+  required ValidatedPlan plan,
+  required WorkflowSnapshot snapshot,
+  required String question,
+}) {
+  if (cloud.unready case final reason?) return reason;
+  if (question.trim().isEmpty) return 'there is no question';
+  final accepted = [
+    for (final record in snapshot.tasks)
+      if (record.state == TaskState.succeeded ||
+          record.state == TaskState.partial)
+        ?snapshot.acceptedResults[record.taskId],
+  ];
+  if (accepted.isEmpty) return 'no task has a result';
+  // A task that used the location can show it in what it found, such as the
+  // source line of a forecast.
+  final usedLocation = plan.tasks.any(
+    (task) => task.inputs.values.any(
+      (binding) =>
+          binding.sourceKind != InputSourceKind.absentOptional &&
+          binding.valueType == locationValueType,
+    ),
+  );
+  if (usedLocation && !plan.turn.permissions.shareLocation) {
+    return 'the results used the location, which is not shared';
+  }
+  // The server's disease finding has no field for the phone's official
+  // products, so it would refuse the whole request.
+  final hasProducts = accepted.any(
+    (result) =>
+        result.correlation.site == ExecutionSite.local &&
+        switch (result.payload?.value) {
+          final DiseaseFinding finding => finding.treatments != null,
+          _ => false,
+        },
+  );
+  return hasProducts
+      ? 'the server refuses the products in the phone disease result'
+      : null;
 }

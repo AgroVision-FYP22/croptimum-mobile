@@ -76,7 +76,8 @@ Future<int> abandonUnfinishedTurns(DurableWorkflowStateStore store) async {
 ///
 /// With [answeredQuestion] and [inference], the model answers that question
 /// above the checked facts instead of rewording them. [wrapFinalizer] may put
-/// another finalizer around the phone's.
+/// another finalizer around the phone's. [overEvidenceGate] replaces both: it
+/// gets only the check of the facts, which no model takes part in.
 WorkflowExecutor buildWorkflowExecutor({
   required List<AgentRegistration> registrations,
   required WorkflowStateStore store,
@@ -95,6 +96,7 @@ WorkflowExecutor buildWorkflowExecutor({
   String? answeredQuestion,
   void Function(OperationId, Object, StackTrace)? onRunnerError,
   WorkflowFinalizer Function(WorkflowFinalizer phone)? wrapFinalizer,
+  WorkflowFinalizer Function(WorkflowFinalizer gate)? overEvidenceGate,
 }) {
   final now = clock ?? DateTime.now;
   final context = _RegistrationPlacementContext(
@@ -106,9 +108,13 @@ WorkflowExecutor buildWorkflowExecutor({
     readiness: readiness,
     clock: now,
   );
+  final gate = DeterministicFinalizer(
+    synthesizer: TemplateSynthesizer(renderers: renderersFrom(registrations)),
+    judgeConfig: JudgeConfig(payloadViews: payloadViewsFrom(registrations)),
+    clock: now,
+  );
   final phoneFinalizer = _finalizer(
-    registrations,
-    now,
+    gate,
     inference,
     finalizerPrompts,
     answeringPrompts,
@@ -138,7 +144,10 @@ WorkflowExecutor buildWorkflowExecutor({
       onRunnerError: onRunnerError,
     ),
     identityGenerator: identities ?? RandomIdentityGenerator(),
-    finalizer: wrapFinalizer?.call(phoneFinalizer) ?? phoneFinalizer,
+    finalizer:
+        overEvidenceGate?.call(gate) ??
+        wrapFinalizer?.call(phoneFinalizer) ??
+        phoneFinalizer,
     maxJudgeRevisions: judgeRevisions,
     retryDelay: retryDelay,
     maxTaskAttempts: turn.mode == ExecutionMode.hybrid
@@ -148,18 +157,12 @@ WorkflowExecutor buildWorkflowExecutor({
 }
 
 WorkflowFinalizer _finalizer(
-  List<AgentRegistration> registrations,
-  DateTime Function() now,
+  WorkflowFinalizer gate,
   SlmInference? inference,
   FinalizerPrompts prompts,
   AnsweringPrompts answeringPrompts,
   String? answeredQuestion,
 ) {
-  final gate = DeterministicFinalizer(
-    synthesizer: TemplateSynthesizer(renderers: renderersFrom(registrations)),
-    judgeConfig: JudgeConfig(payloadViews: payloadViewsFrom(registrations)),
-    clock: now,
-  );
   if (inference == null) return gate;
   return answeredQuestion == null
       ? SlmFinalizer(inference: inference, evidenceGate: gate, prompts: prompts)

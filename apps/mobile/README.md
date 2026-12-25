@@ -43,6 +43,17 @@ With the switch on, the question and what was found are also sent so that the cl
 
 `test/live_backend_test.dart` asks one question of a real backend. It is skipped unless `CROPTIMUM_LIVE_BACKEND` holds the address; the account comes from `CROPTIMUM_LIVE_EMAIL` and `CROPTIMUM_LIVE_PASSWORD`.
 
+## Testing the Synthesizer and the Judge apart (development)
+
+Two selectors on the assistant screen choose where each one runs, so the cloud can judge a phone answer and the phone a cloud answer ([ADR 0024](../../docs/decisions/0024-choose-synthesizer-and-judge-site.md)).
+
+1. **App:** build with `--dart-define=CROPTIMUM_ANSWER_SITES=true`, and `CROPTIMUM_BACKEND_URL` for the cloud. It has no effect in a release build.
+2. **Server:** start the engine with `EDGE_SPLIT_FINALIZATION_ENABLED=true` (branch `feat/edge-split-finalization` of `product-agrovision`). Never set it on a server farmers use.
+3. **Phone:** sign in, turn on the cloud switch and location sharing, and install the model with its adapters.
+4. Choose a site for each part and ask. **Auto**, the default, is the app as it always is.
+
+A card under the answer shows who wrote, who judged, the draft, the verdict and its reason. A refused draft is only on that card and is marked as not approved; the answer is then the checked facts alone. If a chosen site cannot run, the card says `UNAVAILABLE` and why. The other site never takes over.
+
 ## Files the app looks for on the phone
 
 None of these are in git or in the APK. Each agent works, or is left out, by what is there. The folders are inside the app's documents folder.

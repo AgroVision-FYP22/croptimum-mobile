@@ -164,9 +164,29 @@ HttpReply revises(CloudCall call, List<String> taskIds) =>
 HttpReply abstains(CloudCall call, String reason) =>
     _finalized(call, {'decision': 'abstain', 'safeReason': reason});
 
-HttpReply cannotWrite(CloudCall call, String code) => _finalized(call, {
-  'error': {'code': code},
-});
+/// A reply to a request for a draft only.
+HttpReply drafts(CloudCall call, String text, {String? cited}) => _finalized(
+  call,
+  {'unjudgedDraft': text, 'unjudgedDraftCited': cited ?? text},
+);
+
+/// A reply to a request for a ruling only.
+HttpReply rules(CloudCall call, {required bool pass, String? text}) =>
+    _finalized(call, {
+      if (pass) ...{
+        'decision': 'pass',
+        'finalText': text ?? call.request['draft'],
+      } else ...{
+        'decision': 'abstain',
+        'safeReason': 'No answer could be approved.',
+      },
+      'judgeNote': pass ? 'APPROVED: ok' : 'REJECTED: a fact is missing',
+    });
+
+HttpReply cannotWrite(CloudCall call, String code, [String? field]) =>
+    _finalized(call, {
+      'error': {'code': code, 'field': ?field},
+    });
 
 /// The server writes times to the millisecond.
 String _now() => DateTime.fromMillisecondsSinceEpoch(

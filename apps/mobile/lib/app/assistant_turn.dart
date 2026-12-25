@@ -9,6 +9,7 @@ import 'package:croptimum_orchestration/croptimum_orchestration.dart';
 import 'package:flutter/foundation.dart';
 
 import 'android_local_model.dart';
+import 'answer_sites.dart';
 import 'assistant_text.dart';
 import 'cloud_access.dart';
 import 'cloud_finalizer.dart';
@@ -30,6 +31,7 @@ class AssistantRequest {
     this.pickedDate,
     this.pickedCrop,
     this.photoReference,
+    this.sites,
   });
 
   final String question;
@@ -44,6 +46,11 @@ class AssistantRequest {
 
   /// The stored reference of an attached photo.
   final String? photoReference;
+
+  /// For development: where the answer must be written and judged. Null, the
+  /// default, leaves that to the app. It is ignored unless the service
+  /// [AssistantTurnService.choosesSites].
+  final AnswerSites? sites;
 }
 
 enum AssistantStatus {
@@ -175,6 +182,7 @@ class AssistantAnswer {
     this.detail,
     this.answeredBy,
     this.parts,
+    this.siteTest,
   });
 
   final String turnId;
@@ -203,6 +211,9 @@ class AssistantAnswer {
   /// ran. Null before that point, and when the farmer has not switched the
   /// cloud on.
   final ExecutionSite? answeredBy;
+
+  /// What happened when the sites were chosen by a developer, or null.
+  final AnswerTest? siteTest;
 }
 
 /// Runs one question end to end from the phone: builds the inputs, resolves the
@@ -236,7 +247,9 @@ class AssistantTurnService {
     this.namesDisease,
     this.cloud,
     this.cloudPhotos,
-  }) : assert(
+    bool choosesSites = answerSitesSwitch,
+  }) : choosesSites = !kReleaseMode && choosesSites,
+       assert(
          trainedPrompt == null || wholePlanPrompt == null,
          'One adapter, one prompt.',
        ),
@@ -281,6 +294,10 @@ class AssistantTurnService {
 
   /// Null when the app has no backend: every turn then stays on the phone.
   final CloudAccess? cloud;
+
+  /// Whether a request may choose its [AssistantRequest.sites]. Never in a
+  /// release build.
+  final bool choosesSites;
 
   /// Reads a photo that a cloud task sends.
   final PhotoLoader? cloudPhotos;
@@ -741,6 +758,14 @@ class AssistantTurnService {
           )
         : null;
     CloudFirstFinalizer? finalizer;
+    ChosenSitesFinalizer? chosen;
+    final sites = choosesSites ? request.sites : null;
+    final phoneModel =
+        sites != null &&
+            answersQuestion &&
+            (await localModel?.isInstalled() ?? true)
+        ? inference
+        : null;
     final executor = buildWorkflowExecutor(
       registrations: cloudTurn?.extend(registrations) ?? registrations,
       store: store,
@@ -773,6 +798,28 @@ class AssistantTurnService {
               question: request.question.trim(),
               identities: _ids,
               answerLimit: access!.answerLimit,
+            ),
+      overEvidenceGate: sites == null
+          ? null
+          : (gate) => chosen = ChosenSitesFinalizer(
+              sites: sites,
+              evidenceGate: gate,
+              question: request.question.trim(),
+              plan: plan,
+              inputs: inputs,
+              identities: _ids,
+              synthesizer: phoneModel == null
+                  ? null
+                  : LocalAnswerSynthesizer(
+                      phoneModel,
+                      prompts: answeringPrompts,
+                    ),
+              judge: phoneModel == null
+                  ? null
+                  : LocalAnswerJudge(phoneModel, prompts: answeringPrompts),
+              client: cloudTurn == null ? null : _cloudFinalizer,
+              cloud: cloudTurn,
+              answerLimit: access?.answerLimit ?? cloudAnswerLimit,
             ),
     );
     _executor = executor;
@@ -808,7 +855,10 @@ class AssistantTurnService {
         source,
         notCovered,
         request.locale,
-        answeredBy: !cloudWanted
+        siteTest: chosen?.test,
+        answeredBy: chosen?.test?.end == AnswerTestEnd.passed
+            ? chosen!.sites.writer
+            : !cloudWanted
             ? null
             : finalizer?.writtenBy ??
                   (report.outcome?.finalText == null
@@ -829,6 +879,7 @@ class AssistantTurnService {
     String? notCovered,
     String locale, {
     ExecutionSite? answeredBy,
+    AnswerTest? siteTest,
   }) {
     final outcome = report.outcome;
     final tasks = _tasks(report.snapshot, plan, locale);
@@ -859,6 +910,7 @@ class AssistantTurnService {
       notice: text == null ? (reason ?? '') : reason,
       planSource: source,
       answeredBy: answeredBy,
+      siteTest: siteTest,
     );
   }
 
