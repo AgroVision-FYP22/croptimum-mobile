@@ -191,6 +191,7 @@ class TemplateSynthesizer {
           taskIds: [fragment.taskId],
           citations: fragment.citations,
           values: fragment.values,
+          messageKey: fragment.key,
         ),
       );
     }

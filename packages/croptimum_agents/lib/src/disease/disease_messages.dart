@@ -44,6 +44,9 @@ const diseaseMessagesEn = <String, String>{
   'disease.unreviewed': 'An expert has not reviewed this guidance yet.',
   'disease.no_guidance':
       'The offline disease guide has nothing on this for {name}.',
+  'disease.products_only':
+      'The offline disease guide has only these products for {name}, and no '
+      'other advice.',
   'disease.several_names':
       'This could mean any of: {names}. Ask about one of them.',
   'disease.name_not_found':

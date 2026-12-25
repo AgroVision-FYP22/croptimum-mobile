@@ -16,13 +16,37 @@ void main() {
       ),
     );
 
-    final span = tester
-        .widget<SelectableText>(find.byType(SelectableText))
-        .textSpan!;
+    final span =
+        tester.widget<RichText>(find.byType(RichText)).text as TextSpan;
     expect(span.toPlainText(), 'Mix 32 g per 16 L of water. 2 * 3');
-    final bold = span.children!.whereType<TextSpan>().where(
-      (part) => part.style?.fontWeight == FontWeight.bold,
+    final bold = <String?>[];
+    span.visitChildren((part) {
+      if (part.style?.fontWeight == FontWeight.bold) {
+        bold.add((part as TextSpan).text);
+      }
+      return true;
+    });
+    expect(bold, ['32 g per 16 L']);
+  });
+
+  testWidgets('a cloud answer shows its list, names and end without marks', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Material(
+          child: AnswerText(
+            'Caused by *Alternaria solani*.\n\n- Use healthy seeds.\n\n---\n'
+            'Source: Book',
+          ),
+        ),
+      ),
     );
-    expect(bold.single.text, '32 g per 16 L');
+
+    expect(find.text('Caused by Alternaria solani.'), findsOneWidget);
+    expect(find.text('Use healthy seeds.'), findsOneWidget);
+    expect(find.text('Source: Book'), findsOneWidget);
+    expect(find.byType(Divider), findsOneWidget);
+    expect(find.textContaining('---'), findsNothing);
   });
 }

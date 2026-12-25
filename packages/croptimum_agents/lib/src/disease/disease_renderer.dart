@@ -238,7 +238,10 @@ class DiseaseFindingRenderer implements FindingRenderer {
       DiseaseGaps.uncalibratedScores => ('disease.uncalibrated', const {}),
       DiseaseGaps.unreviewedSource => ('disease.unreviewed', const {}),
       DiseaseGaps.guidanceMissing || DiseaseGaps.noGuidance => (
-        'disease.no_guidance',
+        // Saying that there is nothing would contradict the products above.
+        finding.treatments == null
+            ? 'disease.no_guidance'
+            : 'disease.products_only',
         {'name': finding.names.first.name},
       ),
       DiseaseGaps.ambiguousTopic => (

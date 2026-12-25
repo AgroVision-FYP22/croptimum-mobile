@@ -104,6 +104,64 @@ class AssistantTask {
   final ExecutionSite? site;
 }
 
+/// One checked line of the answer, with what it is.
+class AnswerLine {
+  const AnswerLine({
+    required this.taskId,
+    required this.text,
+    required this.key,
+    this.isNote = false,
+  });
+
+  /// The task it is from, or the name of a note about the turn's inputs.
+  final String taskId;
+  final String text;
+
+  /// The catalog message it was worded from, such as `disease.product`.
+  final String key;
+
+  /// Whether it says how good or complete the rest is, and is not itself an
+  /// answer.
+  final bool isNote;
+}
+
+/// An answer in its parts: what the model wrote, if anything, and the checked
+/// lines below it. Together they are exactly [AssistantAnswer.text].
+class AnswerParts {
+  const AnswerParts({required this.direct, required this.lines});
+
+  final String? direct;
+  final List<AnswerLine> lines;
+
+  /// Null when [text] does not end with exactly the text of [draft], as for an
+  /// answer the cloud wrote. The screen then shows the text as it is.
+  static AnswerParts? of(String? text, Draft draft) {
+    if (text == null) return null;
+    final String? direct;
+    if (text == draft.text) {
+      direct = null;
+    } else if (text.endsWith('\n\n${draft.text}')) {
+      direct = text.substring(0, text.length - draft.text.length).trim();
+    } else {
+      return null;
+    }
+    return AnswerParts(
+      direct: direct,
+      lines: [
+        for (final claim in draft.claims)
+          AnswerLine(
+            taskId: claim.taskIds.first,
+            text: draft.textOf(claim),
+            key: claim.messageKey ?? '',
+            isNote:
+                claim.kind == ClaimKind.caveat ||
+                claim.kind == ClaimKind.limitation,
+          ),
+      ],
+    );
+  }
+}
+
 class AssistantAnswer {
   const AssistantAnswer({
     required this.turnId,
@@ -116,6 +174,7 @@ class AssistantAnswer {
     this.planSource,
     this.detail,
     this.answeredBy,
+    this.parts,
   });
 
   final String turnId;
@@ -123,6 +182,9 @@ class AssistantAnswer {
 
   /// The answer, when one passed the Judge.
   final String? text;
+
+  /// [text] in its parts, when it was written on this phone.
+  final AnswerParts? parts;
 
   /// A prompt or reason, when there is no answer or the answer is partial.
   final String? notice;
@@ -793,11 +855,21 @@ class AssistantTurnService {
       tasks: tasks,
       inputs: inputs,
       text: text,
+      parts: AnswerParts.of(text, _draft(report.snapshot, locale)),
       notice: text == null ? (reason ?? '') : reason,
       planSource: source,
       answeredBy: answeredBy,
     );
   }
+
+  /// The checked lines, as the finalizer writes them.
+  Draft _draft(WorkflowSnapshot snapshot, String locale) =>
+      TemplateSynthesizer(renderers: renderersFrom(registrations)).compose(
+        snapshot: snapshot,
+        gaps: const [],
+        locale: locale,
+        now: _clock().toUtc(),
+      );
 
   /// The tasks as shown on screen. The lines under each task come from the
   /// same template writer the answer uses, so the two never disagree.
@@ -810,13 +882,7 @@ class AssistantTurnService {
       for (final task in plan.tasks) task.id: task.operationId,
     };
     final language = languageOf(locale).language;
-    final draft = TemplateSynthesizer(renderers: renderersFrom(registrations))
-        .compose(
-          snapshot: snapshot,
-          gaps: const [],
-          locale: locale,
-          now: _clock().toUtc(),
-        );
+    final draft = _draft(snapshot, locale);
     return [
       for (final record in snapshot.tasks)
         () {

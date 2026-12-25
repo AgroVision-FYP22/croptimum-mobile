@@ -101,6 +101,7 @@ class DraftClaim {
     required List<String> taskIds,
     List<Citation> citations = const [],
     List<BoundValue> values = const [],
+    this.messageKey,
   }) : taskIds = List.unmodifiable(taskIds),
        citations = List.unmodifiable(citations),
        values = List.unmodifiable(values);
@@ -112,6 +113,10 @@ class DraftClaim {
   final List<String> taskIds;
   final List<Citation> citations;
   final List<BoundValue> values;
+
+  /// The catalog message this was worded from, so that a screen can lay out a
+  /// dose, a source and a warning differently. The Judge does not use it.
+  final String? messageKey;
 
   @override
   String toString() => 'DraftClaim($id, ${kind.name}, $start-$end)';

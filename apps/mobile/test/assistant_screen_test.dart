@@ -74,7 +74,7 @@ void main() {
     expect(find.text('Ask Croptimum'), findsOneWidget);
   });
 
-  testWidgets('shows a weather answer, with the task that made it', (
+  testWidgets('shows the answer first, with the tasks folded below it', (
     tester,
   ) async {
     late AssistantTurnService made;
@@ -86,6 +86,20 @@ void main() {
     await ask(tester, 'Will it rain tomorrow?');
     await waitFor(tester, find.byKey(const Key('assistant-answer')));
 
+    final workings = find.text('How this was worked out');
+    expect(find.byKey(const Key('task-t1')), findsNothing);
+    expect(find.text('Planned by keywords'), findsNothing);
+    expect(
+      tester.getTopLeft(workings).dy,
+      greaterThan(
+        tester.getBottomLeft(find.byKey(const Key('assistant-answer'))).dy,
+      ),
+    );
+
+    await tester.ensureVisible(workings);
+    await tester.pumpAndSettle();
+    await tester.tap(workings);
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('task-t1')), findsOneWidget);
     expect(
       find.text('weather.forecast'),
@@ -93,7 +107,8 @@ void main() {
       reason: 'shown with the id',
     );
     expect(find.text('t1 · weather.forecast'), findsOneWidget);
-    expect(find.text('Weather'), findsOneWidget);
+    // Once above the facts of the answer, and once above the task.
+    expect(find.text('Weather'), findsNWidgets(2));
     expect(find.text('succeeded'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
     expect(

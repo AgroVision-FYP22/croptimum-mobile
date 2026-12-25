@@ -3,11 +3,13 @@ import 'package:croptimum_contracts/croptimum_contracts.dart'
 import 'package:flutter/material.dart';
 
 import '../../app/assistant_turn.dart';
+import 'answer_sections.dart';
 import 'answer_text.dart';
 import 'assistant_controller.dart';
 import 'local_model_setup.dart';
 
-/// A question box, an optional photo, the tasks as they run, and the answer.
+/// A question box, an optional photo, the tasks as they run, and then the
+/// answer with the tasks folded away below it.
 class AssistantScreen extends StatefulWidget {
   const AssistantScreen({required this.controller, super.key});
 
@@ -155,8 +157,17 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   icon: Icons.error_outline,
                   text: controller.error!,
                 ),
-              for (final task in controller.tasks) _TaskTile(task: task),
-              if (controller.answer != null) _AnswerCard(controller.answer!),
+              if (controller.answer case final answer?) ...[
+                _AnswerCard(answer),
+                if (controller.tasks.isNotEmpty)
+                  _Workings(
+                    // A new question starts folded again.
+                    key: ValueKey('workings-${answer.turnId}'),
+                    tasks: controller.tasks,
+                    planSource: answer.planSource,
+                  ),
+              ] else
+                for (final task in controller.tasks) _TaskTile(task: task),
             ],
           ),
         ),
@@ -239,7 +250,11 @@ class _AnswerCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (text != null) AnswerText(text),
+            if (text != null)
+              if (answer.parts case final parts?)
+                AnswerSections(parts: parts, tasks: answer.tasks)
+              else
+                AnswerText(text),
             if (text == null && notice != null && notice.isNotEmpty)
               Text(notice),
             if (text != null && notice != null && notice.isNotEmpty)
@@ -247,22 +262,50 @@ class _AnswerCard extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(notice),
               ),
-            if (answer.planSource != null)
+            if (answer.answeredBy case final site? when text != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(switch (answer.planSource!) {
-                  PlanSource.languageModel => 'Planned by the local model',
-                  PlanSource.keywords => 'Planned by keywords',
+                child: Text(switch (site) {
+                  ExecutionSite.cloud => 'Answer written by: Cloud',
+                  ExecutionSite.local => 'Answer written by: Phone',
                 }, style: Theme.of(context).textTheme.bodySmall),
               ),
-            if (answer.answeredBy case final site? when text != null)
-              Text(switch (site) {
-                ExecutionSite.cloud => 'Answer written by: Cloud',
-                ExecutionSite.local => 'Answer written by: Phone',
-              }, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The plan and each agent's findings, folded away below the answer. While the
+/// question is still running, the same tasks are shown open instead.
+class _Workings extends StatelessWidget {
+  const _Workings({required this.tasks, required this.planSource, super.key});
+
+  final List<AssistantTask> tasks;
+  final PlanSource? planSource;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      key: const Key('assistant-workings'),
+      title: Text(
+        'How this was worked out',
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
+      dense: true,
+      shape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+      childrenPadding: const EdgeInsets.only(bottom: 12),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (planSource case final source?)
+          Text(switch (source) {
+            PlanSource.languageModel => 'Planned by the local model',
+            PlanSource.keywords => 'Planned by keywords',
+          }, style: Theme.of(context).textTheme.bodySmall),
+        for (final task in tasks) _TaskTile(task: task),
+      ],
     );
   }
 }
